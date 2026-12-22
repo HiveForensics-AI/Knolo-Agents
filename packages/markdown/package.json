@@ -1,0 +1,48 @@
+{
+  "name": "@knolo/markdown",
+  "version": "0.3.0",
+  "private": true,
+  "description": "Markdown parser and React rendering with Knolo components.",
+  "license": "Apache-2.0",
+  "author": "Knolo contributors",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HiveForensics-AI/Knolo-Agents.git"
+  },
+  "type": "module",
+  "exports": {
+    "./core": {
+      "types": "./dist/core/index.d.ts",
+      "import": "./dist/core/index.js",
+      "default": "./dist/core/index.js"
+    },
+    "./react": {
+      "types": "./dist/react/index.d.ts",
+      "import": "./dist/react/index.js",
+      "default": "./dist/react/index.js"
+    },
+    "./engines": {
+      "types": "./dist/engines/index.d.ts",
+      "import": "./dist/engines/index.js",
+      "default": "./dist/engines/index.js"
+    },
+    "./markdown.css": "./dist/markdown.css"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "dependencies": {
+    "character-entities": "2.0.2",
+    "marked-cjk-friendly": "0.1.3"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.14"
+  },
+  "peerDependencies": {
+    "@knolo/ui": "^0.3.0",
+    "marked": "^18.3.0",
+    "react": "^19.2.0"
+  }
+}

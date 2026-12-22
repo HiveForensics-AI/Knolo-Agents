@@ -1,0 +1,15 @@
+{
+	"$schema": "https://github.com/HiveForensics-AI/Knolo-Agents/schemas/knolo-roam-plugin.schema.json",
+	"name": "knolo.sessions",
+	"title": "Sessions",
+	"description": "The session workspace kind and its agent.",
+	"icon": "chat_bubble",
+	"requires": [
+		"knolo.commands",
+		"knolo.environments",
+		"knolo.files",
+		"knolo.harness",
+		"knolo.mentions",
+		"knolo.providers"
+	]
+}

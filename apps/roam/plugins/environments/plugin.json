@@ -1,0 +1,7 @@
+{
+	"$schema": "https://github.com/HiveForensics-AI/Knolo-Agents/schemas/knolo-roam-plugin.schema.json",
+	"name": "knolo.environments",
+	"title": "Machines",
+	"description": "The machine interface, This device and the machine rule, the machine connections and HTTP requests sent from a machine.",
+	"icon": "computer"
+}

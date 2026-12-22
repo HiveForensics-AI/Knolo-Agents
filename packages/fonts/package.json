@@ -1,0 +1,28 @@
+{
+  "name": "@knolo/fonts",
+  "version": "0.3.0",
+  "private": true,
+  "description": "Niphra Serif, Niphra Sans, Niphra Mono, and DepartureMono fonts with self-hosted CSS entry points.",
+  "license": "OFL-1.1",
+  "author": "Knolo contributors",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HiveForensics-AI/Knolo-Agents.git"
+  },
+  "type": "module",
+  "exports": {
+    "./niphra-serif.css": "./niphra-serif.css",
+    "./niphra-sans.css": "./niphra-sans.css",
+    "./niphra-mono.css": "./niphra-mono.css",
+    "./departure-mono.css": "./departure-mono.css",
+    "./files/*": "./files/*",
+    "./licenses/*": "./licenses/*"
+  },
+  "files": [
+    "*.css",
+    "files",
+    "licenses",
+    "README.md",
+    "LICENSE"
+  ]
+}

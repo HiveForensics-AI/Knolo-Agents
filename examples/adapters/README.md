@@ -1,11 +1,15 @@
-# Vendor adapter examples
+# Spawn parent fixtures
 
-Thin Grok Build, Grok, and OpenClaw wrappers around the same harness contracts.
+Optional recorded parents for Knolo Spawn. Knolo Agent is the complete harness
+in this repository; these folders show a host that already owns its model,
+tools, and credentials issuing an envelope, answering from the brief, and
+closing a receipt.
+
 Vendor SDKs are **not** dependencies of `@knolo/agents` and are **not** published
 with the npm package. Each example injects a host-owned `complete()` (or `fetch`)
 and reuses `TaskV1`, compiled context, local skills, and the optional registry
-policy. The Grok Build example is the spawn reference: the parent calls
-`issueSpawn`, answers from the brief, then calls `closeSpawn`.
+policy. The Grok Build fixture is one recorded parent: it calls `issueSpawn`,
+answers from the brief, then calls `closeSpawn`.
 
 | Path | Level | Host surface |
 | --- | --- | --- |

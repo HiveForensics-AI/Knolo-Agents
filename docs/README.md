@@ -1,5 +1,7 @@
 # Documentation index
 
+- [Knolo Agent](../packages/coding-agent/docs/index.md): [quickstart](../packages/coding-agent/docs/quickstart.md), [usage](../packages/coding-agent/docs/usage.md), [configuration](../packages/coding-agent/docs/configuration.md), [extensions](../packages/coding-agent/docs/extensions.md), [CLI](../packages/coding-agent/docs/cli.md), and [SDK](../packages/coding-agent/docs/sdk.md)
+- [Knolo Roam](../apps/roam/README.md)
 - [Knolo Spawn](spawn.md)
 - [Architecture](architecture/README.md), [state transactions](architecture/state-transactions.md), and [graph validation](architecture/graph-validation.md)
 - [Packs](packs.md), [policy](policy-enforcement.md), and [tools](tools.md)

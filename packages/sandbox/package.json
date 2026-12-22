@@ -1,0 +1,42 @@
+{
+  "name": "@knolo/sandbox",
+  "version": "0.14.0",
+  "private": true,
+  "description": "Alpine Linux sandbox for running untrusted code with controlled filesystem and network access.",
+  "license": "Apache-2.0",
+  "author": "Knolo contributors",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HiveForensics-AI/Knolo-Agents.git"
+  },
+  "type": "module",
+  "main": "./dist/src/index.js",
+  "types": "./dist/src/index.d.ts",
+  "bin": {
+    "sandbox": "./dist/bin/sandbox.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "registries",
+    "images/sandbox-helpers-0.14.0-aarch64.tar.gz",
+    "images/sandbox-helpers-0.14.0-x86_64.tar.gz",
+    "README.md",
+    "LICENSE"
+  ],
+  "dependencies": {
+    "cbor2": "2.4.2",
+    "ssh2": "1.17.0",
+    "undici": "6.29.2"
+  },
+  "optionalDependencies": {
+    "@knolo/sandbox-krun-runner-darwin-arm64": "0.14.0",
+    "@knolo/sandbox-krun-runner-linux-x64": "0.14.0"
+  }
+}

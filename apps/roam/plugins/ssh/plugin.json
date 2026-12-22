@@ -1,0 +1,8 @@
+{
+	"$schema": "https://github.com/HiveForensics-AI/Knolo-Agents/schemas/knolo-roam-plugin.schema.json",
+	"name": "knolo.ssh",
+	"title": "SSH hosts",
+	"description": "SSH hosts as machines: their connections, keys and the owners' ssh aliases.",
+	"icon": "terminal",
+	"requires": ["knolo.secrets"]
+}

@@ -5,3 +5,6 @@ issues for suspected vulnerabilities. Email **security@knolo.example** with impa
 reproduction, affected versions, and any suggested mitigation. Maintainers will
 acknowledge within three business days, coordinate a fix and advisory, and credit
 reporters who consent. Never include credentials or private user data.
+
+Report issues in Knolo Agent, the `knolo` CLI, Spawn envelopes, and the Rust
+runtime through the same channel.

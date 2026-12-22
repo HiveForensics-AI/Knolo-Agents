@@ -1,0 +1,8 @@
+{
+	"$schema": "https://github.com/HiveForensics-AI/Knolo-Agents/schemas/knolo-roam-plugin.schema.json",
+	"name": "knolo.vcs",
+	"title": "Version control",
+	"description": "A session's changes as a review: the stack from the base branch to the working copy, diffs, and comments between people and the agent. Backends (git) come from other plugins.",
+	"icon": "call_split",
+	"requires": ["knolo.environments", "knolo.harness", "knolo.sign-in"]
+}

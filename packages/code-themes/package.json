@@ -1,0 +1,28 @@
+{
+  "name": "@knolo/code-themes",
+  "version": "0.1.1",
+  "private": true,
+  "description": "Shiki and Highlights themes that color code with Knolo syntax tokens.",
+  "license": "Apache-2.0",
+  "author": "Knolo contributors",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HiveForensics-AI/Knolo-Agents.git"
+  },
+  "type": "module",
+  "exports": {
+    "./shiki": {
+      "types": "./dist/shiki.d.ts",
+      "default": "./dist/shiki.js"
+    },
+    "./highlights": {
+      "types": "./dist/highlights.d.ts",
+      "default": "./dist/highlights.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ]
+}

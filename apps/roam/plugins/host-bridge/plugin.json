@@ -1,0 +1,8 @@
+{
+	"$schema": "https://github.com/HiveForensics-AI/Knolo-Agents/schemas/knolo-roam-plugin.schema.json",
+	"name": "knolo.host-bridge",
+	"title": "Desktop app bridge",
+	"description": "The page's side of the channel to the desktop apps and the Radius shell.",
+	"icon": "computer",
+	"requires": ["knolo.chrome"]
+}

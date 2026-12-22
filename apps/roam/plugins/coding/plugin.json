@@ -1,0 +1,8 @@
+{
+	"$schema": "https://github.com/HiveForensics-AI/Knolo-Agents/schemas/knolo-roam-plugin.schema.json",
+	"name": "knolo.coding",
+	"title": "Coding",
+	"description": "The coding app and its workspace kinds: projects and their sessions.",
+	"icon": "code",
+	"requires": ["knolo.layout", "knolo.sessions", "knolo.transcript"]
+}

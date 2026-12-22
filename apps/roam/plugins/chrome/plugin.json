@@ -1,0 +1,8 @@
+{
+	"$schema": "https://github.com/HiveForensics-AI/Knolo-Agents/schemas/knolo-roam-plugin.schema.json",
+	"name": "knolo.chrome",
+	"title": "Page frame",
+	"description": "The page's frame: the app switcher and tiles, the Plugins page, the person's settings, appearance and language.",
+	"icon": "menu",
+	"requires": ["knolo.sign-in", "knolo.control", "knolo.things"]
+}

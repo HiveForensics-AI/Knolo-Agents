@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "refs": {
+    "sandbox:0.14.0": {
+      "aarch64": "9e44ac47-c350-50ed-8383-bb39651bddbe",
+      "x86_64": "a255a69a-9332-58de-a7a9-8de1ba809b70"
+    }
+  },
+  "builds": {
+    "9e44ac47-c350-50ed-8383-bb39651bddbe": {
+      "arch": "aarch64",
+      "sandboxVersion": "0.14.0",
+      "zigVersion": "0.17.0",
+      "target": "aarch64-linux-musl",
+      "url": "../images/sandbox-helpers-0.14.0-aarch64.tar.gz",
+      "sha256": "f73c0944342c9b9ef0b5501f4383371e92e73a6217395ddfd06ce2f6886e251c"
+    },
+    "a255a69a-9332-58de-a7a9-8de1ba809b70": {
+      "arch": "x86_64",
+      "sandboxVersion": "0.14.0",
+      "zigVersion": "0.17.0",
+      "target": "x86_64-linux-musl",
+      "url": "../images/sandbox-helpers-0.14.0-x86_64.tar.gz",
+      "sha256": "cc8bc6266fa82d804f34143bdcd0b4fb9f7350465f8eee1ff50a69fe13261e01"
+    }
+  }
+}

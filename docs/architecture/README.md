@@ -1,12 +1,17 @@
 # Architecture
 
-Knolo Spawn is the front door. A parent agent calls `issueSpawn` and receives an
-inert envelope. The parent, or a worker it chooses, runs the brief. `closeSpawn`
-binds the output to a receipt. Definitions can still be compiled into
-deterministic graphs; a scheduler applies validated state patches, emits ordered
-events, and checkpoints before an external suspension. Those graphs are optional
-workers. Hosts inject tools, storage, clocks, and capabilities. No provider is
-discovered implicitly. A spawn does not call a model.
+Knolo Agent is the complete harness. The `knolo-agent` CLI inspects files, runs
+commands, edits content, and works through multi-step tasks from a working
+folder. Configuration lives in `.knolo-agent`. The CLI package is `@knolo/agent`.
+
+Knolo Spawn is the parent-delegation contract. A parent agent calls `issueSpawn`
+and receives an inert envelope. The parent, or a worker it chooses, runs the
+brief. `closeSpawn` binds the output to a receipt. Definitions can still be
+compiled into deterministic graphs; a scheduler applies validated state patches,
+emits ordered events, and checkpoints before an external suspension. Those
+graphs are optional workers. Hosts inject tools, storage, clocks, and
+capabilities. No provider is discovered implicitly. A spawn does not call a
+model.
 
 `knolo-agent-core` owns portable contracts, including spawn validation.
 `knolo-agent` owns native execution for callers that want a deterministic worker.

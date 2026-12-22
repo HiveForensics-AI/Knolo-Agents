@@ -1,0 +1,8 @@
+{
+	"$schema": "https://github.com/HiveForensics-AI/Knolo-Agents/schemas/knolo-roam-plugin.schema.json",
+	"name": "knolo.commands",
+	"title": "Commands and keys",
+	"description": "Commands, the command palette and keyboard shortcuts, with an editor for a person's keys.",
+	"icon": "keyboard",
+	"requires": ["knolo.preferences"]
+}

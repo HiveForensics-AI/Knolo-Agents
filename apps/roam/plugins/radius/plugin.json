@@ -1,0 +1,8 @@
+{
+	"$schema": "https://github.com/HiveForensics-AI/Knolo-Agents/schemas/knolo-roam-plugin.schema.json",
+	"name": "knolo.radius",
+	"title": "Radius",
+	"description": "The Knolo's sign-in to Radius: its models, its MCP server, its machines and remote access through Radius.",
+	"icon": "cloud",
+	"requires": ["knolo.auth", "knolo.secrets", "knolo.sign-in"]
+}

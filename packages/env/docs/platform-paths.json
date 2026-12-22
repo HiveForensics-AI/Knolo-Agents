@@ -1,0 +1,209 @@
+{
+	"about": "Where Knolo's tools keep their files, per platform (paths.md in this folder). Knolo Roam's tests (apps/roam/test/files.test.ts) and knolo-env's check their code against these cases.",
+	"cases": [
+		{
+			"name": "macOS: Apple's folders, no variable read",
+			"platform": "darwin",
+			"home": "/Users/ada",
+			"env": {
+				"XDG_CONFIG_HOME": "/elsewhere/config",
+				"XDG_DATA_HOME": "/elsewhere/share",
+				"XDG_STATE_HOME": "/elsewhere/state",
+				"XDG_CACHE_HOME": "/elsewhere/cache"
+			},
+			"knolo": "work",
+			"expect": {
+				"knolos": "/Users/ada/Library/Application Support/Knolo/knolos",
+				"knolo": {
+					"config": "/Users/ada/.config/knolo/server/work",
+					"plugins": ["/Users/ada/.config/knolo/server/work/plugins", "/Users/ada/.config/knolo/plugins"],
+					"data": "/Users/ada/Library/Application Support/Knolo/knolos/work",
+					"state": "/Users/ada/Library/Logs/Knolo/knolos/work",
+					"cache": "/Users/ada/Library/Caches/Knolo/knolos/work"
+				},
+				"env": {
+					"data": "/Users/ada/Library/Application Support/Knolo/env",
+					"state": "/Users/ada/Library/Logs/Knolo/env"
+				},
+				"tools": "/Users/ada/Library/Application Support/Knolo/tools",
+				"uploads": "/Users/ada/Library/Application Support/Knolo/uploads"
+			}
+		},
+		{
+			"name": "Linux: the XDG defaults",
+			"platform": "linux",
+			"home": "/home/ada",
+			"env": {},
+			"knolo": "default",
+			"expect": {
+				"knolos": "/home/ada/.local/share/knolo/knolos",
+				"knolo": {
+					"config": "/home/ada/.config/knolo/server/default",
+					"plugins": ["/home/ada/.config/knolo/server/default/plugins", "/home/ada/.config/knolo/plugins"],
+					"data": "/home/ada/.local/share/knolo/knolos/default",
+					"state": "/home/ada/.local/state/knolo/knolos/default",
+					"cache": "/home/ada/.cache/knolo/knolos/default"
+				},
+				"env": {
+					"data": "/home/ada/.local/share/knolo/env",
+					"state": "/home/ada/.local/state/knolo/env"
+				},
+				"tools": "/home/ada/.local/share/knolo/tools",
+				"uploads": "/home/ada/.local/share/knolo/uploads"
+			}
+		},
+		{
+			"name": "Linux: absolute XDG variables move a Knolo's kinds; knolo-env follows none",
+			"platform": "linux",
+			"home": "/home/ada",
+			"env": {
+				"XDG_CONFIG_HOME": "/srv/ada/config",
+				"XDG_DATA_HOME": "/srv/ada/share",
+				"XDG_STATE_HOME": "/srv/ada/state",
+				"XDG_CACHE_HOME": "/srv/ada/cache"
+			},
+			"knolo": "work",
+			"expect": {
+				"knolos": "/srv/ada/share/knolo/knolos",
+				"knolo": {
+					"config": "/srv/ada/config/knolo/server/work",
+					"plugins": ["/srv/ada/config/knolo/server/work/plugins", "/srv/ada/config/knolo/plugins"],
+					"data": "/srv/ada/share/knolo/knolos/work",
+					"state": "/srv/ada/state/knolo/knolos/work",
+					"cache": "/srv/ada/cache/knolo/knolos/work"
+				},
+				"env": {
+					"data": "/home/ada/.local/share/knolo/env",
+					"state": "/home/ada/.local/state/knolo/env"
+				},
+				"tools": "/home/ada/.local/share/knolo/tools",
+				"uploads": "/home/ada/.local/share/knolo/uploads"
+			}
+		},
+		{
+			"name": "Linux: relative and empty XDG variables are ignored",
+			"platform": "linux",
+			"home": "/home/ada",
+			"env": {
+				"XDG_CONFIG_HOME": "config",
+				"XDG_DATA_HOME": "",
+				"XDG_STATE_HOME": "./state",
+				"XDG_CACHE_HOME": "~/cache"
+			},
+			"knolo": "default",
+			"expect": {
+				"knolos": "/home/ada/.local/share/knolo/knolos",
+				"knolo": {
+					"config": "/home/ada/.config/knolo/server/default",
+					"plugins": ["/home/ada/.config/knolo/server/default/plugins", "/home/ada/.config/knolo/plugins"],
+					"data": "/home/ada/.local/share/knolo/knolos/default",
+					"state": "/home/ada/.local/state/knolo/knolos/default",
+					"cache": "/home/ada/.cache/knolo/knolos/default"
+				},
+				"env": {
+					"data": "/home/ada/.local/share/knolo/env",
+					"state": "/home/ada/.local/state/knolo/env"
+				},
+				"tools": "/home/ada/.local/share/knolo/tools",
+				"uploads": "/home/ada/.local/share/knolo/uploads"
+			}
+		},
+		{
+			"name": "Android: as Linux",
+			"platform": "android",
+			"home": "/data/data/com.termux/files/home",
+			"env": { "XDG_DATA_HOME": "/data/data/com.termux/files/usr/share" },
+			"knolo": "default",
+			"expect": {
+				"knolos": "/data/data/com.termux/files/usr/share/knolo/knolos",
+				"knolo": {
+					"config": "/data/data/com.termux/files/home/.config/knolo/server/default",
+					"plugins": ["/data/data/com.termux/files/home/.config/knolo/server/default/plugins", "/data/data/com.termux/files/home/.config/knolo/plugins"],
+					"data": "/data/data/com.termux/files/usr/share/knolo/knolos/default",
+					"state": "/data/data/com.termux/files/home/.local/state/knolo/knolos/default",
+					"cache": "/data/data/com.termux/files/home/.cache/knolo/knolos/default"
+				},
+				"env": {
+					"data": "/data/data/com.termux/files/home/.local/share/knolo/env",
+					"state": "/data/data/com.termux/files/home/.local/state/knolo/env"
+				},
+				"tools": "/data/data/com.termux/files/home/.local/share/knolo/tools",
+				"uploads": "/data/data/com.termux/files/home/.local/share/knolo/uploads"
+			}
+		},
+		{
+			"name": "Windows: LOCALAPPDATA holds data, state and cache; the config is in the home",
+			"platform": "win32",
+			"home": "C:\\Users\\ada",
+			"env": {
+				"APPDATA": "D:\\Profiles\\ada\\Roaming",
+				"LOCALAPPDATA": "D:\\Profiles\\ada\\Local",
+				"XDG_DATA_HOME": "C:\\elsewhere"
+			},
+			"knolo": "work",
+			"expect": {
+				"knolos": "D:\\Profiles\\ada\\Local\\Knolo\\knolos",
+				"knolo": {
+					"config": "C:\\Users\\ada\\.config\\knolo\\server\\work",
+					"plugins": ["C:\\Users\\ada\\.config\\knolo\\server\\work\\plugins", "C:\\Users\\ada\\.config\\knolo\\plugins"],
+					"data": "D:\\Profiles\\ada\\Local\\Knolo\\knolos\\work",
+					"state": "D:\\Profiles\\ada\\Local\\Knolo\\logs\\knolos\\work",
+					"cache": "D:\\Profiles\\ada\\Local\\Knolo\\cache\\knolos\\work"
+				},
+				"env": {
+					"data": "D:\\Profiles\\ada\\Local\\Knolo\\env",
+					"state": "D:\\Profiles\\ada\\Local\\Knolo\\logs\\env"
+				},
+				"tools": "D:\\Profiles\\ada\\Local\\Knolo\\tools",
+				"uploads": "D:\\Profiles\\ada\\Local\\Knolo\\uploads"
+			}
+		},
+		{
+			"name": "Windows: without the variables, their defaults under the home",
+			"platform": "win32",
+			"home": "C:\\Users\\ada",
+			"env": { "LOCALAPPDATA": "Local" },
+			"knolo": "default",
+			"expect": {
+				"knolos": "C:\\Users\\ada\\AppData\\Local\\Knolo\\knolos",
+				"knolo": {
+					"config": "C:\\Users\\ada\\.config\\knolo\\server\\default",
+					"plugins": ["C:\\Users\\ada\\.config\\knolo\\server\\default\\plugins", "C:\\Users\\ada\\.config\\knolo\\plugins"],
+					"data": "C:\\Users\\ada\\AppData\\Local\\Knolo\\knolos\\default",
+					"state": "C:\\Users\\ada\\AppData\\Local\\Knolo\\logs\\knolos\\default",
+					"cache": "C:\\Users\\ada\\AppData\\Local\\Knolo\\cache\\knolos\\default"
+				},
+				"env": {
+					"data": "C:\\Users\\ada\\AppData\\Local\\Knolo\\env",
+					"state": "C:\\Users\\ada\\AppData\\Local\\Knolo\\logs\\env"
+				},
+				"tools": "C:\\Users\\ada\\AppData\\Local\\Knolo\\tools",
+				"uploads": "C:\\Users\\ada\\AppData\\Local\\Knolo\\uploads"
+			}
+		}
+	],
+	"socketLinks": [
+		{
+			"name": "macOS: in the per-user temporary folder",
+			"platform": "darwin",
+			"env": {},
+			"userTemp": "/var/folders/ab/cdefghijklmnopqrstuvwxyz0000gn/T/",
+			"data": "/Users/ada/Library/Application Support/Knolo/knolos/a-knolo-with-a-long-name-for-tests",
+			"link": "/var/folders/ab/cdefghijklmnopqrstuvwxyz0000gn/T/knolo/cf33e23e6abde5da"
+		},
+		{
+			"name": "Linux: in XDG_RUNTIME_DIR",
+			"platform": "linux",
+			"env": { "XDG_RUNTIME_DIR": "/run/user/1000" },
+			"data": "/home/ada/.local/share/knolo/knolos/work",
+			"link": "/run/user/1000/knolo/70eff02f5d04ff8b"
+		},
+		{
+			"name": "Linux: none without XDG_RUNTIME_DIR",
+			"platform": "linux",
+			"env": {},
+			"data": "/home/ada/.local/share/knolo/knolos/work",
+			"link": null
+		}
+	]
+}

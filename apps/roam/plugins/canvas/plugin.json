@@ -1,0 +1,8 @@
+{
+	"$schema": "https://github.com/HiveForensics-AI/Knolo-Agents/schemas/knolo-roam-plugin.schema.json",
+	"name": "knolo.canvas",
+	"title": "Canvas",
+	"description": "Shared boards people and agents sketch on together, live, with everyone's cursors.",
+	"icon": "edit",
+	"requires": ["knolo.harness"]
+}

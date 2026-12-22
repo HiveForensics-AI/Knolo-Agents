@@ -1,0 +1,1 @@
+{ "root": true, "extends": ["@knolo/roam/biome.plugin.json"] }

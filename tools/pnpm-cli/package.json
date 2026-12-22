@@ -1,0 +1,8 @@
+{
+  "name": "knolo-pnpm-cli",
+  "private": true,
+  "description": "Local pnpm 11 CLI used by package-install tests. The workspace itself stays on pnpm 9.15.0.",
+  "dependencies": {
+    "pnpm": "11.15.1"
+  }
+}

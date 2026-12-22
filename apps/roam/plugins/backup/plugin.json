@@ -1,0 +1,8 @@
+{
+	"$schema": "https://github.com/HiveForensics-AI/Knolo-Agents/schemas/knolo-roam-plugin.schema.json",
+	"name": "knolo.backup",
+	"title": "Backup",
+	"description": "Backup targets, uploads and restore, and what a restore carries over on top of the restored Knolo.",
+	"icon": "cloud",
+	"requires": ["knolo.secrets", "knolo.sessions", "knolo.environments"]
+}

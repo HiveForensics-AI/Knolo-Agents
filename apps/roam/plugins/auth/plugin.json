@@ -1,0 +1,8 @@
+{
+	"$schema": "https://github.com/HiveForensics-AI/Knolo-Agents/schemas/knolo-roam-plugin.schema.json",
+	"name": "knolo.auth",
+	"title": "Sign-in methods",
+	"description": "Sign-in flows with external services: attempts and their forms, and browser returns caught on Knolo's own callback.",
+	"icon": "key",
+	"requires": ["knolo.secrets"]
+}

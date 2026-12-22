@@ -1,0 +1,25 @@
+{
+  "name": "@knolo/design-tokens",
+  "version": "0.2.3",
+  "private": true,
+  "description": "W3C DTCG design tokens powered by Terrazzo.",
+  "license": "Apache-2.0",
+  "author": "Knolo contributors",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HiveForensics-AI/Knolo-Agents.git"
+  },
+  "type": "module",
+  "exports": {
+    "./radius.css": "./dist/radius/tokens.css",
+    "./tokens.css": "./dist/tokens/tokens.css",
+    "./brand.css": "./dist/brand/tokens.css",
+    "./ui.css": "./dist/ui/tokens.css",
+    "./*.catalog.json": "./dist/*/tokens.catalog.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ]
+}

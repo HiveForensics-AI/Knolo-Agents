@@ -1,0 +1,7 @@
+{
+	"$schema": "https://github.com/HiveForensics-AI/Knolo-Agents/schemas/knolo-roam-plugin.schema.json",
+	"name": "roam-test-hot-swap-reader",
+	"version": "0.0.0",
+	"title": "Hot swap reader",
+	"description": "A test plugin of Knolo Roam's suite: hot swap reader."
+}

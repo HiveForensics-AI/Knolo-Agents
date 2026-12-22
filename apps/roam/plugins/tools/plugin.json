@@ -1,0 +1,7 @@
+{
+	"$schema": "https://github.com/HiveForensics-AI/Knolo-Agents/schemas/knolo-roam-plugin.schema.json",
+	"name": "knolo.tools",
+	"title": "Coding tools",
+	"description": "The coding tools read, write, edit and bash, and their cards in the transcript.",
+	"icon": "terminal"
+}

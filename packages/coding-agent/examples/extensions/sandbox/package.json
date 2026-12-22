@@ -1,0 +1,19 @@
+{
+	"name": "knolo-extension-sandbox",
+	"private": true,
+	"version": "1.5.2",
+	"type": "module",
+	"scripts": {
+		"clean": "echo 'nothing to clean'",
+		"build": "echo 'nothing to build'",
+		"check": "echo 'nothing to check'"
+	},
+	"knolo": {
+		"extensions": [
+			"./index.ts"
+		]
+	},
+	"dependencies": {
+		"@knolo/sandbox": "0.14.0"
+	}
+}

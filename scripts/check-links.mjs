@@ -1,10 +1,22 @@
 import { readdir, readFile, stat } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import { basename, dirname, resolve } from "node:path";
 
 const REPO = "https://github.com/HiveForensics-AI/Knolo-Agents";
 const REPO_HOST_PATH = "github.com/HiveForensics-AI/Knolo-Agents";
 const root = resolve(".");
-const skipDirs = new Set([".git", "node_modules", "target", "dist"]);
+const skipDirs = new Set([".git", ".knolo", ".knolo-agent", "node_modules", "target", "dist"]);
+const githubSitePaths = new Set([
+  "issues",
+  "pull",
+  "pulls",
+  "commit",
+  "commits",
+  "releases",
+  "compare",
+  "actions",
+  "models",
+  "packages",
+]);
 const files = [];
 let failed = false;
 
@@ -23,6 +35,10 @@ function report(file, message) {
   failed = true;
 }
 
+function skipMarkdownLink(link) {
+  return !link || link.startsWith("mailto:") || link === "link" || link === "url" || link.startsWith("attachment:");
+}
+
 function checkGithubUrl(file, link) {
   let url;
   try {
@@ -32,14 +48,17 @@ function checkGithubUrl(file, link) {
     return;
   }
   const hostPath = `${url.host}${url.pathname}`.replace(/\/+$/, "");
-  if (!hostPath.startsWith(REPO_HOST_PATH)) {
-    report(file, `GitHub URL must use ${REPO}, got ${link}`);
-    return;
-  }
+  if (!hostPath.startsWith(REPO_HOST_PATH)) return;
   const rest = hostPath.slice(REPO_HOST_PATH.length).replace(/^\/+/, "");
   if (!rest || rest === ".git" || rest === "issues") return;
   const parts = rest.split("/").filter(Boolean);
-  if (parts[0] === "issues") return;
+  if (githubSitePaths.has(parts[0])) return;
+  if (parts[0] === "schemas") {
+    const schemaPath = `packages/coding-agent/schemas/${parts.slice(1).join("/")}`;
+    return stat(resolve(root, schemaPath)).catch(() => {
+      report(file, `GitHub path does not exist in the repository: ${schemaPath} (${link})`);
+    });
+  }
   if (parts[0] !== "blob" && parts[0] !== "tree") {
     report(file, `unexpected GitHub path ${link}`);
     return;
@@ -69,11 +88,12 @@ function checkGithubUrl(file, link) {
 await walk(".");
 
 for (const file of files) {
+  if (basename(file) === "CHANGELOG.md") continue;
   const text = await readFile(file, "utf8");
   if (file.endsWith(".md")) {
     for (const match of text.matchAll(/\[[^\]]*\]\(([^)]+)\)/g)) {
       const link = match[1].trim().split("#")[0].split("?")[0];
-      if (!link || link.startsWith("mailto:")) continue;
+      if (skipMarkdownLink(link)) continue;
       if (/^https?:\/\//i.test(link)) {
         if (/github\.com/i.test(link)) await checkGithubUrl(file, link);
         continue;

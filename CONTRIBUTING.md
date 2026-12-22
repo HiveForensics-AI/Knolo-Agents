@@ -1,7 +1,11 @@
 # Contributing
 
-Use Rust 1.78+, Node 20+, and pnpm 9.15. Run the commands in `AGENTS.md`. Add typed,
-deterministic tests and update contracts with fixtures. Keep runtime behavior in
-Rust and ergonomic interfaces in TypeScript. Do not vendor `@knolo/core`, commit
-build output, introduce networked unit tests, or broaden pack authority. Changes
-need review from CODEOWNERS; security reports follow `SECURITY.md`.
+Use a current Rust toolchain, Node 22.19+, and pnpm 9.15. Knolo Roam needs Node
+26.15.1+. Run the commands in `AGENTS.md`, including `pnpm run check`,
+`pnpm test`, Roam check, and p2 `npm run check`. Add typed, deterministic tests
+and update contracts with fixtures. Keep Spawn runtime behavior in Rust and
+`@knolo/agents`. Keep the coding-agent CLI in `@knolo/agent`. The private
+vendored `@knolo/ui` family ships published `dist/` in this repository. Do not
+vendor `@knolo/core`, commit generated harness build output, introduce networked
+unit tests, or broaden pack authority. Changes need review from CODEOWNERS;
+security reports follow `SECURITY.md`.

@@ -1,0 +1,8 @@
+{
+	"$schema": "https://github.com/HiveForensics-AI/Knolo-Agents/schemas/knolo-roam-plugin.schema.json",
+	"name": "knolo.docs",
+	"title": "Docs",
+	"description": "Tells every agent what Knolo and Knolo Roam are, and lets it read Knolo Roam's docs and every plugin's.",
+	"icon": "description",
+	"requires": ["knolo.harness"]
+}

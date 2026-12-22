@@ -6,6 +6,7 @@ members = [
     "crates/knolo-agent-wasm",
     "crates/knolo-agent-icp",
 ]
+exclude = ["packages/env/daemon"]
 
 [workspace.package]
 edition = "2021"

@@ -1,0 +1,55 @@
+{
+	"name": "@knolo/env",
+	"version": "1.10.0",
+	"description": "Remote execution environments for Knolo Durable: a small daemon deployed over SSH and its ExecutionEnv client",
+	"type": "module",
+	"main": "./dist/index.js",
+	"types": "./dist/index.d.ts",
+	"exports": {
+		".": {
+			"source": "./src/index.ts",
+			"types": "./dist/index.d.ts",
+			"import": "./dist/index.js",
+			"default": "./dist/index.js"
+		}
+	},
+	"sideEffects": false,
+	"files": [
+		"dist",
+		"bin",
+		"docs",
+		"README.md",
+		"CHANGELOG.md",
+		"THIRD_PARTY_NOTICES.md"
+	],
+	"scripts": {
+		"clean": "node ../../scripts/package-files.mjs clean dist",
+		"build": "tsc -p tsconfig.build.json",
+		"build:daemon": "node scripts/build-daemon.mjs",
+		"test": "vitest --run",
+		"prepublishOnly": "npm run clean && npm run build"
+	},
+	"keywords": [
+		"durable-execution",
+		"agents",
+		"ssh",
+		"remote"
+	],
+	"author": "Knolo contributors",
+	"license": "Apache-2.0",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/HiveForensics-AI/Knolo-Agents.git",
+		"directory": "packages/env"
+	},
+	"engines": {
+		"node": ">=22.19.0"
+	},
+	"dependencies": {
+		"@knolo/chord": "1.10.0",
+		"@knolo/durable": "1.10.0"
+	},
+	"devDependencies": {
+		"vitest": "4.1.12"
+	}
+}

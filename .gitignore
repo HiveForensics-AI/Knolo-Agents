@@ -8,14 +8,46 @@ node_modules/
 dist/
 coverage/
 .tsbuildinfo
+*.tsbuildinfo
+.artifacts/
+packages/*/dist/
+packages/*/dist-chrome/
+packages/*/dist-firefox/
+# Vendored Knolo UI, token, image, and sandbox packages ship their published dist.
+!packages/ui/dist/
+!packages/ui/dist/**
+!packages/icons/dist/
+!packages/icons/dist/**
+!packages/markdown/dist/
+!packages/markdown/dist/**
+!packages/code-themes/dist/
+!packages/code-themes/dist/**
+!packages/design-tokens/dist/
+!packages/design-tokens/dist/**
+!packages/images/dist/
+!packages/images/dist/**
+!packages/sandbox/dist/
+!packages/sandbox/dist/**
+!packages/sandbox-krun-linux-x64/dist/
+!packages/sandbox-krun-linux-x64/dist/**
+!packages/sandbox-krun-darwin-arm64/dist/
+!packages/sandbox-krun-darwin-arm64/dist/**
+packages/ai/src/providers/data/
+packages/ai/src/providers/.model-generation-*/
+*.cpuprofile
 
 # Rust
 target/
+packages/env/daemon/target/
 
 # Generated bindings and build output
 generated/
 **/wasm-bindgen/
 **/*.wasm
+!packages/images/images.wasm
+!apps/p2/plugins/terminals/vendor/ghostty/ghostty-vt.wasm
+!apps/roam/plugins/terminals/vendor/ghostty/ghostty-vt.wasm
+!packages/coding-agent/examples/extensions/doom-overlay/doom/build/doom.wasm
 
 # ICP / dfx local replica state
 .dfx/
@@ -24,14 +56,19 @@ generated/
 # Tool and editor state
 .idea/
 .vscode/
+.zed/
+.claude/
 .DS_Store
 *.swp
 *.swo
+*~
 
 # Local planning artifacts (session / accepted drafts)
 # Promote decisions to docs/architecture/ ADRs when ready to commit.
 .plans/
 docs/*.docx
+todo.md
+plans/
 
 # Local configuration and secrets
 .env
@@ -44,6 +81,7 @@ docs/*.docx
 *.crate
 *.tgz
 *.tar.gz
+!packages/sandbox/images/sandbox-helpers-*.tar.gz
 
 # Test and tool caches
 .eslintcache
@@ -52,3 +90,25 @@ docs/*.docx
 .pnpm-store/
 .pnpm-debug.log*
 *.log
+.npm/
+.nyc_output/
+.knolo_config/
+tui-debug.log
+compaction-results/
+.opencode/
+syntax.jsonl
+out.jsonl
+knolo-*.html
+out.html
+packages/coding-agent/binaries/
+packages/env/bin/
+.knolo/hf-sessions/
+.knolo/hf-sessions-backup/
+.knolo/settings.json
+.knolo-agent/hf-sessions/
+.knolo-agent/hf-sessions-backup/
+.knolo-agent/settings.json
+collect.sh
+
+# The roam test runner's recorded timings
+apps/roam/test/timings.json

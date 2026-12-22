@@ -1,0 +1,7 @@
+{
+	"$schema": "https://github.com/HiveForensics-AI/Knolo-Agents/schemas/knolo-roam-plugin.schema.json",
+	"name": "knolo.search",
+	"title": "Session search",
+	"description": "Search over the sessions' transcripts, from an index kept beside the Knolo's data.",
+	"icon": "search"
+}

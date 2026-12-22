@@ -53,3 +53,19 @@ jobs:
           test -z "$(git status --short)"
           cargo package -p knolo-agent-core --no-verify --list
           cargo package -p knolo-agent --no-verify --list
+  harness:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with: { node-version: 26.15.1, package-manager-cache: false }
+      - run: sudo apt-get update && sudo apt-get install -y fd-find ripgrep && sudo ln -sf "$(which fdfind)" /usr/local/bin/fd
+      - run: corepack enable && pnpm install --frozen-lockfile
+      - run: pnpm --filter @knolo/schema build && pnpm --filter @knolo/telemetry build && pnpm --filter @knolo/chord build && pnpm --filter @knolo/tui build && pnpm --filter @knolo/codemode build && pnpm --filter @knolo/mcp-client build
+      - run: pnpm run hydrate:model-data
+      - run: pnpm --filter @knolo/ai build:offline && pnpm --filter @knolo/agent-core build && pnpm --filter @knolo/agent build
+      - run: pnpm --filter @knolo/spawn check && pnpm --filter @knolo/spawn test
+      - run: node packages/coding-agent/dist/bundle/cli.js --help
+      - run: node packages/coding-agent/dist/bundle/cli.js --version
+      - run: pnpm run check
+      - run: pnpm test
