@@ -26,7 +26,8 @@ export type Snapshot = {
 	reads: Map<string, SnapshotRead>;
 };
 
-const SECRET_NAME = /(^|\/)(\.env(\..+)?|credentials|secrets?|id_rsa|.*\.pem)$/i;
+const SECRET_NAME =
+	/(^|\/)(\.env(\..+)?|credentials|secrets?|id_rsa|id_dsa|id_ecdsa|id_ed25519|.*\.(pem|key|p12|pfx)|.*\.npmrc|\.netrc|\.git-credentials)$/i;
 
 function toPosix(path: string): string {
 	return path.split(sep).join("/");
@@ -98,6 +99,7 @@ async function walk(
 }
 
 export async function captureSnapshot(root: string, scope: readonly string[] = []): Promise<Snapshot> {
+	if (scope.length === 0) throw new Error("Snapshot scope is required");
 	const resolvedRoot = await realpath(root);
 	const files = new Map<string, SnapshotFile>();
 	for (const entry of scope) assertRelativeSafe(resolvedRoot, entry);
@@ -132,14 +134,24 @@ export function readSnapshot(snapshot: Snapshot, requested: string, start = 0, e
 	return read;
 }
 
-export function searchSnapshot(snapshot: Snapshot, query: string): Array<{ path: string; line: number; text: string }> {
+export function searchSnapshot(
+	snapshot: Snapshot,
+	query: string,
+): Array<{ path: string; line: number; text: string; readId: string }> {
 	if (!query) throw new Error("Search query is required");
-	const matches: Array<{ path: string; line: number; text: string }> = [];
+	const matches: Array<{ path: string; line: number; text: string; readId: string }> = [];
 	for (const file of snapshot.files.values()) {
-		const lines = file.bytes.toString("utf8").split("\n");
+		const text = file.bytes.toString("utf8");
+		const lines = text.split("\n");
+		let offset = 0;
 		for (let index = 0; index < lines.length; index++) {
-			if (!lines[index]?.includes(query)) continue;
-			matches.push({ path: file.path, line: index + 1, text: lines[index] ?? "" });
+			const line = lines[index] ?? "";
+			const start = offset;
+			const end = offset + line.length;
+			offset = end + 1;
+			if (!line.includes(query)) continue;
+			const read = readSnapshot(snapshot, file.path, start, end);
+			matches.push({ path: file.path, line: index + 1, text: line, readId: read.readId });
 			if (matches.length >= SUBAGENT_LIMITS.maxSearchMatches) return matches;
 		}
 	}

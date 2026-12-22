@@ -139,6 +139,17 @@ describe("EventStream", () => {
 		expect(await stream.result()).toBe("late");
 	});
 
+	it("ignores fail() after a bare end() so a later result can still arrive", async () => {
+		const stream = new EventStream<number, string>(
+			() => false,
+			(event) => String(event),
+		);
+		stream.end();
+		stream.fail(new Error("too late"));
+		stream.end("late");
+		expect(await stream.result()).toBe("late");
+	});
+
 	it("fails result() after a bare end() with no result", async () => {
 		const stream = new EventStream<number, number>(
 			() => false,

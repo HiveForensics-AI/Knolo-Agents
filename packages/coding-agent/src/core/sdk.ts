@@ -479,7 +479,9 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 		sessionStartEvent: options.sessionStartEvent,
 		runLimits: mergeRunLimits(settingsManager.getRunLimits(), options.runLimits),
 		interruptedTurnRecovery: options.interruptedTurnRecovery ?? settingsManager.getInterruptedTurnRecovery(),
-		subagents: options.subagents ?? settingsManager.getSubagentOptions(),
+		subagents: options.subagents
+			? { ...settingsManager.getSubagentOptions(), ...options.subagents }
+			: settingsManager.getSubagentOptions(),
 	});
 
 	const extensionsResult = resourceLoader.getExtensions();

@@ -67,6 +67,34 @@ describe("goal state and journal", () => {
 		expect(collectReceiptIds(manager.getBranch()).size).toBe(1);
 		const recovered = foldSubagentJournal(manager.getBranch(), { writerId: manager.getSessionId() });
 		expect(recovered.records[0]?.state).toBe("delivered");
+		expect(recovered.records[0]?.callId).toBe("call-1");
+	});
+
+	it("rejects a journal report that fails submission validation", () => {
+		const manager = SessionManager.inMemory();
+		manager.appendCustomEntry(SUBAGENT_ENTRY_TYPE, {
+			kind: "result",
+			assignment: {
+				taskId: "task-1",
+				attempt: 1,
+				parentSessionId: manager.getSessionId(),
+				anchorEntryId: "call-1",
+				goalRevision: 1,
+				snapshotId: "snap-1",
+				role: "scout",
+				question: "Inspect selector",
+				criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+				scope: ["selector.ts"],
+				deadlineMs: 120000,
+				maxTurns: 6,
+			},
+			callId: "call-1",
+			state: "ready",
+			report: { summary: "", findings: [], blockers: [] },
+			writerId: manager.getSessionId(),
+			revision: 1,
+		});
+		expect(foldSubagentJournal(manager.getBranch(), { writerId: manager.getSessionId() }).records).toEqual([]);
 	});
 
 	it("does not let a child claim mark a criterion passed", () => {

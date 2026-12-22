@@ -223,7 +223,7 @@ export class FooterComponent implements Component {
 		const limits = this.session.getRunLimits?.();
 		if (run?.state === "draining") {
 			statsParts.push(`Stopping — waiting for ${run.activeTopLevel} tools`);
-		} else if (run && (run.state === "running" || limits)) {
+		} else if (run && limits) {
 			const requestCount = limits?.maxModelRequests
 				? `${run.modelRequests}/${limits.maxModelRequests}`
 				: String(run.modelRequests);

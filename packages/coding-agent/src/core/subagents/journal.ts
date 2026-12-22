@@ -1,7 +1,14 @@
-import { compile, int, lit, obj, type Static, str, union } from "@knolo/schema";
+import { arr, compile, int, lit, obj, type Static, str, union } from "@knolo/schema";
 import type { SessionEntry } from "../session-manager.ts";
-import { type Assignment, AssignmentSchema, type AttemptOutcome, SubmissionSchema } from "./contracts.ts";
+import {
+	type Assignment,
+	AssignmentSchema,
+	type AttemptOutcome,
+	parseSubmission,
+	SubmissionSchema,
+} from "./contracts.ts";
 import type { AttemptRecord } from "./coordinator.ts";
+import type { SnapshotRead } from "./snapshot.ts";
 
 export const SUBAGENT_ENTRY_TYPE = "knolo.subagent.v1";
 export const SUBAGENT_DELIVERY_TYPE = "knolo.subagent.delivery.v1";
@@ -18,6 +25,15 @@ const AttemptStateSchema = union([
 	lit("interrupted"),
 ]);
 
+const SnapshotReadSchema = obj({
+	readId: str({ minLength: 1 }),
+	path: str({ minLength: 1 }),
+	start: int({ minimum: 0 }),
+	end: int({ minimum: 0 }),
+	digest: str({ minLength: 1 }),
+	text: str({ maxLength: 32 * 1024 }),
+});
+
 export const SubagentJournalRecordSchema = obj({
 	kind: union([lit("attempt"), lit("result")]),
 	assignment: AssignmentSchema,
@@ -28,6 +44,7 @@ export const SubagentJournalRecordSchema = obj({
 	deliveryId: str({ minLength: 1 }),
 	writerId: str({ minLength: 1 }),
 	revision: int({ minimum: 1 }),
+	reads: arr(SnapshotReadSchema, { maxItems: 64 }),
 });
 
 export type SubagentJournalRecord = {
@@ -40,6 +57,7 @@ export type SubagentJournalRecord = {
 	deliveryId?: string;
 	writerId: string;
 	revision: number;
+	reads?: SnapshotRead[];
 };
 
 const JournalValidator = compile(
@@ -52,20 +70,46 @@ const JournalValidator = compile(
 		revision: int({ minimum: 1 }),
 	}),
 );
+const ReadsValidator = compile(arr(SnapshotReadSchema, { maxItems: 64 }));
 
 export function parseJournalRecord(value: unknown): SubagentJournalRecord | undefined {
 	if (!value || typeof value !== "object") return undefined;
+	const raw = value as Record<string, unknown>;
 	const base = JournalValidator.validate({
-		kind: (value as { kind?: unknown }).kind,
-		assignment: (value as { assignment?: unknown }).assignment,
-		callId: (value as { callId?: unknown }).callId,
-		state: (value as { state?: unknown }).state,
-		writerId: (value as { writerId?: unknown }).writerId,
-		revision: (value as { revision?: unknown }).revision,
+		kind: raw.kind,
+		assignment: raw.assignment,
+		callId: raw.callId,
+		state: raw.state,
+		writerId: raw.writerId,
+		revision: raw.revision,
 	});
 	if (!base.ok) return undefined;
-	const record = value as SubagentJournalRecord;
-	return record;
+	let report: SubagentJournalRecord["report"];
+	if (raw.report !== undefined) {
+		try {
+			report = parseSubmission(raw.report);
+		} catch {
+			return undefined;
+		}
+	}
+	let reads: SnapshotRead[] | undefined;
+	if (raw.reads !== undefined) {
+		const parsedReads = ReadsValidator.validate(raw.reads);
+		if (!parsedReads.ok) return undefined;
+		reads = parsedReads.value;
+	}
+	return {
+		kind: base.value.kind,
+		assignment: base.value.assignment,
+		callId: base.value.callId,
+		state: base.value.state,
+		reason: typeof raw.reason === "string" ? raw.reason.slice(0, 500) : undefined,
+		report,
+		deliveryId: typeof raw.deliveryId === "string" && raw.deliveryId.length > 0 ? raw.deliveryId : undefined,
+		writerId: base.value.writerId,
+		revision: base.value.revision,
+		reads,
+	};
 }
 
 export function deliveryIdFor(sessionId: string, assignment: Assignment, reportRevision = 1): string {
@@ -99,14 +143,16 @@ export function foldSubagentJournal(
 	options: { writerId: string; now?: number },
 ): { records: AttemptRecord[]; receipts: Set<string>; writerConflict: boolean } {
 	const latest = new Map<string, SubagentJournalRecord>();
-	const writerConflict = false;
+	let writerConflict = false;
 	for (const entry of entries) {
 		if (entry.type !== "custom" || entry.customType !== SUBAGENT_ENTRY_TYPE) continue;
 		const record = parseJournalRecord(entry.data);
 		if (!record) continue;
-		if (record.writerId !== options.writerId && record.state !== "delivered") {
-			// A second live writer is rejected; restored history from the same session file is accepted
-			// when the previous process is gone and attempts are no longer running.
+		if (
+			record.writerId !== options.writerId &&
+			(record.state === "queued" || record.state === "running" || record.state === "checking")
+		) {
+			writerConflict = true;
 		}
 		const key = `${record.assignment.taskId}:${record.assignment.attempt}`;
 		const previous = latest.get(key);
@@ -129,6 +175,7 @@ export function foldSubagentJournal(
 			: reason === "interrupted"
 				? { kind: "failed", reason: "interrupted" }
 				: undefined;
+		const reads = new Map((record.reads ?? []).map((read) => [read.readId, read]));
 		records.push({
 			assignment: record.assignment,
 			callId: record.callId,
@@ -139,6 +186,15 @@ export function foldSubagentJournal(
 			controller: new AbortController(),
 			reason,
 			deliveryId,
+			snapshot:
+				reads.size > 0
+					? {
+							id: record.assignment.snapshotId,
+							root: "",
+							files: new Map(),
+							reads,
+						}
+					: undefined,
 		});
 	}
 	return { records, receipts, writerConflict };
@@ -160,5 +216,24 @@ export function journalPayload(
 		deliveryId: record.deliveryId,
 		writerId,
 		revision,
+		reads: record.snapshot ? [...record.snapshot.reads.values()] : undefined,
 	};
+}
+
+export function formatSubagentDelivery(record: AttemptRecord): string {
+	if (record.outcome?.kind === "reported") {
+		const report = record.outcome.report;
+		const findings = report.findings
+			.map((finding) => {
+				const reads = finding.readIds.length > 0 ? ` [${finding.readIds.join(", ")}]` : "";
+				return `${finding.criterionId} ${finding.assessment}: ${finding.observation}${reads}`;
+			})
+			.join("\n");
+		const blockers = report.blockers.length > 0 ? `Blockers: ${report.blockers.join("; ")}` : "";
+		return [`${record.assignment.taskId} ready: ${report.summary}`, findings, blockers]
+			.filter((line) => line.length > 0)
+			.join("\n")
+			.slice(0, 2000);
+	}
+	return `${record.assignment.taskId} ${record.state}: ${record.reason ?? record.state}`.slice(0, 500);
 }

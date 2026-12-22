@@ -148,6 +148,12 @@ describe("AgentSession interrupted-turn recovery", () => {
 			},
 		]);
 		await expect(harness.session.prompt("again")).rejects.toBeInstanceOf(InterruptedTurnError);
+		await expect(
+			harness.session.sendCustomMessage(
+				{ customType: "note", content: "again", display: false },
+				{ triggerTurn: true },
+			),
+		).rejects.toBeInstanceOf(InterruptedTurnError);
 		expect(dispatches).toBe(0);
 
 		const resolved = await harness.session.resolveInterruptedTurn({

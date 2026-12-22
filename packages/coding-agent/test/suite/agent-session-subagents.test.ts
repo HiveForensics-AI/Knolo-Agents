@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { GOAL_ENTRY_TYPE } from "../../src/core/goal-state.ts";
 import { SessionManager } from "../../src/core/session-manager.ts";
 import type { ChildRunner } from "../../src/core/subagents/child.ts";
+import { readSnapshot } from "../../src/core/subagents/snapshot.ts";
 import { createHarness, type Harness } from "./harness.ts";
 
 const OBJECTIVE = "GOAL-SUBAGENT-keep both text blocks and every JSONL split.";
@@ -73,7 +74,49 @@ describe("managed subagent session integration", () => {
 			.getEntries()
 			.filter((entry) => entry.type === "custom_message" && entry.customType === "knolo.subagent.delivery.v1");
 		expect(deliveries.length).toBeGreaterThan(0);
+		expect(String(deliveries[0] && "content" in deliveries[0] ? deliveries[0].content : "")).toContain(
+			"both-blocks unknown",
+		);
 		expect(harness.session.getSubagentStatus()[0]?.state).toBe("delivered");
+		const attempt = harness.sessionManager
+			.getEntries()
+			.find((entry) => entry.type === "custom" && entry.customType === "knolo.subagent.v1");
+		expect(attempt && attempt.type === "custom" ? (attempt.data as { callId?: string }).callId : undefined).toBe(
+			"follow-up-scout",
+		);
+	});
+
+	it("collects one ready report without retiring the others", async () => {
+		const cwd = workspace();
+		const harness = await createHarness({
+			cwd,
+			subagents: { enabled: true },
+			subagentRunner: reportingRunner,
+		});
+		harnesses.push(harness);
+		const first = await harness.session.delegateSubagent({
+			callId: "collect-a",
+			role: "scout",
+			question: "Inspect selector",
+			criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+			scope: ["selector.ts"],
+		});
+		const second = await harness.session.delegateSubagent({
+			callId: "collect-b",
+			role: "scout",
+			question: "Inspect framing",
+			criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+			scope: ["jsonl.ts"],
+		});
+		const started = Date.now();
+		while (harness.session.getSubagentStatus().some((item) => item.state === "queued" || item.state === "running")) {
+			if (Date.now() - started > 1_000) throw new Error("Children did not finish");
+			await new Promise((resolve) => setTimeout(resolve, 10));
+		}
+		const collected = harness.session.collectReadyReports([first.taskId]);
+		expect(collected.reports[0]?.findings?.[0]?.criterionId).toBe("both-blocks");
+		expect(harness.session.getSubagentStatus().find((item) => item.taskId === first.taskId)?.state).toBe("delivered");
+		expect(harness.session.getSubagentStatus().find((item) => item.taskId === second.taskId)?.state).toBe("ready");
 	});
 
 	it("records delegated criteria on the parent ledger", async () => {
@@ -265,5 +308,63 @@ describe("managed subagent session integration", () => {
 			.getEntries()
 			.filter((entry) => entry.type === "custom_message" && entry.customType === "knolo.subagent.delivery.v1");
 		expect(deliveriesAgain.length).toBe(deliveries.length);
+	});
+
+	it("restores evidence reads after reopen", async () => {
+		const cwd = workspace();
+		const sessionDir = mkdtempSync(join(tmpdir(), "knolo-subagent-evidence-"));
+		const sessionManager = SessionManager.create(cwd, sessionDir);
+		const readingRunner: ChildRunner = async (request) => {
+			const read = readSnapshot(request.snapshot, "selector.ts");
+			return {
+				kind: "reported",
+				report: {
+					summary: "Read the selector.",
+					findings: [
+						{
+							criterionId: "both-blocks",
+							assessment: "unknown",
+							observation: "Parent still needs to verify.",
+							readIds: [read.readId],
+						},
+					],
+					blockers: [],
+				},
+			};
+		};
+		const first = await createHarness({
+			cwd,
+			sessionManager,
+			subagents: { enabled: true },
+			subagentRunner: readingRunner,
+		});
+		harnesses.push(first);
+		first.setResponses([fauxAssistantMessage("Ready to scout.")]);
+		await first.session.prompt(OBJECTIVE);
+		const handle = await first.session.delegateSubagent({
+			callId: "evidence-scout",
+			role: "scout",
+			question: "Inspect selector",
+			criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+			scope: ["selector.ts"],
+		});
+		const started = Date.now();
+		while (first.session.getSubagentStatus().some((item) => item.state === "queued" || item.state === "running")) {
+			if (Date.now() - started > 1_000) throw new Error("Child did not finish");
+			await new Promise((resolve) => setTimeout(resolve, 10));
+		}
+		const sessionFile = first.sessionManager.getSessionFile();
+		first.cleanup();
+		harnesses.pop();
+
+		const resumed = await createHarness({
+			cwd,
+			sessionManager: SessionManager.open(sessionFile!, sessionDir),
+			subagents: { enabled: true },
+			subagentRunner: readingRunner,
+		});
+		harnesses.push(resumed);
+		const evidence = resumed.session.readSubagentEvidence(handle.taskId, "read_1");
+		expect(evidence.text).toContain("return blocks[0]");
 	});
 });

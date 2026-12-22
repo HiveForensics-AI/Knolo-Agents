@@ -40,14 +40,20 @@ describe("subagent protocol", () => {
 		symlinkSync(join(root, "selector.ts"), join(root, "link.ts"));
 
 		await expect(captureSnapshot(root, ["../outside"])).rejects.toThrow(/escape|relative/);
+		await expect(captureSnapshot(root, [])).rejects.toThrow(/scope/);
 		await expect(captureSnapshot(root, [".env"])).rejects.toThrow(/secret/);
+		writeFileSync(join(root, "id_ed25519"), "secret\n");
+		await expect(captureSnapshot(root, ["id_ed25519"])).rejects.toThrow(/secret/);
 		await expect(captureSnapshot(root, ["link.ts"])).rejects.toThrow(/symlink/);
 
 		const snapshot = await captureSnapshot(root, ["selector.ts", "nested"]);
 		expect(listSnapshot(snapshot)).toEqual(["nested/note.txt", "selector.ts"]);
 		const read = readSnapshot(snapshot, "selector.ts");
 		expect(read.text).toContain("keep = true");
-		expect(searchSnapshot(snapshot, "hello")[0]?.path).toBe("nested/note.txt");
+		const match = searchSnapshot(snapshot, "hello")[0];
+		expect(match?.path).toBe("nested/note.txt");
+		expect(match?.readId).toMatch(/^read_/);
+		expect(snapshot.reads.get(match!.readId)?.text).toContain("hello");
 		expect(() => readSnapshot(snapshot, "nested/../selector.ts")).toThrow();
 	});
 

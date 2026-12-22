@@ -57,7 +57,7 @@ export type CoordinatorDeps = {
 	streamFn?: StreamFn;
 	remainingModelRequests?: () => number | undefined;
 	reserveModelRequest?: () => boolean;
-	persistAcceptance?: (assignment: Assignment) => void;
+	persistAcceptance?: (assignment: Assignment, callId: string) => void;
 	persistOutcome?: (record: AttemptRecord) => void;
 };
 
@@ -109,6 +109,7 @@ export class SubagentCoordinator {
 	private readonly attempts = new Map<string, AttemptRecord>();
 	private readonly queue: string[] = [];
 	private running = 0;
+	private admitting = 0;
 	private attemptsThisRun = 0;
 	private reservedParent = false;
 	private parentReserve = 0;
@@ -178,43 +179,47 @@ export class SubagentCoordinator {
 		if (this.attemptsThisRun >= this.options.maxAttempts) {
 			throw Object.assign(new Error("Child attempt limit reached"), { code: "budget" });
 		}
-		const queued = this.queue.length;
-		if (this.running >= this.options.maxActive && queued >= this.options.maxQueued) {
+		if (this.running + this.queue.length + this.admitting >= this.options.maxActive + this.options.maxQueued) {
 			throw Object.assign(new Error("Subagent queue is full"), { code: "capacity" });
 		}
 
 		this.reserveParentBudget();
-		const snapshot = await captureSnapshot(this.deps.cwd, request.scope);
-		const assignment: Assignment = {
-			taskId: randomUUID(),
-			attempt: 1,
-			parentSessionId: this.deps.parentSessionId,
-			anchorEntryId: request.anchorEntryId ?? request.callId,
-			goalRevision: request.goalRevision ?? 1,
-			snapshotId: snapshot.id,
-			role: request.role,
-			question: request.question,
-			criteria: request.criteria,
-			scope: request.scope,
-			deadlineMs: this.options.childTimeoutMs,
-			maxTurns: this.options.maxChildTurns,
-		};
-		this.deps.persistAcceptance?.(assignment);
-		const record: AttemptRecord = {
-			assignment,
-			callId: request.callId,
-			inputKey,
-			state: "queued",
-			startedAt: this.now(),
-			controller: new AbortController(),
-			snapshot,
-		};
-		this.attempts.set(assignment.taskId, record);
-		this.attemptsThisRun += 1;
-		this.queue.push(assignment.taskId);
-		this.pump();
-		this.notify();
-		return this.status().find((item) => item.taskId === assignment.taskId)!;
+		this.admitting += 1;
+		try {
+			const snapshot = await captureSnapshot(this.deps.cwd, request.scope);
+			const assignment: Assignment = {
+				taskId: randomUUID(),
+				attempt: 1,
+				parentSessionId: this.deps.parentSessionId,
+				anchorEntryId: request.anchorEntryId ?? request.callId,
+				goalRevision: request.goalRevision ?? 1,
+				snapshotId: snapshot.id,
+				role: request.role,
+				question: request.question,
+				criteria: request.criteria,
+				scope: request.scope,
+				deadlineMs: this.options.childTimeoutMs,
+				maxTurns: this.options.maxChildTurns,
+			};
+			this.deps.persistAcceptance?.(assignment, request.callId);
+			const record: AttemptRecord = {
+				assignment,
+				callId: request.callId,
+				inputKey,
+				state: "queued",
+				startedAt: this.now(),
+				controller: new AbortController(),
+				snapshot,
+			};
+			this.attempts.set(assignment.taskId, record);
+			this.attemptsThisRun += 1;
+			this.queue.push(assignment.taskId);
+			this.pump();
+			this.notify();
+			return this.status().find((item) => item.taskId === assignment.taskId)!;
+		} finally {
+			this.admitting -= 1;
+		}
 	}
 
 	cancel(taskId: string, attempt: number): SubagentStatus {
@@ -281,8 +286,11 @@ export class SubagentCoordinator {
 	}
 
 	async waitForChange(timeoutMs = this.options.childTimeoutMs): Promise<void> {
-		if (!this.pending()) return;
 		await new Promise<void>((resolve) => {
+			if (!this.pending()) {
+				resolve();
+				return;
+			}
 			const timer = setTimeout(() => {
 				this.waiters = this.waiters.filter((waiter) => waiter !== done);
 				resolve();
@@ -292,13 +300,18 @@ export class SubagentCoordinator {
 				resolve();
 			};
 			this.waiters.push(done);
+			if (!this.pending()) done();
 		});
 	}
 
 	async drain(): Promise<void> {
 		this.closeAdmission();
 		for (const record of this.attempts.values()) {
-			if (record.state === "queued" || record.state === "running") record.controller.abort();
+			if (record.state === "queued" || record.state === "running") {
+				record.state = "cancelled";
+				record.reason = "cancelled";
+				record.controller.abort();
+			}
 		}
 		this.notify();
 		const started = Date.now();
@@ -371,7 +384,13 @@ export class SubagentCoordinator {
 				},
 			});
 			record.outcome = outcome;
-			if (record.controller.signal.aborted || outcome.kind === "cancelled") {
+			if (record.state === "cancelled") {
+				record.reason = "cancelled";
+			} else if (record.controller.signal.aborted) {
+				record.state = "failed";
+				record.reason = "deadline";
+				record.outcome = { kind: "failed", reason: "deadline" };
+			} else if (outcome.kind === "cancelled") {
 				record.state = "cancelled";
 				record.reason = "cancelled";
 			} else if (outcome.kind === "reported") {
@@ -383,8 +402,16 @@ export class SubagentCoordinator {
 			}
 			this.deps.persistOutcome?.(record);
 		} catch (error) {
-			record.state = record.controller.signal.aborted ? "cancelled" : "failed";
-			record.reason = error instanceof Error ? error.message : "failed";
+			if (record.state === "cancelled") {
+				record.reason = "cancelled";
+			} else if (record.controller.signal.aborted) {
+				record.state = "failed";
+				record.reason = "deadline";
+				record.outcome = { kind: "failed", reason: "deadline" };
+			} else {
+				record.state = "failed";
+				record.reason = error instanceof Error ? error.message : "failed";
+			}
 			this.deps.persistOutcome?.(record);
 		} finally {
 			clearTimeout(timeout);

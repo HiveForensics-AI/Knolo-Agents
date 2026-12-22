@@ -53,12 +53,17 @@ export function createSnapshotTools(
 			description: "Read an authorized snapshot file.",
 			parameters: {
 				type: "object",
-				properties: { path: { type: "string" } },
+				properties: {
+					path: { type: "string" },
+					start: { type: "number" },
+					end: { type: "number" },
+				},
 				required: ["path"],
 				additionalProperties: false,
 			},
 			execute: async (_id, params) => {
-				const read = readSnapshot(snapshot, String((params as { path: string }).path));
+				const request = params as { path: string; start?: number; end?: number };
+				const read = readSnapshot(snapshot, String(request.path), request.start ?? 0, request.end);
 				return textResult(read.text, read);
 			},
 		},

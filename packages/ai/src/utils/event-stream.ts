@@ -85,6 +85,7 @@ export class EventStream<T, R = T> implements AsyncIterable<T> {
 	 */
 	fail(error: unknown): void {
 		if (this.state === "completed" || this.state === "failed") return;
+		if (this.endedWithoutResult && this.state === "open") return;
 		this.state = "failed";
 		this.done = true;
 		this.settle({ kind: "err", error });

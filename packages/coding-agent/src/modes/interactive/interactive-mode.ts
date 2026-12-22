@@ -1394,7 +1394,7 @@ export class InteractiveMode {
 			this.showWarning(modelFallbackMessage);
 		}
 
-		await this.promptInterruptedTurnIfNeeded();
+		const interruptedTurnBlocksStartup = await this.promptInterruptedTurnIfNeeded();
 
 		const crash = takeUnnotifiedCrash();
 		if (crash) {
@@ -1409,7 +1409,9 @@ export class InteractiveMode {
 		void this.maybeWarnAboutAnthropicSubscriptionAuth();
 
 		// Process initial messages
-		if (initialMessage) {
+		if (interruptedTurnBlocksStartup && (initialMessage || initialMessages?.length)) {
+			this.showError("Resolve the interrupted tool turn before sending another model request");
+		} else if (initialMessage) {
 			try {
 				await this.session.prompt(initialMessage, { images: initialImages });
 			} catch (error: unknown) {
@@ -1418,7 +1420,7 @@ export class InteractiveMode {
 			}
 		}
 
-		if (initialMessages) {
+		if (!interruptedTurnBlocksStartup && initialMessages) {
 			for (const message of initialMessages) {
 				try {
 					await this.session.prompt(message);
@@ -7130,9 +7132,10 @@ export class InteractiveMode {
 		this.ui.requestRender();
 	}
 
-	private async promptInterruptedTurnIfNeeded(): Promise<void> {
+	private async promptInterruptedTurnIfNeeded(): Promise<boolean> {
+		if (!this.session.isInterruptedTurnRecoveryEnabled()) return false;
 		const inspection = this.session.inspectInterruptedTurn();
-		if (inspection.status === "clean") return;
+		if (inspection.status === "clean") return false;
 
 		const callLines = inspection.calls
 			.map((call) => `${call.toolName} (${call.toolCallId}): ${call.status}`)
@@ -7171,11 +7174,12 @@ export class InteractiveMode {
 							: String(error);
 				this.showError(message);
 			}
-			return;
+			return this.session.inspectInterruptedTurn().status !== "clean";
 		}
 		if (choice === "Fork") {
 			this.showUserMessageSelector();
 		}
+		return this.session.inspectInterruptedTurn().status !== "clean";
 	}
 
 	private handleSessionCommand(): void {
@@ -7208,7 +7212,7 @@ export class InteractiveMode {
 			info += `${theme.fg("dim", "Tools:")} ${stats.toolCalls} calls, ${stats.toolResults} results\n\n`;
 			const run = this.session.getRunSnapshot();
 			const limits = this.session.getRunLimits();
-			if (run || limits) {
+			if (limits) {
 				info += `${theme.bold("Run")}\n`;
 				if (limits) {
 					info += `${theme.fg("dim", "Limits:")} ${formatRunLimits(limits)}\n`;

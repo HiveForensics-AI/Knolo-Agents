@@ -255,7 +255,7 @@ See [Configuration](configuration.md) for saved configuration, [Security](securi
 - `--max-run-ms <n>`<br>
   Caps logical-run duration in milliseconds. Requires a positive integer.
 - `--subagents`<br>
-  Enables managed read-only subagents for this run. Default off.
+  Enables managed read-only subagents for this run. Default off. Global subagent limits stay in effect.
 - `--no-subagents`<br>
   Disables managed subagents even if a global setting enables them. Host denial wins. A project file cannot enable managed work.
 - `-h`, `--help`<br>

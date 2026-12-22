@@ -139,7 +139,8 @@ describe("subagent coordinator", () => {
 			scope: ["selector.ts"],
 		});
 		await new Promise((resolve) => setTimeout(resolve, 50));
-		expect(sawAbort || coordinator.status()[0]?.state === "cancelled").toBe(true);
+		expect(sawAbort).toBe(true);
+		expect(["failed", "cancelled"]).toContain(coordinator.status()[0]?.state);
 		expect(handle.elapsedMs).toBeGreaterThanOrEqual(0);
 		await coordinator.drain();
 		expect(coordinator.listenerCount()).toBe(0);
@@ -187,6 +188,46 @@ describe("subagent coordinator", () => {
 		await waiting;
 		expect(Date.now() - started).toBeGreaterThanOrEqual(80);
 		expect(coordinator.pending()).toBe(false);
+		await coordinator.drain();
+	});
+
+	it("caps queued work even while a slot is still free", async () => {
+		const release = deferred<void>();
+		const coordinator = new SubagentCoordinator(
+			{ enabled: true, maxActive: 1, maxQueued: 1 },
+			{
+				cwd: workspace(),
+				parentSessionId: "session",
+				runner: async () => {
+					await release.promise;
+					return { kind: "cancelled" };
+				},
+			},
+		);
+		await coordinator.delegate({
+			callId: "one",
+			role: "scout",
+			question: "Inspect",
+			criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+			scope: ["selector.ts"],
+		});
+		await coordinator.delegate({
+			callId: "two",
+			role: "scout",
+			question: "Inspect again",
+			criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+			scope: ["selector.ts"],
+		});
+		await expect(
+			coordinator.delegate({
+				callId: "three",
+				role: "scout",
+				question: "Inspect more",
+				criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+				scope: ["selector.ts"],
+			}),
+		).rejects.toThrow(/queue is full/);
+		release.resolve();
 		await coordinator.drain();
 	});
 

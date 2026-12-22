@@ -24,7 +24,7 @@
 
 ### Changed
 
-- `EventStream.result()` now rejects when `end()` is called without a result and no terminal event arrived. Callers that previously hung on that incomplete stream now observe the rejection.
+- `EventStream.result()` now rejects when `end()` is called without a result and no terminal event arrived. Callers that previously hung on that incomplete stream now observe the rejection. A later `end(result)` can still supply the result if `result()` has not already failed the stream.
 - The OAuth landing page follows the system's light or dark appearance (was dark only), and the ChatGPT sign-in's page says "Signed in to ChatGPT" like the other sign-ins
 - The `User-Agent` sent to providers ends in the client token: `knolo/<version> (<platform>; <runtime>; <arch>) knolo-ai` (detailed) and `knolo knolo-ai` (short, was `knolo`). On Bedrock the token is appended to the AWS SDK user agent
 

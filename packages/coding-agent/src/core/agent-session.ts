@@ -164,6 +164,7 @@ import {
 import {
 	deliveryIdFor,
 	foldSubagentJournal,
+	formatSubagentDelivery,
 	journalPayload,
 	SUBAGENT_DELIVERY_TYPE,
 	SUBAGENT_ENTRY_TYPE,
@@ -1276,15 +1277,15 @@ export class AgentSession {
 				return Math.max(0, limits - used);
 			},
 			reserveModelRequest: () => this._sessionRun?.control.reserveModelRequest() ?? true,
-			persistAcceptance: (assignment) => {
+			persistAcceptance: (assignment, callId) => {
 				this._journalRevision += 1;
 				this.sessionManager.appendCustomEntry(
 					SUBAGENT_ENTRY_TYPE,
 					journalPayload(
 						{
 							assignment,
-							callId: assignment.anchorEntryId,
-							inputKey: assignment.anchorEntryId,
+							callId,
+							inputKey: callId,
 							state: "queued",
 							startedAt: Date.now(),
 							controller: new AbortController(),
@@ -1374,9 +1375,7 @@ export class AgentSession {
 			if (this._claimedDeliveries.has(deliveryId)) continue;
 			deliveryIds.push(deliveryId);
 			claimed.push({ taskId: record.assignment.taskId, deliveryId });
-			const summary =
-				record.outcome?.kind === "reported" ? record.outcome.report.summary : (record.reason ?? record.state);
-			lines.push(`${record.assignment.taskId} ready: ${summary}`.slice(0, 500));
+			lines.push(formatSubagentDelivery(record));
 		}
 		if (deliveryIds.length === 0) return false;
 		const entryId = this.sessionManager.appendCustomMessageEntry(SUBAGENT_DELIVERY_TYPE, lines.join("\n"), false, {
@@ -1434,17 +1433,61 @@ export class AgentSession {
 		return this._coordinator?.collect(ids) ?? [];
 	}
 
-	claimReadyDeliveries(_source: "collect" | "auto"): string[] {
-		const ready = this._coordinator?.ready() ?? [];
-		const ids: string[] = [];
+	claimReadyDeliveries(_source: "collect" | "auto", ids?: string[]): string[] {
+		return this.collectReadyReports(ids).deliveryIds;
+	}
+
+	collectReadyReports(ids?: string[]): {
+		statuses: SubagentStatus[];
+		reports: Array<{
+			taskId: string;
+			state: SubagentStatus["state"];
+			summary?: string;
+			findings?: Array<{ criterionId: string; assessment: string; observation: string; readIds: string[] }>;
+			blockers?: string[];
+			reason?: string;
+			deliveryId?: string;
+		}>;
+		deliveryIds: string[];
+	} {
+		const ready = (this._coordinator?.ready() ?? []).filter(
+			(record) => !ids?.length || ids.includes(record.assignment.taskId),
+		);
+		const reports: Array<{
+			taskId: string;
+			state: SubagentStatus["state"];
+			summary?: string;
+			findings?: Array<{ criterionId: string; assessment: string; observation: string; readIds: string[] }>;
+			blockers?: string[];
+			reason?: string;
+			deliveryId?: string;
+		}> = [];
+		const deliveryIds: string[] = [];
 		for (const record of ready) {
 			const deliveryId = deliveryIdFor(this.sessionId, record.assignment);
 			if (this._claimedDeliveries.has(deliveryId)) continue;
 			this._claimedDeliveries.add(deliveryId);
 			this._coordinator?.markDelivered(record.assignment.taskId, deliveryId);
-			ids.push(deliveryId);
+			deliveryIds.push(deliveryId);
+			if (record.outcome?.kind === "reported") {
+				reports.push({
+					taskId: record.assignment.taskId,
+					state: "delivered",
+					summary: record.outcome.report.summary,
+					findings: record.outcome.report.findings,
+					blockers: record.outcome.report.blockers,
+					deliveryId,
+				});
+			} else {
+				reports.push({
+					taskId: record.assignment.taskId,
+					state: "delivered",
+					reason: record.reason ?? record.state,
+					deliveryId,
+				});
+			}
 		}
-		return ids;
+		return { statuses: this.collectSubagents(ids), reports, deliveryIds };
 	}
 
 	readSubagentEvidence(taskId: string, readId: string): { text: string; path: string; digest: string } {
@@ -2489,6 +2532,7 @@ export class AgentSession {
 	 * @param onStarted Called once the run's messages are prepared, before the first request.
 	 */
 	private async _startRun(trigger: BeforeAgentStartTrigger, onStarted?: () => void): Promise<void> {
+		this._assertInterruptedTurnDispatchAllowed();
 		this._isAgentRunActive = true;
 		this._agentRunAbortRequested = false;
 		this._beginSessionRun();
