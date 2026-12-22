@@ -10,7 +10,7 @@
 
 import type { CodemodeJsonSchema } from "@knolo/codemode";
 import { searchCatalog } from "@knolo/codemode/discovery";
-import { isMcpInputSchemaDeclarable } from "@knolo/mcp";
+import { isMcpInputSchemaDeclarable } from "@knolo/mcp-client";
 import { type Static, Type } from "typebox";
 import type { ExtensionAPI, ToolDefinition, ToolExposure } from "../../core/extensions/types.ts";
 

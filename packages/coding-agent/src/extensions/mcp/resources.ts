@@ -21,7 +21,7 @@ import {
 	type Resource,
 	type ResourceTemplate,
 	toMcpModelContent,
-} from "@knolo/mcp";
+} from "@knolo/mcp-client";
 import type { TSchema } from "typebox";
 import type { ToolAnnotations, ToolDefinition } from "../../core/extensions/types.ts";
 import {

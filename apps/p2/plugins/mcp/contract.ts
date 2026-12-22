@@ -2,7 +2,7 @@
 // and the OAuth sign-ins) and its view per principal (`Mcp`: a session worker sets its locations and calls tools; the
 // owner sees and restarts instances and signs in and out of HTTP servers).
 
-import type { CallToolResult, ToolAnnotations } from "@knolo/mcp";
+import type { CallToolResult, ToolAnnotations } from "@knolo/mcp-client";
 import { arr, int, nul, obj, oneOf, opt, type Static, str, union, unknown } from "@knolo/schema";
 import { LocationSchema, literal, local, method, type RefWith, record, remote, serverHost, unsafe } from "@p2/app/v1";
 

@@ -133,16 +133,16 @@
 			"@knolo/schema/formats": [
 				"../../../packages/schema/src/formats/index.ts"
 			],
-			"@knolo/mcp": [
+			"@knolo/mcp-client": [
 				"../../../packages/mcp/src/index.ts"
 			],
-			"@knolo/mcp/config-schema": [
+			"@knolo/mcp-client/config-schema": [
 				"../../../packages/mcp/src/config-schema.ts"
 			],
-			"@knolo/mcp/oauth": [
+			"@knolo/mcp-client/oauth": [
 				"../../../packages/mcp/src/oauth/index.ts"
 			],
-			"@knolo/mcp/testing": [
+			"@knolo/mcp-client/testing": [
 				"../../../packages/mcp/src/testing/index.ts"
 			],
 			"@knolo/ai": [

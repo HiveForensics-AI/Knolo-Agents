@@ -7,7 +7,7 @@
  * knolo-mcp's shared `mcpServers` fields and knolo's own), as validated here.
  */
 
-import { validateMcpServerConfig as validateMcpServerFields } from "@knolo/mcp";
+import { validateMcpServerConfig as validateMcpServerFields } from "@knolo/mcp-client";
 import type { McpHttpServerEntry, McpStdioServerEntry } from "./mcp-config-schema.ts";
 
 export type { McpOAuthConfig } from "./mcp-config-schema.ts";

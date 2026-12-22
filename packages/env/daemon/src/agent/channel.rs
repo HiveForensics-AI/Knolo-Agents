@@ -49,7 +49,9 @@ fn serve(host: &Host, socket: &Arc<Socket>) {
         return socket.close(POLICY, "knolo-env channels start with a knolo-env head");
     };
     if socket
-        .send(WsMessage::binary(format!("KNOLO-ENV {token}\n").into_bytes()))
+        .send(WsMessage::binary(
+            format!("KNOLO-ENV {token}\n").into_bytes(),
+        ))
         .is_err()
     {
         return;

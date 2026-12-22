@@ -140,6 +140,26 @@ describe("published model catalog hydration", () => {
 		});
 	});
 
+	it("hydrates an empty Radius baseline", () => {
+		const { packageRoot, values } = createFixture();
+		writeFileSync(
+			join(packageRoot, "src", "models.generated.ts"),
+			[
+				'import { RADIUS_CLASSIFIER_MODELS, RADIUS_IMAGE_MODELS, RADIUS_MODELS } from "./providers/radius.models.ts";',
+				'import { TEST_PROVIDER_CLASSIFIER_MODELS, TEST_PROVIDER_IMAGE_MODELS, TEST_PROVIDER_MODELS } from "./providers/test-provider.models.ts";',
+				"",
+			].join("\n"),
+		);
+		writeFileSync(
+			join(packageRoot, "src", "providers", "radius.models.ts"),
+			'import values from "./data/radius.json" with { type: "json" };\n',
+		);
+		const catalogPath = join(packageRoot, "catalog.json");
+		writeFileSync(catalogPath, JSON.stringify({ radius: [], "test-provider": [chatModel(values)] }));
+		hydrateModelCatalog(packageRoot, catalogPath);
+		expect(readFileSync(join(packageRoot, "src", "providers", "data", "radius.json"), "utf8")).toBe("{}\n");
+	});
+
 	it("validates without replacing existing data", () => {
 		const { dataDir, packageRoot, values } = createFixture();
 		const original = readFileSync(join(dataDir, "test-provider.json"), "utf8");

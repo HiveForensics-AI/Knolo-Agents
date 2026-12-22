@@ -22,13 +22,21 @@ let
   # `pnpm run check:install-lock:coding-agent`.
   installLock = source + "/packages/coding-agent/install-lock";
   modelCatalogPin = lib.importJSON ./model-catalog.json;
-  modelCatalog = fetchurl {
-    name = "knolo-model-catalog.json";
-    # Use the catalog pin already stored in this repository. Runtime catalog
-    # fetches stay off; the CLI starts from the bundled model data.
-    url = "https://github.com/HiveForensics-AI/Knolo-Agents/releases/download/model-catalog/${modelCatalogPin.revision}.json";
-    sha256 = lib.removePrefix "sha256-" modelCatalogPin.revision;
-  };
+  localCatalog = ./models.all.json;
+  localCatalogMatchesPin =
+    builtins.pathExists localCatalog
+    && builtins.hashFile "sha256" localCatalog == lib.removePrefix "sha256-" modelCatalogPin.revision;
+  modelCatalog =
+    if localCatalogMatchesPin then
+      localCatalog
+    else
+      fetchurl {
+        name = "knolo-model-catalog.json";
+        # Use the catalog pin already stored in this repository. Runtime catalog
+        # fetches stay off; the CLI starts from the bundled model data.
+        url = "https://github.com/HiveForensics-AI/Knolo-Agents/releases/download/model-catalog/${modelCatalogPin.revision}.json";
+        sha256 = lib.removePrefix "sha256-" modelCatalogPin.revision;
+      };
 
   workspacePackages = stdenv.mkDerivation {
     pname = "knolo-workspace-packages";
@@ -85,7 +93,7 @@ let
       "node_modules/@knolo/ai" = workspacePackages + "/ai.tgz";
       "node_modules/@knolo/codemode" = workspacePackages + "/codemode.tgz";
       "node_modules/@knolo/agent" = workspacePackages + "/coding-agent.tgz";
-      "node_modules/@knolo/mcp" = workspacePackages + "/mcp.tgz";
+      "node_modules/@knolo/mcp-client" = workspacePackages + "/mcp.tgz";
       "node_modules/@knolo/schema" = workspacePackages + "/schema.tgz";
       "node_modules/@knolo/telemetry" = workspacePackages + "/telemetry.tgz";
       "node_modules/@knolo/tui" = workspacePackages + "/tui.tgz";

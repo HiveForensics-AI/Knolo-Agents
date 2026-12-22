@@ -19,7 +19,7 @@ import type {
 	ToolRegistration,
 } from "@knolo/durable";
 import { NodeExecutionEnv } from "@knolo/durable/env/node";
-import { type CallToolResult, createMcpResultSchema, MCP_OUTPUT_MAX_BYTES } from "@knolo/mcp";
+import { type CallToolResult, createMcpResultSchema, MCP_OUTPUT_MAX_BYTES } from "@knolo/mcp-client";
 import { BACKGROUND_CONTEXT, type Location } from "@p2/app/v1";
 import type { P2Tool } from "@p2/app/v1/worker";
 import type { Instance, McpTool, SessionLease } from "../../plugins/mcp/contract.ts";

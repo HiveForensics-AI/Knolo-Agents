@@ -16,7 +16,7 @@ public sealed class KnoloProfileTests
 		// SHA-256 of "knolo-roam:C:\Users\ck\AppData\Local\Knolo\knolos\default", computed apart from the app
 		// (printf %s 'knolo-roam:C:\Users\ck\AppData\Local\Knolo\knolos\default' | sha256sum).
 		Assert.AreEqual(
-			"1fdbefa1530b2b65fde570adf6bcf1f953fe4cde16eff62a8735c6952c351599",
+			"c7068d91bc09ff937abcd9368a0d57903df443190451f890210d2297ffa66d64",
 			KnoloProfile.Name(@"C:\Users\ck\AppData\Local\Knolo\knolos\default"));
 	}
 

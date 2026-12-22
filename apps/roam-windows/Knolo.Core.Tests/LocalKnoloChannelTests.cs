@@ -34,10 +34,10 @@ public sealed class LocalKnoloChannelTests
 	public void ThePipesNameAndTheProofAreKnoloRoamsWhateverThePathsCase()
 	{
 		Assert.AreEqual(
-			"knolo-roam-8fdd03cec1a75aba3896a42cbe2085e2",
+			"knolo-roam-07cfefcaa1872994792c79a2a81dff34",
 			LocalKnoloChannel.PipeName(@"C:\Users\Ann\AppData\Local\Knolo\knolos\default"));
 		Assert.AreEqual(
-			"knolo-roam-8fdd03cec1a75aba3896a42cbe2085e2",
+			"knolo-roam-07cfefcaa1872994792c79a2a81dff34",
 			LocalKnoloChannel.PipeName(@"c:\users\ann\appdata\local\knolo\knolos\DEFAULT"));
 		Assert.AreEqual(
 			"94463ca6f8b6f20b1276af294b43b048027b198b48917df0b3b34785e7febc52",

@@ -108,7 +108,10 @@ mod tests {
             }
         );
         assert_eq!(origin.text(), "https://radius.example.invalid");
-        assert_eq!(origin.ws_url("/v1/x?a=1"), "wss://radius.example.invalid/v1/x?a=1");
+        assert_eq!(
+            origin.ws_url("/v1/x?a=1"),
+            "wss://radius.example.invalid/v1/x?a=1"
+        );
         let local = Origin::parse("http://127.0.0.1:8787").unwrap();
         assert_eq!(local.authority(), "127.0.0.1:8787");
         assert_eq!(local.ws_url("/"), "ws://127.0.0.1:8787/");
@@ -146,9 +149,11 @@ mod tests {
         use rustls::NamedGroup;
         use rustls::pki_types::ServerName;
         use rustls::server::Acceptor;
-        let mut client =
-            ClientConnection::new(tls_config(), ServerName::try_from("radius.example.invalid").unwrap())
-                .unwrap();
+        let mut client = ClientConnection::new(
+            tls_config(),
+            ServerName::try_from("radius.example.invalid").unwrap(),
+        )
+        .unwrap();
         let mut hello = Vec::new();
         client.write_tls(&mut hello).unwrap();
         let mut acceptor = Acceptor::default();

@@ -10,7 +10,7 @@
 import { Agent } from "@knolo/agent-core";
 import { createModels } from "@knolo/ai";
 import { anthropicProvider } from "@knolo/ai/providers/anthropic";
-import { McpClient, StdioTransport } from "@knolo/mcp";
+import { McpClient, StdioTransport } from "@knolo/mcp-client";
 import { createCodemodeTool, createMcpTools, createNestedToolRunner } from "./tools.ts";
 
 const [command, ...args] = process.argv.slice(2);

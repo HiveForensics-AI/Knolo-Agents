@@ -25,7 +25,7 @@ const WORKSPACE = {
 	"@knolo/agent-core": "packages/agent/src",
 	"@knolo/codemode": "packages/codemode/src",
 	"@knolo/telemetry": "packages/telemetry/src",
-	"@knolo/mcp": "packages/mcp/src",
+	"@knolo/mcp-client": "packages/mcp/src",
 	"@knolo/schema": "packages/schema/src",
 	"@knolo/tui": "packages/tui/src",
 };

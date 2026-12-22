@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { getPublicWorkspacePackages } from "./release-packages.mjs";
+import { getLockstepWorkspacePackages, getPublicWorkspacePackages } from "./release-packages.mjs";
 
 function writeManifest(directory, manifest) {
 	mkdirSync(directory, { recursive: true });
@@ -35,4 +35,16 @@ test("the repository's publish list holds no app, Knolo Roam included", () => {
 	assert.ok(names.length > 0);
 	assert.ok(!names.includes("@knolo/roam"), names.join(", "));
 	assert.ok(getPublicWorkspacePackages(root).every((pkg) => !pkg.directory.includes("/apps/")));
+});
+
+test("the harness lockstep list excludes independently versioned Spawn packages", () => {
+	const root = fileURLToPath(new URL("../packages", import.meta.url));
+	const publicNames = getPublicWorkspacePackages(root).map((pkg) => pkg.name);
+	const lockstepNames = getLockstepWorkspacePackages(root).map((pkg) => pkg.name);
+	assert.ok(publicNames.includes("@knolo/agents"));
+	assert.ok(publicNames.includes("@knolo/spawn"));
+	assert.ok(!lockstepNames.includes("@knolo/agents"), lockstepNames.join(", "));
+	assert.ok(!lockstepNames.includes("@knolo/spawn"), lockstepNames.join(", "));
+	assert.ok(lockstepNames.includes("@knolo/agent"));
+	assert.equal(new Set(getLockstepWorkspacePackages(root).map((pkg) => pkg.version)).size, 1);
 });

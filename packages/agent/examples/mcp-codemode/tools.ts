@@ -1,6 +1,6 @@
 /**
  * Adapters that give a knolo-agent-core `Agent` MCP tools and a codemode tool, using
- * `@knolo/mcp` and `@knolo/codemode`. See main.ts for how they fit together.
+ * `@knolo/mcp-client` and `@knolo/codemode`. See main.ts for how they fit together.
  */
 
 import {
@@ -12,7 +12,7 @@ import {
 } from "@knolo/agent-core";
 import type { ImageContent, JsonObject, JsonValue, TextContent } from "@knolo/ai";
 import { type CodemodeJsonSchema, CodemodeSandbox, type CodemodeTool, renderDeclarations } from "@knolo/codemode";
-import { type McpClient, toLlmContent } from "@knolo/mcp";
+import { type McpClient, toLlmContent } from "@knolo/mcp-client";
 import { obj, str } from "@knolo/schema";
 
 /** Provider tool names are limited to 64 characters of `[A-Za-z0-9_-]`. */

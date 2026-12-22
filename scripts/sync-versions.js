@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 /**
- * Validates lockstep versions for published packages, then synchronizes
+ * Validates lockstep versions for the harness release packages, then synchronizes
  * exact internal dependency versions in all workspace packages, including private ones,
  * and in the apps next to the packages directory (`apps/*`), and gives the apps published in lockstep (Knolo Roam) the
  * packages' version; the other apps are never published.
@@ -12,7 +12,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { findPackageDirectories } from "./package-workspaces.mjs";
-import { getPublicWorkspacePackages } from "./release-packages.mjs";
+import { getLockstepWorkspacePackages, getPublicWorkspacePackages } from "./release-packages.mjs";
 
 const GENERATED_PACKAGE_SUFFIXES = [join("coding-agent", "install-lock")];
 
@@ -38,6 +38,7 @@ const appPackages = existsSync(appRoot) ? readManifests(findPackageDirectories(a
 // Not a filter over workspacePackages: that walk also finds leftover build output, such as
 // packages/coding-agent/binaries/<platform>, which holds non-private copies of a package's manifest.
 const publishedPackages = readManifests(getPublicWorkspacePackages(packageRoot).map(({ directory }) => directory));
+const lockstepPackages = readManifests(getLockstepWorkspacePackages(packageRoot).map(({ directory }) => directory));
 const versionMap = new Map(publishedPackages.map((pkg) => [pkg.data.name, pkg.data.version]));
 
 console.log("Current versions:");
@@ -45,9 +46,9 @@ for (const pkg of [...publishedPackages].sort((a, b) => a.data.name.localeCompar
 	console.log(`  ${pkg.data.name}: ${pkg.data.version}`);
 }
 
-const versions = new Set(publishedPackages.map((pkg) => pkg.data.version));
+const versions = new Set(lockstepPackages.map((pkg) => pkg.data.version));
 if (versions.size > 1) {
-	console.error("\nERROR: Not all non-private packages have the same version.");
+	console.error("\nERROR: Not all lockstep packages have the same version.");
 	console.error("Expected lockstep versioning. Run one of:");
 	console.error("  npm run version:patch");
 	console.error("  npm run version:minor");
@@ -55,7 +56,7 @@ if (versions.size > 1) {
 	process.exit(1);
 }
 
-console.log("\nAll non-private packages are at the same version (lockstep).");
+console.log("\nAll lockstep packages are at the same version (lockstep).");
 
 let totalUpdates = 0;
 const updatedPackages = new Set();

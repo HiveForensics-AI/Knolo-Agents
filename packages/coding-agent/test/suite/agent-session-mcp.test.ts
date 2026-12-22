@@ -1,8 +1,8 @@
 import { readFileSync, rmSync } from "node:fs";
 import { fauxAssistantMessage, fauxToolCall, getCurrentTools, type TranscriptContext } from "@knolo/ai";
 import type { SystemMessage, ToolResultMessage } from "@knolo/ai/compat";
-import { createMcpToolName, type JsonRpcRequest, LATEST_PROTOCOL_VERSION } from "@knolo/mcp";
-import { createInMemoryTransportPair } from "@knolo/mcp/testing";
+import { createMcpToolName, type JsonRpcRequest, LATEST_PROTOCOL_VERSION } from "@knolo/mcp-client";
+import { createInMemoryTransportPair } from "@knolo/mcp-client/testing";
 import { Type } from "typebox";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionAPI, ExtensionFactory } from "../../src/core/extensions/types.ts";

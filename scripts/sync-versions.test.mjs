@@ -154,6 +154,47 @@ test("syncs to the published packages only, not to private fixtures or nested co
 	}
 });
 
+test("keeps independently versioned Spawn packages out of the harness lockstep check", async () => {
+	const root = await mkdtemp(join(tmpdir(), "knolo-sync-versions-"));
+	try {
+		await writeManifest(root, "packages/ai", {
+			name: "@knolo/ai",
+			version: "2.0.0",
+		});
+		await writeManifest(root, "packages/coding-agent", {
+			name: "@knolo/agent",
+			version: "2.0.0",
+			dependencies: {
+				"@knolo/ai": "1.0.0",
+			},
+		});
+		await writeManifest(root, "packages/agents", {
+			name: "@knolo/agents",
+			version: "0.4.0",
+		});
+		await writeManifest(root, "packages/spawn", {
+			name: "@knolo/spawn",
+			version: "0.1.0",
+			dependencies: {
+				"@knolo/ai": "1.0.0",
+			},
+		});
+
+		const result = runSyncVersions(root);
+		assert.equal(result.status, 0, result.stderr);
+		assert.match(result.stdout, /All lockstep packages are at the same version \(lockstep\)/);
+		const agentManifest = await readManifest(root, "packages/coding-agent");
+		assert.equal(agentManifest.dependencies["@knolo/ai"], "2.0.0");
+		const spawnManifest = await readManifest(root, "packages/spawn");
+		assert.equal(spawnManifest.version, "0.1.0");
+		assert.equal(spawnManifest.dependencies["@knolo/ai"], "2.0.0");
+		const agentsManifest = await readManifest(root, "packages/agents");
+		assert.equal(agentsManifest.version, "0.4.0");
+	} finally {
+		await rm(root, { recursive: true, force: true });
+	}
+});
+
 test("writes the knolo-ai version constant", async () => {
 	const root = await mkdtemp(join(tmpdir(), "knolo-sync-versions-"));
 	try {

@@ -172,9 +172,9 @@ export class RemoteProcess {
 
 ### 4.5 As built (WP2-4): differences from sections 5-7
 
-- **WP2:** `PipeTransport`, `McpPipe`, `McpPipeHandlers`, `PipeTransportOptions` from `@knolo/mcp`;
+- **WP2:** `PipeTransport`, `McpPipe`, `McpPipeHandlers`, `PipeTransportOptions` from `@knolo/mcp-client`;
   knolo-env's `RemoteProcess` is an `McpPipe` without an adapter. Shared framing in `src/transports/lines.ts`.
-- **WP3:** `@knolo/mcp/oauth` exports `startMcpSignIn`, `completeMcpSignIn`, `listenForLoopbackSignIn`,
+- **WP3:** `@knolo/mcp-client/oauth` exports `startMcpSignIn`, `completeMcpSignIn`, `listenForLoopbackSignIn`,
   `waitForLoopbackSignIn`, `responseFromRedirectUrl`, `createMcpAuthProvider`, `McpSignInCancelledError`; files
   `sign-in.ts`, `loopback.ts`, `auth-provider.ts`, `client-settings.ts`. Differences:
   - `store` is an `McpOAuthServerStore` (with `withRefreshLock`); start and the auth provider take the lock, never
@@ -190,7 +190,7 @@ export class RemoteProcess {
     documents list it; pass `redirectUrl` to `createMcpAuthProvider` too).
   - The store's `withRefreshLock` throws `McpRefreshLockBusyError` when the lock stays held (start then goes to the
     browser step); other lock errors fail the sign-in. Aborting ends the wait for the lock.
-- **WP4:** from `@knolo/mcp`: `createMcpToolName`, `mcpNamespace`, `normalizeMcpInputSchema`,
+- **WP4:** from `@knolo/mcp-client`: `createMcpToolName`, `mcpNamespace`, `normalizeMcpInputSchema`,
   `limitMcpContent(content, saveOutput?)`, `MCP_OUTPUT_MAX_BYTES`, `validateMcpServerConfig(name, raw, options?)`
   returning `{ kind: "stdio" | "http", config }` (unknown fields kept as `unknown`) or `{ kind: "invalid", error }`,
   `isMcpServerOverride`. Apps validate their own fields (p2: `shared`, `runOn`, project rules) on the result.
@@ -424,7 +424,7 @@ Not MCP work, done. Before WP6:
 
 1. p2 imports Chord v2 (`rg -l "@knolo/chord/old" apps/p2` finds nothing).
 2. WP1-3 (and 4) are in the tree p2 builds against.
-3. Add `"@knolo/mcp": "<current version>"` and `"@knolo/env"` (if p2 does not have it yet) to
+3. Add `"@knolo/mcp-client": "<current version>"` and `"@knolo/env"` (if p2 does not have it yet) to
    `apps/p2/package.json`; refresh the lockfile with `npm install --package-lock-only --ignore-scripts`; commit lockfile
    changes with `KNOLO_ALLOW_LOCKFILE_CHANGE=1`.
 

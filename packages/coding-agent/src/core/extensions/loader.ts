@@ -8,7 +8,7 @@ import { createRequire } from "node:module";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Provider } from "@knolo/ai";
-import { mcpNamespace } from "@knolo/mcp";
+import { mcpNamespace } from "@knolo/mcp-client";
 import type { KeyId } from "@knolo/tui";
 import type { createJiti } from "jiti";
 import { CONFIG_DIR_NAME, getAgentDir, isBunBinary, isBundledNode } from "../../config.ts";

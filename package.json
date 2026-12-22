@@ -18,8 +18,8 @@
     "check:agents": "pnpm --filter @knolo/agents check",
     "test:agents": "pnpm --filter @knolo/agents test",
     "clean": "pnpm -r --if-present run clean",
-    "build": "node scripts/git-hooks.mjs && pnpm --filter @knolo/telemetry build && pnpm --filter @knolo/schema build && pnpm --filter @knolo/chord build && pnpm --filter @knolo/tui build && pnpm --filter @knolo/codemode build && pnpm --filter @knolo/mcp build && pnpm --filter @knolo/ai build && pnpm --filter @knolo/durable build && pnpm --filter @knolo/env build && pnpm --filter @knolo/agent-core build && pnpm --filter @knolo/agent build && pnpm --filter @knolo/agents build && pnpm --filter @knolo/spawn build",
-    "build:offline": "pnpm --filter @knolo/telemetry build && pnpm --filter @knolo/schema build && pnpm --filter @knolo/chord build && pnpm --filter @knolo/tui build && pnpm --filter @knolo/codemode build && pnpm --filter @knolo/mcp build && pnpm --filter @knolo/ai build:offline && pnpm --filter @knolo/durable build && pnpm --filter @knolo/env build && pnpm --filter @knolo/agent-core build && pnpm --filter @knolo/agent build && pnpm --filter @knolo/agents build && pnpm --filter @knolo/spawn build",
+    "build": "node scripts/git-hooks.mjs && pnpm --filter @knolo/telemetry build && pnpm --filter @knolo/schema build && pnpm --filter @knolo/chord build && pnpm --filter @knolo/tui build && pnpm --filter @knolo/codemode build && pnpm --filter @knolo/mcp-client build && pnpm --filter @knolo/ai build && pnpm --filter @knolo/durable build && pnpm --filter @knolo/env build && pnpm --filter @knolo/agent-core build && pnpm --filter @knolo/agent build && pnpm --filter @knolo/agents build && pnpm --filter @knolo/spawn build",
+    "build:offline": "pnpm --filter @knolo/telemetry build && pnpm --filter @knolo/schema build && pnpm --filter @knolo/chord build && pnpm --filter @knolo/tui build && pnpm --filter @knolo/codemode build && pnpm --filter @knolo/mcp-client build && pnpm --filter @knolo/ai build:offline && pnpm --filter @knolo/durable build && pnpm --filter @knolo/env build && pnpm --filter @knolo/agent-core build && pnpm --filter @knolo/agent build && pnpm --filter @knolo/agents build && pnpm --filter @knolo/spawn build",
     "build:native:darwin": "pnpm --filter @knolo/tui run build:native:darwin",
     "build:native:linux": "pnpm --filter @knolo/tui run build:native:linux",
     "build:native:win32": "pnpm --filter @knolo/tui run build:native:win32",
@@ -70,6 +70,9 @@
     "overrides": {
       "protobufjs": "7.6.6",
       "@knolo/markdown>marked-cjk-friendly": "0.1.3"
-    }
+    },
+    "neverBuiltDependencies": [
+      "canvas"
+    ]
   }
 }

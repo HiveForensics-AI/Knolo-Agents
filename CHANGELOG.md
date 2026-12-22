@@ -13,6 +13,7 @@ called out explicitly and may evolve without a crates.io release.
 ### Changed
 
 - Knolo Agent is invoked as `knolo-agent` and stores configuration in `.knolo-agent`, leaving Knolo Core's `knolo` command and `.knolo` directory alone. Startup migrates `~/.knolo/agent` and project Agent files out of `.knolo`.
+- The Agent MCP client is published as `@knolo/mcp-client`, leaving Knolo Core's `@knolo/mcp` package name alone.
 
 ## [0.4.0] - 2026-11-13
 

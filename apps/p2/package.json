@@ -30,7 +30,7 @@
 		"@knolo/codemode": "1.10.0",
 		"@knolo/durable": "1.10.0",
 		"@knolo/env": "1.10.0",
-		"@knolo/mcp": "1.10.0",
+		"@knolo/mcp-client": "1.10.0",
 		"@knolo/schema": "1.10.0",
 		"@knolo/telemetry": "1.10.0",
 		"@knolo/tui": "1.10.0",

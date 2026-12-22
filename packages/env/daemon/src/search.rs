@@ -1217,7 +1217,10 @@ mod tests {
 
     #[test]
     fn names_the_query_is_scattered_over_rank_by_their_path() {
-        let tree = Tree::new(&["Photos/database/DataModelVersion.plist", "Development/knolo/x"]);
+        let tree = Tree::new(&[
+            "Photos/database/DataModelVersion.plist",
+            "Development/knolo/x",
+        ]);
         let search = tree.open(json!({}));
         assert_eq!(paths(&search, "devknolo", 1), ["Development/knolo/"]);
     }
@@ -1296,7 +1299,10 @@ mod tests {
         // Ranked by its name: the name's characters.
         assert_eq!(marked(&search, "vm", 1), ["src/Chat[V]iew[M]odel.kt"]);
         // A path query: the path's characters; the named folder is matched whole.
-        assert_eq!(marked(&search, "dkx", 1), ["[D]éveloppement/[k]nolo/[x].md"]);
+        assert_eq!(
+            marked(&search, "dkx", 1),
+            ["[D]éveloppement/[k]nolo/[x].md"]
+        );
         // Offsets count UTF-16 units: the emoji takes two.
         assert_eq!(marked(&search, "by", 1), ["a😀[b]/[y].md"]);
         assert_eq!(

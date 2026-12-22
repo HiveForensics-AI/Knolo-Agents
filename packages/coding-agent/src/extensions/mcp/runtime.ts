@@ -31,13 +31,13 @@ import {
 	STATELESS_PROTOCOL_VERSION,
 	StdioTransport,
 	StreamableHttpTransport,
-} from "@knolo/mcp";
+} from "@knolo/mcp-client";
 import {
 	type McpAuthProvider,
 	McpOAuthAuthorizationRequiredError,
 	type McpOAuthSettings,
 	type OAuthChallenge,
-} from "@knolo/mcp/oauth";
+} from "@knolo/mcp-client/oauth";
 import { VERSION } from "../../config.ts";
 import { resolveConfigValueOrThrow, resolveHeadersOrThrow } from "../../core/resolve-config-value.ts";
 import { sliceTail } from "../../core/tools/truncate.ts";
@@ -47,7 +47,7 @@ import { createMcpAuthProvider, type McpOAuthCredentialStore } from "./oauth.ts"
 import type { McpResourceServer } from "./resources.ts";
 import type { McpToolCaller } from "./tools.ts";
 
-export { McpSignInCancelledError } from "@knolo/mcp/oauth";
+export { McpSignInCancelledError } from "@knolo/mcp-client/oauth";
 export { McpServerLog } from "./log.ts";
 export { McpOAuthCredentialStore, signInMcpServer } from "./oauth.ts";
 

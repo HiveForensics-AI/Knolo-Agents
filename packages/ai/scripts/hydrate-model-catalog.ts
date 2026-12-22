@@ -47,7 +47,7 @@ export function hydrateModelCatalog(
 	for (const provider of readModelDataProviderIds(packageRoot)) {
 		const models = catalog[provider];
 		if (models === undefined) throw new Error(`Model catalog is missing provider: ${provider}`);
-		if (!Array.isArray(models) || models.length === 0) {
+		if (!Array.isArray(models) || (models.length === 0 && provider !== "radius")) {
 			throw new Error(`Model catalog has no typed model list for provider: ${provider}`);
 		}
 		const entries: CatalogEntry[] = [];

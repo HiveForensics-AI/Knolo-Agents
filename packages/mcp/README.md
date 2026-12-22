@@ -1,4 +1,4 @@
-# @knolo/mcp
+# @knolo/mcp-client
 
 A small, standalone Model Context Protocol client. It does not depend on the official MCP SDK or other knolo packages.
 
@@ -7,7 +7,7 @@ The package provides a transport-neutral client core, stdio and Streamable HTTP 
 ## Usage
 
 ```typescript
-import { McpClient, StdioTransport } from "@knolo/mcp";
+import { McpClient, StdioTransport } from "@knolo/mcp-client";
 
 const transport = new StdioTransport({
 	command: "npx",
@@ -70,7 +70,7 @@ const result = await client.callTool("save_to_folder", args, {
 
 ```typescript
 import { openProcess } from "@knolo/env";
-import { PipeTransport } from "@knolo/mcp";
+import { PipeTransport } from "@knolo/mcp-client";
 
 const transport = new PipeTransport({
 	open: (handlers) => openProcess(connection, { cwd, argv, ...handlers }),
@@ -88,7 +88,7 @@ Wrapping an MCP tool as a `knolo-agent-core` `AgentTool`:
 
 ```typescript
 import type { AgentTool } from "@knolo/agent-core";
-import { toLlmContent } from "@knolo/mcp";
+import { toLlmContent } from "@knolo/mcp-client";
 
 const tools: AgentTool[] = (await client.listTools()).map((tool) => ({
 	// Providers allow at most 64 characters of [A-Za-z0-9_-].
@@ -111,17 +111,17 @@ The [mcp-codemode example](https://github.com/HiveForensics-AI/Knolo-Agents/tree
 
 ### OAuth
 
-`@knolo/mcp/oauth` provides the MCP OAuth client subset without depending on the official SDK:
+`@knolo/mcp-client/oauth` provides the MCP OAuth client subset without depending on the official SDK:
 
 ```typescript
-import { McpClient, StreamableHttpTransport } from "@knolo/mcp";
+import { McpClient, StreamableHttpTransport } from "@knolo/mcp-client";
 import {
 	adaptOAuthProvider,
 	authorizeMcp,
 	McpOAuthAuthorizationRequiredError,
 	McpOAuthProvider,
 	OAuthCallbackServer,
-} from "@knolo/mcp/oauth";
+} from "@knolo/mcp-client/oauth";
 
 const serverUrl = "https://mcp.example.com/mcp";
 const callback = await OAuthCallbackServer.listen();
@@ -168,7 +168,7 @@ Inject `McpOAuthStateStore` into `McpOAuthProvider` for durable credentials. The
 `startMcpSignIn()` and `completeMcpSignIn()` run the sign-in knolo uses, split so the second half can run in another request with the same state store (an `McpOAuthServerStore`: a state store with a refresh lock). The caller picks the redirect URI: a loopback one, or an https callback route of its own. `startMcpSignIn()` first tries to refresh the stored tokens under the store's refresh lock, so never call it while holding that lock; its `redirect` result is plain data the application can persist until the response arrives. Pass `completeMcpSignIn()` the same options, including the redirect URI you chose (not `started.redirectUrl`, which may be a variant specific to the MCP server).
 
 ```typescript
-import { completeMcpSignIn, responseFromRedirectUrl, startMcpSignIn } from "@knolo/mcp/oauth";
+import { completeMcpSignIn, responseFromRedirectUrl, startMcpSignIn } from "@knolo/mcp-client/oauth";
 
 const signIn = { serverUrl, store, settings: {}, redirectUrl: "https://app.example/mcp/callback", clientName: "My app" };
 const started = await startMcpSignIn(signIn);
@@ -189,7 +189,7 @@ The OAuth implementation is adapted from the MIT-licensed Model Context Protocol
 `validateMcpServerConfig(name, entry, options)` validates one entry of the `mcpServers` shape that MCP clients share: stdio servers (`command`, `args`, `env`, `cwd`), Streamable HTTP servers (`url`, `headers`, `oauth`), and `enabled`, `description`, `timeout`, and `protocol`. It returns `{ kind: "stdio" | "http", config }` or `{ kind: "invalid", error }`. Fields it does not know stay in `config`, typed `unknown`, for the application to check afterwards, depending on `kind` where it matters. Resolving `${VAR}` references and relative paths is left to the application. `oauth.clientRegistration: "cimd"` is accepted only with `options.checkMetadataDocumentCallback`, which checks that the application's Client ID Metadata Documents list the callback.
 
 ```typescript
-import { validateMcpServerConfig } from "@knolo/mcp";
+import { validateMcpServerConfig } from "@knolo/mcp-client";
 
 for (const [name, entry] of Object.entries(file.mcpServers)) {
 	const result = validateMcpServerConfig(name, entry);
@@ -202,10 +202,10 @@ for (const [name, entry] of Object.entries(file.mcpServers)) {
 
 `isMcpServerOverride(entry)` is true for entries without `command`, `url`, or `type`, which applications treat as overriding a few fields of a server defined in another file.
 
-`@knolo/mcp/config-schema` has the same shape as a JSON Schema, built with [`@knolo/schema`](../schema/README.md); the config types above are derived from it. `McpStdioServerSchema` and `McpHttpServerSchema` are closed entry schemas, for example for an editor schema of a config file. An application that adds fields of its own builds its entries from the property maps (`mcpStdioServerProperties`, `mcpHttpServerProperties`, `mcpServerBaseProperties`, `mcpOAuthProperties`) with the same knolo-schema copy. It does not express the cross-field rules (transport selection, port agreement, `cimd`): `validateMcpServerConfig` stays the check for loaded files.
+`@knolo/mcp-client/config-schema` has the same shape as a JSON Schema, built with [`@knolo/schema`](../schema/README.md); the config types above are derived from it. `McpStdioServerSchema` and `McpHttpServerSchema` are closed entry schemas, for example for an editor schema of a config file. An application that adds fields of its own builds its entries from the property maps (`mcpStdioServerProperties`, `mcpHttpServerProperties`, `mcpServerBaseProperties`, `mcpOAuthProperties`) with the same knolo-schema copy. It does not express the cross-field rules (transport selection, port agreement, `cimd`): `validateMcpServerConfig` stays the check for loaded files.
 
 ```typescript
-import { mcpServerBaseProperties, mcpStdioServerProperties } from "@knolo/mcp/config-schema";
+import { mcpServerBaseProperties, mcpStdioServerProperties } from "@knolo/mcp-client/config-schema";
 import { bool, obj, opt } from "@knolo/schema";
 
 const StdioEntrySchema = obj({ ...mcpStdioServerProperties, ...mcpServerBaseProperties, shared: opt(bool()) });
@@ -233,4 +233,4 @@ Batch JSON-RPC messages, legacy HTTP+SSE, servers, sampling, and tasks are outsi
 
 ## Testing
 
-`@knolo/mcp/testing` exports `createInMemoryTransportPair()` for client and adapter tests.
+`@knolo/mcp-client/testing` exports `createInMemoryTransportPair()` for client and adapter tests.

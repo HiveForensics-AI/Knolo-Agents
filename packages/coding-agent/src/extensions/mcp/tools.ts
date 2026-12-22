@@ -21,7 +21,7 @@ import {
 	type Tool as McpTool,
 	normalizeMcpInputSchema,
 	toMcpModelContent,
-} from "@knolo/mcp";
+} from "@knolo/mcp-client";
 import { Container, Spacer, Text } from "@knolo/tui";
 import type { TSchema } from "typebox";
 import type {

@@ -29,7 +29,7 @@ import {
 	mcpOAuthProperties,
 	mcpServerBaseProperties,
 	mcpStdioServerProperties,
-} from "@knolo/mcp/config-schema";
+} from "@knolo/mcp-client/config-schema";
 import {
 	type Annotations,
 	bool,

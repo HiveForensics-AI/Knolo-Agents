@@ -3,7 +3,7 @@
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { produceArtifactSet } from "./package-artifacts.mjs";
-import { getPublicWorkspacePackages } from "./release-packages.mjs";
+import { getLockstepWorkspacePackages } from "./release-packages.mjs";
 import { execNpmSync } from "./npm-command.mjs";
 
 const dryRun = process.argv.includes("--dry-run");
@@ -28,7 +28,7 @@ function isPublished(name, version) {
 }
 
 const repoRoot = process.cwd();
-const packages = getPublicWorkspacePackages();
+const packages = getLockstepWorkspacePackages();
 const packageByName = new Map(packages.map((pkg) => [pkg.name, pkg]));
 const versions = [...new Set(packages.map((pkg) => pkg.version))];
 if (versions.length !== 1) throw new Error(`Publish packages are not lockstep versioned: ${versions.join(", ")}`);
@@ -41,7 +41,9 @@ for (const pkg of packages) {
 console.log(`Publishing knolo packages at ${versions[0]}${dryRun ? " (dry run)" : ""}\n`);
 const artifactSet = produceArtifactSet({ build: false, repoRoot });
 try {
-	const packageStates = artifactSet.packages.map((pkg) => ({ ...pkg, published: isPublished(pkg.name, pkg.version) }));
+	const packageStates = artifactSet.packages
+		.filter((pkg) => packageByName.has(pkg.name))
+		.map((pkg) => ({ ...pkg, published: isPublished(pkg.name, pkg.version) }));
 	for (const pkg of packageStates) {
 		console.log(`${pkg.name}@${pkg.version} ${pkg.published ? "is already published" : "is ready to publish"}: ${pkg.tarballPath}`);
 	}

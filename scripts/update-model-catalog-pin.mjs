@@ -18,7 +18,11 @@ function sha256(bytes) {
 
 async function fetchRevision(revision) {
 	const response = await fetch(`https://github.com/HiveForensics-AI/Knolo-Agents/api/models/revisions/${revision}?${MODEL_TYPES}`);
-	if (!response.ok) throw new Error(`Catalog revision ${revision} is unavailable: HTTP ${response.status}`);
+	if (!response.ok) {
+		const error = new Error(`Catalog revision ${revision} is unavailable: HTTP ${response.status}`);
+		if (response.status === 404) error.code = "CATALOG_UNPUBLISHED";
+		throw error;
+	}
 	const bytes = Buffer.from(await response.arrayBuffer());
 	if (sha256(bytes) !== revision) throw new Error(`Catalog revision ${revision} does not match its content`);
 	return bytes;
@@ -32,7 +36,11 @@ async function fetchRevision(revision) {
  */
 async function fetchLiveCatalog() {
 	const response = await fetch(`https://github.com/HiveForensics-AI/Knolo-Agents/api/models?${MODEL_TYPES}`);
-	if (!response.ok) throw new Error(`Catalog discovery failed: HTTP ${response.status}`);
+	if (!response.ok) {
+		const error = new Error(`Catalog discovery failed: HTTP ${response.status}`);
+		if (response.status === 404) error.code = "CATALOG_UNPUBLISHED";
+		throw error;
+	}
 	const revision = response.headers.get("x-knolo-model-catalog-revision");
 	if (typeof revision !== "string" || !REVISION_RE.test(revision)) {
 		throw new Error("Catalog discovery returned an invalid or missing revision");
@@ -132,6 +140,16 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
 		throw new Error("Usage: node scripts/update-model-catalog-pin.mjs [--if-stale]");
 	}
 	const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-	const { revision, updated } = await updateModelCatalogPin(root, { ifStale: args[0] === "--if-stale" });
-	console.log(`${updated ? "Pinned" : "Kept"} model catalog ${revision}`);
+	try {
+		const { revision, updated } = await updateModelCatalogPin(root, { ifStale: args[0] === "--if-stale" });
+		console.log(`${updated ? "Pinned" : "Kept"} model catalog ${revision}`);
+	} catch (error) {
+		if (args[0] === "--if-stale" && error instanceof Error && error.code === "CATALOG_UNPUBLISHED") {
+			const revision = JSON.parse(readFileSync(join(root, "nix/model-catalog.json"), "utf8")).revision;
+			console.error(`Published model catalog is unavailable; keeping pin ${revision}`);
+			console.log(`Kept model catalog ${revision}`);
+			process.exit(0);
+		}
+		throw error;
+	}
 }

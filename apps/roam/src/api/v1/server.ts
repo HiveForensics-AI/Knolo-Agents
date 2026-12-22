@@ -157,7 +157,7 @@ export {
 	StdioTransport,
 	StreamableHttpTransport,
 	validateMcpServerConfig,
-} from "@knolo/mcp";
+} from "@knolo/mcp-client";
 // knolo-mcp's OAuth, for the MCP servers that sign in (the mcp plugin): the sign-in's two halves with the loopback address
 // the browser returns to, a server's challenge, the errors a sign-in tells apart, and the auth provider a connection
 // sends and refreshes the stored tokens with.
@@ -176,7 +176,7 @@ export {
 	parseWwwAuthenticate,
 	startMcpSignIn,
 	waitForLoopbackSignIn,
-} from "@knolo/mcp/oauth";
+} from "@knolo/mcp-client/oauth";
 // Marked, the Markdown reader the page's Markdown is built on, for server code reading Markdown's blocks as the page
 // does (the docs plugin's headings): a parser of its own (`new Marked()`) and its token shapes.
 export { Marked, type Tokens } from "marked";

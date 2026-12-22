@@ -3,8 +3,8 @@
 // writes it; tokens never leave the server.
 
 import { join } from "node:path";
-import { mcpNamespace } from "@knolo/mcp";
-import type { McpOAuthServerStore, McpOAuthState } from "@knolo/mcp/oauth";
+import { mcpNamespace } from "@knolo/mcp-client";
+import type { McpOAuthServerStore, McpOAuthState } from "@knolo/mcp-client/oauth";
 import { LockedFile, stripBom } from "@p2/app/v1/node";
 
 /** The stored states by server key. */

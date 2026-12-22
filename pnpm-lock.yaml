@@ -63,7 +63,7 @@ importers:
       '@knolo/icons':
         specifier: 0.1.0
         version: link:../../packages/icons
-      '@knolo/mcp':
+      '@knolo/mcp-client':
         specifier: 1.10.0
         version: link:../../packages/mcp
       '@knolo/schema':
@@ -190,7 +190,7 @@ importers:
       '@knolo/markdown':
         specifier: 0.3.0
         version: link:../../packages/markdown
-      '@knolo/mcp':
+      '@knolo/mcp-client':
         specifier: 1.10.0
         version: link:../../packages/mcp
       '@knolo/schema':
@@ -418,7 +418,7 @@ importers:
       '@knolo/codemode':
         specifier: 1.10.0
         version: link:../codemode
-      '@knolo/mcp':
+      '@knolo/mcp-client':
         specifier: 1.10.0
         version: link:../mcp
       '@knolo/schema':

@@ -20,8 +20,8 @@ import * as durableImagesFit from "@knolo/durable/images/fit";
 import * as durableToolSearch from "@knolo/durable/tool-search";
 import * as durableTools from "@knolo/durable/tools";
 import * as knoloEnv from "@knolo/env";
-import * as knoloMcp from "@knolo/mcp";
-import * as knoloMcpOauth from "@knolo/mcp/oauth";
+import * as knoloMcp from "@knolo/mcp-client";
+import * as knoloMcpOauth from "@knolo/mcp-client/oauth";
 import * as knoloSchema from "@knolo/schema";
 import * as schemaFormats from "@knolo/schema/formats";
 import * as knoloTui from "@knolo/tui";
@@ -51,8 +51,8 @@ export const SHARED_PACKAGES = {
 	"@knolo/durable/tool-search": durableToolSearch,
 	"@knolo/durable/tools": durableTools,
 	"@knolo/env": knoloEnv,
-	"@knolo/mcp": knoloMcp,
-	"@knolo/mcp/oauth": knoloMcpOauth,
+	"@knolo/mcp-client": knoloMcp,
+	"@knolo/mcp-client/oauth": knoloMcpOauth,
 	"@knolo/schema": knoloSchema,
 	"@knolo/schema/formats": schemaFormats,
 	ws,

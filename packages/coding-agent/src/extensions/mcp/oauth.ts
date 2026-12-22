@@ -14,7 +14,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { oauthErrorHtml, oauthSuccessHtml } from "@knolo/ai/utils/oauth-page";
-import { mcpNamespace } from "@knolo/mcp";
+import { mcpNamespace } from "@knolo/mcp-client";
 import {
 	completeMcpSignIn,
 	createMcpAuthProvider as createAuthProvider,
@@ -29,7 +29,7 @@ import {
 	type OAuthChallenge,
 	startMcpSignIn,
 	waitForLoopbackSignIn,
-} from "@knolo/mcp/oauth";
+} from "@knolo/mcp-client/oauth";
 import lockfile from "proper-lockfile";
 import { APP_NAME, getAgentDir } from "../../config.ts";
 import { type AuthStorageBackend, FileAuthStorageBackend } from "../../core/auth-storage.ts";

@@ -81,9 +81,11 @@ function mockKnoloDev({ live = liveRevision, failure } = {}) {
 		const revision = /\/revisions\/(sha256-[0-9a-f]+)\?/.exec(url)?.[1];
 		if (revision) {
 			if (failure === "revision-http") return new Response(null, { status: 503 });
+			if (failure === "revision-404") return new Response(null, { status: 404 });
 			return new Response(failure === "revision-hash" ? "wrong" : bodies.get(revision));
 		}
 		if (failure === "discovery-http") return new Response(null, { status: 503 });
+		if (failure === "discovery-404") return new Response(null, { status: 404 });
 		return new Response(failure === "discovery-hash" ? "wrong" : bodies.get(live), {
 			headers: { "x-knolo-model-catalog-revision": failure === "discovery-revision" ? "latest" : live },
 		});
@@ -169,5 +171,14 @@ for (const failure of ["discovery-http", "discovery-revision", "discovery-hash",
 test("does not treat an unreachable pinned revision as stale", async () => {
 	mockKnoloDev({ failure: "revision-http" });
 	await assert.rejects(updateModelCatalogPin(root, { ifStale: true }), /unavailable/);
+	assert.equal(readPin(), pinFile(currentRevision));
+});
+
+test("reports an unpublished pinned revision as unavailable", async () => {
+	mockKnoloDev({ failure: "revision-404" });
+	await assert.rejects(updateModelCatalogPin(root, { ifStale: true }), (error) => {
+		assert.equal(error.code, "CATALOG_UNPUBLISHED");
+		return true;
+	});
 	assert.equal(readPin(), pinFile(currentRevision));
 });

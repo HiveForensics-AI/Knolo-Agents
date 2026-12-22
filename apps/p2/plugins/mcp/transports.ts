@@ -11,7 +11,7 @@ import {
 	PipeTransport,
 	StdioTransport,
 	StreamableHttpTransport,
-} from "@knolo/mcp";
+} from "@knolo/mcp-client";
 import { expandHostVariables } from "./config.ts";
 import type { EnvConnections } from "./environments.ts";
 import type { Connect, RemoteConnect } from "./placement.ts";

@@ -96,8 +96,8 @@ export {
 	StreamableHttpTransport,
 	toMcpModelContent,
 	validateMcpServerConfig,
-} from "@knolo/mcp";
-export { type McpAuthProvider, McpOAuthAuthorizationRequiredError } from "@knolo/mcp/oauth";
+} from "@knolo/mcp-client";
+export { type McpAuthProvider, McpOAuthAuthorizationRequiredError } from "@knolo/mcp-client/oauth";
 export { type KnoloEnvDaemons, knoloEnvDaemons } from "../../daemons.ts";
 // Where Knolo Roam's code is on this machine, as the server names it too: the docs plugin's prompt section reads it here.
 export { KNOLO_ROAM_CODE, type KnoloRoamCode } from "../../knolo-roam-code.ts";

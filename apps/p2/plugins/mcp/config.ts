@@ -3,7 +3,12 @@
 
 import { join } from "node:path";
 import { NodeExecutionEnv } from "@knolo/durable/env/node";
-import { type McpHttpServerConfig, type McpStdioServerConfig, mcpNamespace, validateMcpServerConfig } from "@knolo/mcp";
+import {
+	type McpHttpServerConfig,
+	type McpStdioServerConfig,
+	mcpNamespace,
+	validateMcpServerConfig,
+} from "@knolo/mcp-client";
 import { Observer, optionalText, stripBom, stripJsonComments } from "@p2/app/v1/node";
 
 /** Where a stdio server runs: where the conversation works, on the p2 host, or on an environment of `envs.json`. */

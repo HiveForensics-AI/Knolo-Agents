@@ -11,8 +11,8 @@ import {
 	PipeTransport,
 	StdioTransport,
 	type Tool,
-} from "@knolo/mcp";
-import { McpOAuthAuthorizationRequiredError } from "@knolo/mcp/oauth";
+} from "@knolo/mcp-client";
+import { McpOAuthAuthorizationRequiredError } from "@knolo/mcp-client/oauth";
 import { PluginError } from "@p2/app/v1";
 import { type Instance, type McpTool, signInLink } from "./contract.ts";
 import { type ConnectEnv, EnvConnections } from "./environments.ts";

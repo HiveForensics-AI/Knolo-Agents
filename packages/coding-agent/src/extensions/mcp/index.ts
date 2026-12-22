@@ -35,7 +35,7 @@ import {
 	type Tool as McpTool,
 	mcpNamespace,
 	mcpServerSummary,
-} from "@knolo/mcp";
+} from "@knolo/mcp-client";
 import type { SelectItem } from "@knolo/tui";
 import type { TSchema } from "typebox";
 import { getAgentDir } from "../../config.ts";

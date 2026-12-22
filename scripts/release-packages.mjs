@@ -18,3 +18,15 @@ export function getPublicWorkspacePackages(root = "packages") {
 		.filter((pkg) => pkg.private !== true)
 		.map(({ directory, name, version }) => ({ directory, name, version }));
 }
+
+/**
+ * Independently versioned public packages that share this workspace with the
+ * harness, but are not part of the harness lockstep release.
+ * `@knolo/agents` is the Spawn runtime. `@knolo/spawn` is the type skeleton.
+ */
+export const INDEPENDENT_PUBLIC_PACKAGES = new Set(["@knolo/agents", "@knolo/spawn"]);
+
+/** Public harness packages that share one lockstep version. */
+export function getLockstepWorkspacePackages(root = "packages") {
+	return getPublicWorkspacePackages(root).filter((pkg) => !INDEPENDENT_PUBLIC_PACKAGES.has(pkg.name));
+}

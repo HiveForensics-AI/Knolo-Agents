@@ -14,6 +14,7 @@
 ### Changed
 
 - The CLI command is `knolo-agent`, and user configuration lives in `.knolo-agent` / `~/.knolo-agent/agent`, so this package no longer claims Knolo Core's `knolo` command or `.knolo` directory. Existing `~/.knolo/agent` and project Agent files in `.knolo` are moved on startup; Core files such as `workspace.knolo` stay in `.knolo`. Environment variables keep the `KNOLO_` prefix.
+- MCP client imports use `@knolo/mcp-client`, leaving Knolo Core's published `@knolo/mcp` package name alone.
 - `@` file completion in the editor inserts selected files and folders as plain paths, without the `@` ([#12758](https://github.com/HiveForensics-AI/Knolo-Agents/issues/12758))
 - The `powershell` tool sets `POWERSHELL_TELEMETRY_OPTOUT=1` unless the environment already sets it: PowerShell 7 (`pwsh`) skips its startup telemetry, which saves ~25 ms of the ~330 ms each `pwsh` command takes to start
 - Extension and resource paths (settings, `--extension`, package manifests) no longer have their Unicode spaces replaced with ASCII spaces, so `my　extension.ts` (U+3000) loads; leading and trailing whitespace is still trimmed as before. The `normalizeUnicodeSpaces` option of the internal path helpers is removed

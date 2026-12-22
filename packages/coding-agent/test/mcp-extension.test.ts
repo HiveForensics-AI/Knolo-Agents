@@ -12,8 +12,8 @@ import {
 	McpAuthRequiredError,
 	McpHttpError,
 	McpSessionExpiredError,
-} from "@knolo/mcp";
-import { createInMemoryTransportPair, type InMemoryTransport } from "@knolo/mcp/testing";
+} from "@knolo/mcp-client";
+import { createInMemoryTransportPair, type InMemoryTransport } from "@knolo/mcp-client/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { InMemoryAuthStorageBackend } from "../src/core/auth-storage.ts";
 import {

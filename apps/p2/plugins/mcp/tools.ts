@@ -44,7 +44,7 @@ import {
 	mcpServerSummary,
 	normalizeMcpInputSchema,
 	toMcpModelContent,
-} from "@knolo/mcp";
+} from "@knolo/mcp-client";
 import { type Context, type Location, locationText, sameLocation } from "@p2/app/v1";
 import type { P2Tool } from "@p2/app/v1/worker";
 import { type Instance, type McpTool, type SessionLease, signInLink } from "./contract.ts";

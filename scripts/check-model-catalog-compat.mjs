@@ -76,7 +76,19 @@ function main() {
 	const { values } = parseArgs({ options: { catalog: { type: "string" } } });
 	const catalogPath = resolve(values.catalog ?? join(root, ".artifacts/model-catalog/models.all.json"));
 
-	const release = run("npm", ["view", KNOLO_AI_PACKAGE, "version"], root).trim();
+	let release;
+	try {
+		release = run("npm", ["view", KNOLO_AI_PACKAGE, "version"], root).trim();
+	} catch (error) {
+		const message = error instanceof Error ? error.message : String(error);
+		if (message.includes("E404") || message.includes("404 Not Found")) {
+			console.log(
+				`Skipped: ${KNOLO_AI_PACKAGE} is not published yet, so no released knolo receives this catalog.`,
+			);
+			return;
+		}
+		throw error;
+	}
 	if (compareModelCatalogKnoloVersions(release, MINIMUM_KNOLO_VERSION) < 0) {
 		console.log(
 			`Skipped: the latest release ${release} is older than MINIMUM_KNOLO_VERSION ${MINIMUM_KNOLO_VERSION}, so no released knolo receives this catalog.`,
