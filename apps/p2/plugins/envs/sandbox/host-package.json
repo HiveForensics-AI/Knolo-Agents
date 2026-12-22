@@ -1,0 +1,8 @@
+{
+	"name": "p2-sandbox-host",
+	"private": true,
+	"type": "module",
+	"dependencies": {
+		"@knolo/sandbox": "file:./knolo-sandbox-0.14.0.tgz"
+	}
+}

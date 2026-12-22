@@ -1,26 +1,41 @@
 # Knolo Agents
 
+This repository contains Knolo Agent, the terminal coding agent invoked as
+`knolo`, and Knolo Spawn, the contract a parent agent uses to delegate one
+bounded task.
+
+Knolo Agent inspects files, runs commands, edits content, and works through
+multi-step tasks from a working folder. Configuration lives in `.knolo`. The
+CLI package is `@knolo/agent`.
+
 Knolo Spawn is how a parent agent delegates one bounded task. The parent keeps
 its model, its tools, and its credentials. Knolo issues an inert envelope —
 task, narrowed authority, pinned skills and knowledge, budget, return contract —
 and closes the worker's output into a receipt. A passing receipt means the
 declared checks passed. It does not mean the answer is true.
 
-This repository is the Rust and TypeScript implementation of that contract.
-Graphs, the native scheduler, WASM, and the ICP canister remain optional
-workers that can execute an envelope. They are not the front door. Provider
+The Spawn runtime lives in `@knolo/agents`. `@knolo/spawn` publishes the
+envelope, receipt, and pack types. Graphs, the native scheduler, WASM, and the
+ICP canister remain optional workers that can execute an envelope. Provider
 SDKs, storage backends, and `@knolo/core` implementations stay outside this
 workspace.
 
 | Artifact | Role | Published |
 | --- | --- | --- |
+| `knolo` / `@knolo/agent` | Terminal coding agent CLI | workspace (`1.10.0`) |
+| `@knolo/agent-core` | TypeScript agent loop | workspace |
+| `@knolo/ai` | Model providers for Knolo Agent | workspace (`1.10.0`) |
+| `@knolo/roam` | Knolo Roam server, command `knolo-roam` | workspace (`1.10.0`) |
+| `@knolo/spawn` | Spawn envelope, receipt, and pack types | workspace |
 | `knolo-agent-core` | Portable contracts and validation | crates.io (workspace version) |
 | `knolo-agent` | Native scheduler, policy, packs, host effects | crates.io (workspace version) |
 | `knolo-agent-wasm` | Browser/JSON WASM protocol adapter | workspace-only |
 | `knolo-agent-icp` | Internet Computer canister host | workspace-only |
 | `@knolo/agents` | TypeScript builders, engines, ICP client | npm (`0.4.0`) |
+| `@knolo/ui`, `@knolo/icons`, `@knolo/markdown`, `@knolo/fonts`, `@knolo/code-themes`, `@knolo/design-tokens`, `@knolo/images` | Interface packages for Knolo Roam and Knolo p2 | private, unpublished |
+| `@knolo/sandbox` | Micro-VM sandbox | private, unpublished |
 
-Versions in this release: `@knolo/agents` **0.4.0**, `knolo-agent` / `knolo-agent-core` **0.3.0**. APIs may evolve before 1.0. Artifacts version independently. `knolo-agent-wasm` and `knolo-agent-icp` share the crate version and stay unpublished.
+Versions in this release: `@knolo/agent` **1.10.0**, `@knolo/agents` **0.4.0**, `knolo-agent` / `knolo-agent-core` **0.3.0**. `@knolo/agent` is the CLI. `@knolo/agents` is the Spawn runtime. They are different packages. APIs may evolve before 1.0. Artifacts version independently. `knolo-agent-wasm`, `knolo-agent-icp`, and the private interface and sandbox packages stay unpublished.
 
 ---
 
@@ -448,7 +463,7 @@ pnpm add @knolo/agents
 pnpm add @knolo/core
 ```
 
-Requires **Node 20+**. Package manager in this monorepo: **pnpm 9.15**.
+Requires **Node 22.19+**. Package manager in this monorepo: **pnpm 9.15**.
 
 ### Optional deterministic worker
 
@@ -700,7 +715,16 @@ More context: [examples/README.md](https://github.com/HiveForensics-AI/Knolo-Age
 │   ├── knolo-agent-wasm/     # JSON/WASM protocol adapter
 │   └── knolo-agent-icp/      # ICP canister host
 ├── packages/
-│   └── agents/               # @knolo/agents TypeScript package
+│   ├── coding-agent/         # @knolo/agent, the knolo CLI
+│   ├── agent/                # @knolo/agent-core
+│   ├── ai/                   # @knolo/ai
+│   ├── agents/               # @knolo/agents Spawn runtime
+│   ├── spawn/                # @knolo/spawn contract types
+│   ├── sandbox/              # @knolo/sandbox (private)
+│   └── ui/                   # @knolo/ui and the other private interface packages
+├── apps/
+│   ├── roam/                 # @knolo/roam, command knolo-roam
+│   └── p2/                   # experimental Knolo p2 prototype
 ├── contracts/
 │   ├── schemas/              # JSON Schema (tools, retrieval, policy denial)
 │   └── fixtures/             # Conformance / policy / execution fixtures
@@ -740,8 +764,12 @@ cargo test --workspace
 
 # TypeScript
 pnpm install --frozen-lockfile
+pnpm run check
+pnpm test
 pnpm --filter @knolo/agents check
 pnpm --filter @knolo/agents test
+pnpm --filter @knolo/roam check
+npm --prefix apps/p2 run check
 
 # Hygiene (packs, links, etc.)
 bash scripts/hygiene.sh
@@ -777,7 +805,7 @@ Report vulnerabilities per [SECURITY.md](https://github.com/HiveForensics-AI/Kno
 - Version 1 readers reject unknown major versions.
 - Resume/replay require **exact** artifact hashes.
 - Rust: **1.78+**
-- TypeScript: **Node 20+**, optional `@knolo/core` **^5.5.0**
+- TypeScript: **Node 22.19+**, optional `@knolo/core` **^5.5.0**
 - TypeScript and WASM exchange only documented JSON contracts
 
 See [docs/compatibility.md](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/docs/compatibility.md).
@@ -788,6 +816,9 @@ See [docs/compatibility.md](https://github.com/HiveForensics-AI/Knolo-Agents/blo
 
 | Topic | Document |
 | --- | --- |
+| Knolo Agent | [packages/coding-agent/docs/index.md](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/packages/coding-agent/docs/index.md) |
+| Knolo Agent quickstart | [packages/coding-agent/docs/quickstart.md](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/packages/coding-agent/docs/quickstart.md) |
+| Knolo Roam | [apps/roam/README.md](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/apps/roam/README.md) |
 | Knolo Spawn | [docs/spawn.md](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/docs/spawn.md) |
 | Docs home | [docs/README.md](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/docs/README.md) |
 | Architecture overview | [docs/architecture/README.md](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/docs/architecture/README.md) |
@@ -809,10 +840,12 @@ See [docs/compatibility.md](https://github.com/HiveForensics-AI/Knolo-Agents/blo
 
 ## Status and limitations
 
-This tree cuts `@knolo/agents` **0.4.0** and `knolo-agent` / `knolo-agent-core` **0.3.0**. APIs may evolve before 1.0.
+This tree cuts `@knolo/agent` **1.10.0**, `@knolo/agents` **0.4.0**, and `knolo-agent` / `knolo-agent-core` **0.3.0**. APIs may evolve before 1.0.
 
 **Solid today**
 
+- Knolo Agent CLI (`knolo`, package `@knolo/agent`) for interactive, print, JSON, and RPC use
+- Knolo Roam (`@knolo/roam`, command `knolo-roam`)
 - Knolo Spawn envelopes and receipts (`issueSpawn`, `closeSpawn`, Rust validation, `knolo.spawn` / `knolo.close`)
 - Rust authoritative runtime with pack-constrained policy
 - Ordered events, graph hashing, checkpoint artifact binding
@@ -827,6 +860,8 @@ This tree cuts `@knolo/agents` **0.4.0** and `knolo-agent` / `knolo-agent-core` 
 - Shared pack ownership of run budgets (`max_steps` / `max_cost_micros` on native packs validated but not yet fully policy-compiled)
 - Production multi-agent and live-core examples
 - Evaluation harnesses and pre-1.0 API freeze
+- Private interface packages (`@knolo/ui` and the packages beside it) and `@knolo/sandbox`, which stay unpublished
+- Knolo p2, an experimental prototype that will be replaced
 
 Details: [FUTURE.md](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/FUTURE.md).
 
@@ -834,4 +869,6 @@ Details: [FUTURE.md](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/
 
 ## License
 
-Apache License 2.0. See [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).
+Knolo crates, `@knolo/agents`, and the harness packages are Apache License 2.0.
+See [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).
+Third-party notices that are not Knolo's remain in the packages that ship them.

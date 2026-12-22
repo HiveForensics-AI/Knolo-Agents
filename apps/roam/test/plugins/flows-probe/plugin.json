@@ -1,0 +1,7 @@
+{
+	"$schema": "https://github.com/HiveForensics-AI/Knolo-Agents/schemas/knolo-roam-plugin.schema.json",
+	"name": "roam-flows-probe",
+	"version": "0.0.0",
+	"title": "Flows probe",
+	"description": "A test plugin of Knolo Roam's suite: flows probe."
+}

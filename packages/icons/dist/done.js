@@ -1,0 +1,6 @@
+/*! @license Apache-2.0
+ * Google Material Symbols, renamed and repackaged by Knolo. Apache-2.0; see LICENSE.
+ */
+import {createIcon} from "./create-icon.js";
+
+export const DoneIcon = /*#__PURE__*/ createIcon("DoneIcon", "0 -960 960 960", "M389-267 195-460l51-52 143 143 325-324 51 51-376 375Z");

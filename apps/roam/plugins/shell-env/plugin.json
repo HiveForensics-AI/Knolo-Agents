@@ -1,0 +1,7 @@
+{
+	"$schema": "https://github.com/HiveForensics-AI/Knolo-Agents/schemas/knolo-roam-plugin.schema.json",
+	"name": "knolo.shell-env",
+	"title": "Shell environment",
+	"description": "The login shell's environment on the server's machine, followed as its startup files change.",
+	"icon": "terminal"
+}

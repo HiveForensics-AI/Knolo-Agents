@@ -1,0 +1,17 @@
+{
+	"extends": "../../tsconfig.base.json",
+	"compilerOptions": {
+		"outDir": "./dist",
+		"paths": {
+			"@knolo/agent-core": ["../agent/dist/index.d.ts"],
+			"@knolo/agent-core/*": ["../agent/dist/*.d.ts"],
+			"@knolo/ai": ["../ai/dist/index.d.ts"],
+			"@knolo/ai/*": ["../ai/dist/*.d.ts", "../ai/dist/providers/*.d.ts"],
+			"@knolo/tui": ["../tui/dist/index.d.ts"],
+			"@knolo/tui/*": ["../tui/dist/*.d.ts", "../tui/dist/components/*.d.ts"]
+		},
+		"rootDir": "./src"
+	},
+	"include": ["src/**/*.ts", "src/**/*.d.ts"],
+	"exclude": ["node_modules", "dist", "src/experimental"]
+}

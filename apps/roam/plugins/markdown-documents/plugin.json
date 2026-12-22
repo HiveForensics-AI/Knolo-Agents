@@ -1,0 +1,8 @@
+{
+	"$schema": "https://github.com/HiveForensics-AI/Knolo-Agents/schemas/knolo-roam-plugin.schema.json",
+	"name": "knolo.markdown-documents",
+	"title": "Markdown documents",
+	"description": "Markdown documents agents and people write, every version kept, with comments sent to the session's agent.",
+	"icon": "description",
+	"requires": ["knolo.harness", "knolo.sign-in"]
+}

@@ -1,0 +1,7 @@
+{
+	"$schema": "https://github.com/HiveForensics-AI/Knolo-Agents/schemas/knolo-roam-plugin.schema.json",
+	"name": "knolo.harness",
+	"title": "Agent harness",
+	"description": "The agent's runtime on a session's worker: the kinds' tools and parts, and the agents' things tools.",
+	"icon": "smart_toy"
+}

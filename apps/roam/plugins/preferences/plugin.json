@@ -1,0 +1,7 @@
+{
+	"$schema": "https://github.com/HiveForensics-AI/Knolo-Agents/schemas/knolo-roam-plugin.schema.json",
+	"name": "knolo.preferences",
+	"title": "Preferences",
+	"description": "Versioned personal values, their controls, and the sections plugins add to a person's settings.",
+	"icon": "settings"
+}

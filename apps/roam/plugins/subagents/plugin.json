@@ -1,0 +1,8 @@
+{
+	"$schema": "https://github.com/HiveForensics-AI/Knolo-Agents/schemas/knolo-roam-plugin.schema.json",
+	"name": "knolo.subagents",
+	"title": "Subagents",
+	"description": "Subagents a session's agent starts, their cards in the transcript and switching to one.",
+	"icon": "smart_toy",
+	"requires": ["knolo.sessions"]
+}

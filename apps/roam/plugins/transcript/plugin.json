@@ -1,0 +1,8 @@
+{
+	"$schema": "https://github.com/HiveForensics-AI/Knolo-Agents/schemas/knolo-roam-plugin.schema.json",
+	"name": "knolo.transcript",
+	"title": "Transcript",
+	"description": "A conversation's transcript and the composer, with its buttons, completions and attachments.",
+	"icon": "forum",
+	"requires": ["knolo.sessions", "knolo.mentions"]
+}

@@ -1,0 +1,7 @@
+{
+	"$schema": "https://github.com/HiveForensics-AI/Knolo-Agents/schemas/knolo-roam-plugin.schema.json",
+	"name": "knolo.control",
+	"title": "Plugins",
+	"description": "The owner's view of plugins: their state, Apply and restart, for people and agents.",
+	"icon": "shapes"
+}

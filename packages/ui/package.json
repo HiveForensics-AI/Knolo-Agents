@@ -1,0 +1,40 @@
+{
+  "name": "@knolo/ui",
+  "version": "0.3.0",
+  "private": true,
+  "description": "Knolo React components built with Base UI and precompiled CSS.",
+  "license": "Apache-2.0",
+  "author": "Knolo contributors",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HiveForensics-AI/Knolo-Agents.git"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./ui.min.css": "./dist/ui.min.css"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "THIRD-PARTY-NOTICES",
+    "LICENSE"
+  ],
+  "dependencies": {
+    "@base-ui/react": "1.9.0",
+    "@knolo/icons": "0.1.0"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3"
+  },
+  "peerDependencies": {
+    "@knolo/design-tokens": "^0.2.3",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  }
+}

@@ -1,0 +1,8 @@
+{
+	"$schema": "https://github.com/HiveForensics-AI/Knolo-Agents/schemas/knolo-roam-plugin.schema.json",
+	"name": "knolo.files",
+	"title": "Files",
+	"description": "A machine's files from a session: browsing, previews, downloads and uploads, and the composer's attachments.",
+	"icon": "folder_open",
+	"requires": ["knolo.sign-in"]
+}

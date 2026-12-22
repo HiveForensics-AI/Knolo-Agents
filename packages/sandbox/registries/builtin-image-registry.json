@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "refs": {
+    "alpine-base:latest": {
+      "aarch64": "54dcf475-f250-58af-9aec-79b62dab0ad1",
+      "x86_64": "4f070f59-d228-53fd-bdcc-0ad0c8c9e7f9"
+    },
+    "alpine-base:0.5.0": {
+      "aarch64": "54dcf475-f250-58af-9aec-79b62dab0ad1",
+      "x86_64": "4f070f59-d228-53fd-bdcc-0ad0c8c9e7f9"
+    }
+  },
+  "builds": {
+    "54dcf475-f250-58af-9aec-79b62dab0ad1": {
+      "arch": "aarch64",
+      "url": "https://github.com/HiveForensics-AI/Knolo-Agents/releases/download/sandbox-alpine-base-0.5.0/alpine-base-0.5.0-aarch64.tar.gz",
+      "sha256": "471b62aa51faea02056bd3a4f8b76f38ab3186ad3ddea1431b28ad1ceb29c84a"
+    },
+    "4f070f59-d228-53fd-bdcc-0ad0c8c9e7f9": {
+      "arch": "x86_64",
+      "url": "https://github.com/HiveForensics-AI/Knolo-Agents/releases/download/sandbox-alpine-base-0.5.0/alpine-base-0.5.0-x86_64.tar.gz",
+      "sha256": "86c6adfebae66376974ae11497ff245798d273e1cd3f4386b932fdedec41bf6f"
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+	"$schema": "https://github.com/HiveForensics-AI/Knolo-Agents/schemas/knolo-roam-plugin.schema.json",
+	"name": "knolo.providers",
+	"title": "Model providers",
+	"description": "The model provider interface and its kinds, and where a login comes from.",
+	"icon": "key",
+	"requires": ["knolo.secrets", "knolo.auth"]
+}

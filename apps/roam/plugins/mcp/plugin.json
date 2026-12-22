@@ -1,0 +1,8 @@
+{
+	"$schema": "https://github.com/HiveForensics-AI/Knolo-Agents/schemas/knolo-roam-plugin.schema.json",
+	"name": "knolo.mcp",
+	"title": "MCP servers",
+	"description": "Model Context Protocol servers Knolo connects to, their sign-ins and tools, and the servers of mcp.json files.",
+	"icon": "lan",
+	"requires": ["knolo.secrets", "knolo.auth"]
+}

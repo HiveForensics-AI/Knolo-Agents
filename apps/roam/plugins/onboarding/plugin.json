@@ -1,0 +1,8 @@
+{
+	"$schema": "https://github.com/HiveForensics-AI/Knolo-Agents/schemas/knolo-roam-plugin.schema.json",
+	"name": "knolo.onboarding",
+	"title": "Build your Knolo",
+	"description": "A walk through your real Knolo for its owners: Global's things, a session and its agent, what it makes, and your Knolo on your phone. Show me around opens it from Home or from a new session in Coding.",
+	"icon": "auto_awesome",
+	"requires": ["knolo.home", "knolo.transcript", "knolo.sessions", "knolo.coding"]
+}

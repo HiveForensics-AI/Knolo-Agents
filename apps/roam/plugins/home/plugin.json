@@ -1,0 +1,8 @@
+{
+	"$schema": "https://github.com/HiveForensics-AI/Knolo-Agents/schemas/knolo-roam-plugin.schema.json",
+	"name": "knolo.home",
+	"title": "Home",
+	"description": "The home app: the Knolo Roam intro, a new Knolo's first run (a model provider chosen beside Global's things) and the returning Home (apps, Global's things, Models).",
+	"icon": "apps",
+	"requires": ["knolo.providers"]
+}

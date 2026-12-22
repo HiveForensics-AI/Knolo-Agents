@@ -1,0 +1,8 @@
+{
+	"$schema": "https://github.com/HiveForensics-AI/Knolo-Agents/schemas/knolo-roam-plugin.schema.json",
+	"name": "knolo.context",
+	"title": "Context tools",
+	"description": "The agents' tools over their own context: search and read their conversation's earlier messages, and hand off to a fresh context.",
+	"icon": "history",
+	"requires": ["knolo.search"]
+}

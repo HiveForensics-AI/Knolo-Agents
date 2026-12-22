@@ -1,0 +1,7 @@
+{
+	"$schema": "https://github.com/HiveForensics-AI/Knolo-Agents/schemas/knolo-roam-plugin.schema.json",
+	"name": "knolo.ports",
+	"title": "Port forwards",
+	"description": "Port forwards: a program on a port of a machine reached at an address of its own, private or public.",
+	"icon": "lan"
+}

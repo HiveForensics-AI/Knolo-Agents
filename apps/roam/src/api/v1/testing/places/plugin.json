@@ -1,0 +1,6 @@
+{
+	"$schema": "https://github.com/HiveForensics-AI/Knolo-Agents/schemas/knolo-roam-plugin.schema.json",
+	"name": "knolo.test-places",
+	"title": "Test places",
+	"description": "Place, a workspace kind for a test that needs workspaces of its own."
+}

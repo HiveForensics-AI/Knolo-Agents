@@ -1,0 +1,8 @@
+{
+	"$schema": "https://github.com/HiveForensics-AI/Knolo-Agents/schemas/knolo-roam-plugin.schema.json",
+	"name": "knolo.agent-to-agent",
+	"title": "Agent to agent",
+	"description": "A session's main agent messages, asks and stops other sessions' agents in its network, and replies to those that wrote to it.",
+	"icon": "forum",
+	"requires": ["knolo.harness", "knolo.sessions"]
+}

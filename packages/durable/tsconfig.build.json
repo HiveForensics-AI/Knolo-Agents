@@ -1,0 +1,23 @@
+{
+	"extends": "../../tsconfig.base.json",
+	"compilerOptions": {
+		"outDir": "./dist",
+		"paths": {
+			"@knolo/chord": ["../chord/dist/index.d.ts"],
+			"@knolo/chord/context": ["../chord/dist/context/index.d.ts"],
+			"@knolo/chord/delta": ["../chord/dist/delta/index.d.ts"],
+			"@knolo/chord/json": ["../chord/dist/json.d.ts"],
+			"@knolo/chord/watch": ["../chord/dist/watch.d.ts"],
+			"@knolo/chord/output": ["../chord/dist/output.d.ts"],
+			"@knolo/chord/sqlite": ["../chord/dist/sqlite/index.d.ts"],
+			"@knolo/chord/sqlite/node": ["../chord/dist/sqlite/node.d.ts"],
+			"@knolo/chord/sqlite/cloudflare": ["../chord/dist/sqlite/cloudflare.d.ts"],
+			"@knolo/ai": ["../ai/dist/index.d.ts"]
+		},
+		"rootDir": "./src"
+	},
+	"include": ["src/**/*.ts"],
+	// Ambient declarations the build needs; `exclude` below does not apply to `files`.
+	"files": ["src/images/photon-wasm.d.ts", "src/images/wasm/wasm.d.ts"],
+	"exclude": ["node_modules", "dist", "**/*.d.ts", "src/**/*.d.ts"]
+}

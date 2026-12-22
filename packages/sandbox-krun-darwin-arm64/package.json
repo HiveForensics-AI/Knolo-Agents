@@ -1,0 +1,28 @@
+{
+  "name": "@knolo/sandbox-krun-runner-darwin-arm64",
+  "version": "0.14.0",
+  "private": true,
+  "description": "Prebuilt sandbox krun runner for Darwin arm64",
+  "license": "Apache-2.0",
+  "author": "Knolo contributors",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HiveForensics-AI/Knolo-Agents.git"
+  },
+  "type": "module",
+  "bin": {
+    "sandbox-krun-runner": "bin/sandbox-krun-runner"
+  },
+  "files": [
+    "bin",
+    "lib",
+    "README.md",
+    "LICENSE"
+  ],
+  "os": [
+    "darwin"
+  ],
+  "cpu": [
+    "arm64"
+  ]
+}

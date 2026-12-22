@@ -1,0 +1,6 @@
+{
+	"$schema": "https://github.com/HiveForensics-AI/Knolo-Agents/schemas/knolo-roam-plugin.schema.json",
+	"name": "knolo.test-model-provider",
+	"title": "Test model provider",
+	"description": "A model provider for tests: the faux models answer as each test scripts them, no network, no keys."
+}

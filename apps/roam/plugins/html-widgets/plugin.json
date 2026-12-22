@@ -1,0 +1,8 @@
+{
+	"$schema": "https://github.com/HiveForensics-AI/Knolo-Agents/schemas/knolo-roam-plugin.schema.json",
+	"name": "knolo.html-widgets",
+	"title": "HTML widgets",
+	"description": "HTML widgets the agents write, every version kept, each shown in a sandboxed frame of its own.",
+	"icon": "code",
+	"requires": ["knolo.harness", "knolo.sign-in"]
+}

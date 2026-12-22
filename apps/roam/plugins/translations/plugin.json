@@ -1,0 +1,6 @@
+{
+	"$schema": "https://github.com/HiveForensics-AI/Knolo-Agents/schemas/knolo-roam-plugin.schema.json",
+	"name": "knolo.translations",
+	"title": "Translations",
+	"description": "The built-in plugins' texts in other languages than English."
+}

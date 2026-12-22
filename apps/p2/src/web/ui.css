@@ -1,0 +1,15 @@
+/*
+ * Knolo UI, Knolo's design system (its npm packages): the fonts (Niphra Sans, Serif and Mono; not the package's
+ * DepartureMono), the knolo brand's design tokens and the components' styles, which p2 uses for Markdown
+ * (KnoloMarkdown.tsx). Loaded before style.css. The tokens switch to dark colours on <html data-color-scheme="dark">
+ * (src/web/theme.ts sets it with data-theme).
+ */
+/* Layer order: p2's element resets (style.css), then Knolo UI's components; p2's unlayered rules come last. */
+@layer p2-reset, knolo;
+
+@import "@knolo/fonts/niphra-sans.css";
+@import "@knolo/fonts/niphra-serif.css";
+@import "@knolo/fonts/niphra-mono.css";
+@import "@knolo/design-tokens/tokens.css";
+/* Knolo UI's component styles, all in its "knolo" cascade layer: p2's unlayered rules win over them. */
+@import "@knolo/ui/ui.min.css";

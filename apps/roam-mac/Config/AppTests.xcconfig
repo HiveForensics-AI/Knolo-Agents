@@ -1,0 +1,8 @@
+// The packaged-app test target: XCUIAutomation against build/Knolo Roam.app or KNOLO_APP, which it launches by its path
+// (AppTests/).
+#include "Shared.xcconfig"
+
+PRODUCT_NAME = KnoloAppTests
+PRODUCT_BUNDLE_IDENTIFIER = com.knolo.agent.apptests
+// Unsandboxed, as the UI tests' runner (UITests.xcconfig): the tests read the app's Knolo and remove their own homes.
+CODE_SIGN_ENTITLEMENTS = Config/UITestRunner.entitlements

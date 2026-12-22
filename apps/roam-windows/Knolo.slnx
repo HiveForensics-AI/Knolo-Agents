@@ -1,0 +1,10 @@
+<Solution>
+  <Configurations>
+    <Platform Name="ARM64" />
+    <Platform Name="x64" />
+  </Configurations>
+  <Project Path="Knolo.Core/Knolo.Core.csproj" />
+  <Project Path="Knolo.Core.Tests/Knolo.Core.Tests.csproj" />
+  <Project Path="Knolo/Knolo.csproj" />
+  <Project Path="Knolo.UITests/Knolo.UITests.csproj" />
+</Solution>

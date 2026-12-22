@@ -1,0 +1,8 @@
+{
+	"$schema": "https://github.com/HiveForensics-AI/Knolo-Agents/schemas/knolo-roam-plugin.schema.json",
+	"name": "knolo.things",
+	"title": "Workspaces",
+	"description": "The things layer's pages: Settings, Share, the add, invite, manage and move dialogs, people and groups.",
+	"icon": "folder",
+	"requires": ["knolo.sign-in", "knolo.chrome"]
+}
