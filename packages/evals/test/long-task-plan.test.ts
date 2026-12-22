@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { LONG_TASK_FIXTURES } from "../src/long-task-cases.ts";
 import { createLongTaskPlan, LONG_TASK_VARIANTS } from "../src/long-task-plan.ts";
-import { summarizeLongTaskObservations } from "../src/long-task-report.ts";
+import { compareLongTaskVariants, summarizeLongTaskObservations } from "../src/long-task-report.ts";
 import { DOCUMENTATION_VARIANTS } from "../src/plan.ts";
 
 const cases = [
@@ -60,5 +61,37 @@ describe("long-task eval plan", () => {
 				duplicateResults: 0,
 			},
 		]);
+	});
+
+	it("keeps 24 held-out fixtures across the six task families", () => {
+		expect(LONG_TASK_FIXTURES).toHaveLength(24);
+		expect(new Set(LONG_TASK_FIXTURES.map((fixture) => fixture.family)).size).toBe(6);
+	});
+
+	it("compares managed review against the single-agent and repaired-example baselines", () => {
+		const comparison = compareLongTaskVariants(
+			[
+				{
+					variant: "managed_review",
+					runs: 2,
+					verifiedSuccessRate: 1,
+					falseCompletionRate: 0,
+					lostResults: 0,
+					duplicateResults: 0,
+				},
+				{
+					variant: "single_agent",
+					runs: 2,
+					verifiedSuccessRate: 0.5,
+					falseCompletionRate: 0.5,
+					lostResults: 0,
+					duplicateResults: 0,
+				},
+			],
+			"managed_review",
+			["single_agent", "example_fixed"],
+		);
+		expect(comparison[0]?.verifiedSuccessDelta).toBe(0.5);
+		expect(comparison[1]?.verifiedSuccessDelta).toBeNull();
 	});
 });

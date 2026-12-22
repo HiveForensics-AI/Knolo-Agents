@@ -25,6 +25,9 @@ describe("goal state and journal", () => {
 		expect(folded?.revision).toBe(2);
 		expect(buildGoalReminder(folded)).toContain("Keep both text blocks");
 		expect(buildGoalReminder(folded)).toContain("Preserve the public RPC shape.");
+		expect(buildGoalReminder(folded, [{ id: "both-blocks", required: true, status: "passed" }])).not.toContain(
+			"Open required checks",
+		);
 		const paused = nextGoalRecord({
 			previous: second,
 			originatingUserEntry: "u1",

@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -25,12 +25,27 @@ export function smokeTestCodingAgent(directory, runtime = process.execPath) {
 		if (process.env[name]) env[name] = process.env[name];
 	}
 	try {
-		writeFileSync(entry, `import assert from "node:assert/strict";
-import { createAgentSession, SessionManager, ModelRuntime } from "${codingAgentName}";
+		const examplePath = join(packageDir, "examples/extensions/subagent/index.ts");
+		const packedExample = existsSync(examplePath);
+		writeFileSync(
+			entry,
+			`import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { ${packedExample ? "attachJsonlLineReader, " : ""}createAgentSession, SessionManager, ModelRuntime } from "${codingAgentName}";
 assert.equal(typeof createAgentSession, "function");
 assert.equal(typeof SessionManager.inMemory, "function");
 assert.equal(typeof ModelRuntime.create, "function");
-`);
+${
+	packedExample
+		? `assert.equal(typeof attachJsonlLineReader, "function");
+const example = readFileSync(join(${JSON.stringify(packageDir)}, "examples/extensions/subagent/index.ts"), "utf8");
+assert.match(example, /from "@knolo\\/agent"/);
+assert.match(example, /attachJsonlLineReader/);`
+		: ""
+}
+`,
+		);
 		execFileSync(runtime, [entry], { cwd: directory, env, stdio: ["inherit", "pipe", "pipe"], timeout: 30_000 });
 		for (const cli of new Set([manifest.bin["knolo-agent"], "dist/cli.js"])) {
 			const output = execFileSync(runtime, [join(packageDir, cli), "--version"], {

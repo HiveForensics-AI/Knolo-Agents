@@ -32,5 +32,8 @@ export function sanitizeSubagentTelemetry(
 		if (BLOCKED_KEYS.some((blocked) => key.toLowerCase().includes(blocked))) {
 		}
 	}
+	if (clean.reason && /[\\/]|prompt|report|secret|credential/i.test(clean.reason)) {
+		clean.reason = "redacted";
+	}
 	return clean;
 }

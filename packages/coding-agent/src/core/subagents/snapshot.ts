@@ -87,9 +87,18 @@ async function walk(
 			continue;
 		}
 		if (!inScope(relativePath, scope) && scope.length > 0) continue;
-		if (entry.isSymbolicLink()) throw new Error(`Refusing symlink: ${relativePath}`);
-		if (!entry.isFile()) throw new Error(`Refusing special file: ${relativePath}`);
-		if (SECRET_NAME.test(relativePath)) throw new Error(`Refusing secret path: ${relativePath}`);
+		if (entry.isSymbolicLink()) {
+			if (scope.length === 0) continue;
+			throw new Error(`Refusing symlink: ${relativePath}`);
+		}
+		if (!entry.isFile()) {
+			if (scope.length === 0) continue;
+			throw new Error(`Refusing special file: ${relativePath}`);
+		}
+		if (SECRET_NAME.test(relativePath)) {
+			if (scope.length === 0) continue;
+			throw new Error(`Refusing secret path: ${relativePath}`);
+		}
 		if (files.size >= SUBAGENT_LIMITS.maxSnapshotFiles) throw new Error("Snapshot file cap exceeded");
 		const file = await readAuthorizedFile(root, relativePath);
 		total.bytes += file.bytes.length;
@@ -98,12 +107,53 @@ async function walk(
 	}
 }
 
+export async function digestWorkspace(root: string): Promise<string> {
+	const resolvedRoot = await realpath(root);
+	const files = new Map<string, SnapshotFile>();
+	await walkWorkspace(resolvedRoot, resolvedRoot, files, { bytes: 0 });
+	const hash = createHash("sha256");
+	for (const path of [...files.keys()].sort()) {
+		const file = files.get(path)!;
+		hash.update(path);
+		hash.update(file.digest);
+	}
+	return hash.digest("hex");
+}
+
+async function walkWorkspace(
+	root: string,
+	current: string,
+	files: Map<string, SnapshotFile>,
+	total: { bytes: number },
+): Promise<void> {
+	const entries = await readdir(current, { withFileTypes: true });
+	for (const entry of entries) {
+		if (entry.name === ".git" || entry.name === "node_modules") continue;
+		const absolute = join(current, entry.name);
+		const relativePath = toPosix(relative(root, absolute));
+		if (entry.isDirectory()) {
+			await walkWorkspace(root, absolute, files, total);
+			continue;
+		}
+		if (entry.isSymbolicLink() || !entry.isFile()) continue;
+		if (SECRET_NAME.test(relativePath)) continue;
+		if (files.size >= SUBAGENT_LIMITS.maxSnapshotFiles) break;
+		const file = await readAuthorizedFile(root, relativePath);
+		total.bytes += file.bytes.length;
+		if (total.bytes > SUBAGENT_LIMITS.maxSnapshotBytes) break;
+		files.set(relativePath, file);
+	}
+}
+
 export async function captureSnapshot(root: string, scope: readonly string[] = []): Promise<Snapshot> {
 	if (scope.length === 0) throw new Error("Snapshot scope is required");
 	const resolvedRoot = await realpath(root);
 	const files = new Map<string, SnapshotFile>();
-	for (const entry of scope) assertRelativeSafe(resolvedRoot, entry);
-	await walk(resolvedRoot, resolvedRoot, scope, files, { bytes: 0 });
+	const wholeWorkspace = scope.length === 1 && scope[0] === "*";
+	if (!wholeWorkspace) {
+		for (const entry of scope) assertRelativeSafe(resolvedRoot, entry);
+	}
+	await walk(resolvedRoot, resolvedRoot, wholeWorkspace ? [] : scope, files, { bytes: 0 });
 	return { id: randomUUID(), root: resolvedRoot, files, reads: new Map() };
 }
 

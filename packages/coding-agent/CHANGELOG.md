@@ -4,7 +4,7 @@
 
 ### Added
 
-- Added opt-in run limits, interrupted-turn inspection, and managed read-only subagents. Omitting the new settings, CLI flags, and SDK options keeps the previous single-agent path. Session files stay version 3; older readers ignore the new `knolo.goal.v1` and `knolo.subagent.v1` custom records.
+- Added opt-in run limits, interrupted-turn inspection, and managed read-only subagents. Omitting the new settings, CLI flags, and SDK options keeps the previous single-agent path. Session files stay version 3; older readers ignore the new `knolo.goal.v1`, `knolo.subagent.v1`, and `knolo.criterion.v1` custom records. Managed completion now requires parent checks or an explicit waiver, and host denial still wins.
 - Exported `attachJsonlLineReader` from `@knolo/agent`. Callers that omit the new byte-limit options keep the previous RPC framing behavior.
 - Added the `markdown.showLinkUrls` setting ("Show link URLs" in `/settings`) to print link targets next to clickable links
 - Added `ModelRuntime.dispose()`, which stops a model runtime's catalog refreshes and auth resolution and resolves when its credential writes in progress have finished. `AgentSessionRuntime` calls it on a model runtime that a session replacement retires; a factory that gives every session the same model runtime keeps it usable, and must not return a retired one again ([#11692](https://github.com/HiveForensics-AI/Knolo-Agents/issues/11692))

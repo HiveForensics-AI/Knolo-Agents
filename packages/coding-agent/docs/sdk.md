@@ -124,7 +124,7 @@ Each boundary can be supplied explicitly:
 - `resourceLoader` supplies extensions, skills, prompt templates, themes, and context files.
 - `tools`, `noTools`, `excludeTools`, and `customTools` control the active tool set.
 - `runLimits` and `interruptedTurnRecovery` control per-run ceilings and opt-in recovery writes.
-- `subagents` enables managed read-only scouts and reviewers. `session.getSubagentStatus()` and `session.cancelSubagent(taskId, attempt)` query and cancel that work.
+- `subagents` enables managed read-only scouts and reviewers. `hostSubagents: { enabled: false }` denies managed work even if settings or `subagents` enable it. `session.getSubagentStatus()` and `session.cancelSubagent(taskId, attempt)` query and cancel that work. `session.runCriterionCheck()`, `session.waiveCriterion()`, and `session.completeGoal()` record parent verification.
 
 Use `DefaultResourceLoader` when you want standard discovery with selected overrides. Supply a custom `ResourceLoader` when the host owns resource storage and discovery completely.
 

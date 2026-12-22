@@ -61,7 +61,7 @@ import {
 	streamSimple,
 } from "@knolo/ai/compat";
 import lockfile from "proper-lockfile";
-import { createManagedSubagentTools } from "../extensions/subagents/index.ts";
+import { createManagedSubagentTools, MANAGED_SUBAGENT_TOOL_NAMES } from "../extensions/subagents/index.ts";
 import { getThemeByName, theme } from "../modes/interactive/theme/theme.ts";
 import { stripFrontmatter } from "../utils/frontmatter.ts";
 import { processImage } from "../utils/image-process.ts";
@@ -169,7 +169,16 @@ import {
 	SUBAGENT_DELIVERY_TYPE,
 	SUBAGENT_ENTRY_TYPE,
 } from "./subagents/journal.ts";
-import { CriterionLedger, requiredChildPending } from "./subagents/verify.ts";
+import { digestWorkspace } from "./subagents/snapshot.ts";
+import { type SubagentTelemetryEvent, sanitizeSubagentTelemetry } from "./subagents/telemetry.ts";
+import {
+	applyReviewerSubmission,
+	CRITERION_ENTRY_TYPE,
+	CriterionLedger,
+	type CriterionRow,
+	requiredChildPending,
+	reviewerPrompt,
+} from "./subagents/verify.ts";
 import {
 	buildSystemPrompt,
 	buildSystemPromptSections,
@@ -348,6 +357,8 @@ export interface AgentSessionConfig {
 	interruptedTurnRecovery?: boolean;
 	/** Opt-in managed subagents. Omission keeps current single-agent behavior. */
 	subagents?: SubagentOptions;
+	/** Host ceiling for managed subagents. `enabled: false` always wins. */
+	subagentHost?: SubagentOptions;
 	/** Test-only child runner. Production sessions use the managed Agent child. */
 	subagentRunner?: ChildRunner;
 }
@@ -576,6 +587,7 @@ export class AgentSession {
 	private _sessionRunAbortCleanup: (() => void) | undefined;
 	private readonly _interruptedTurnRecovery: boolean;
 	private readonly _subagentOptions?: SubagentOptions;
+	private readonly _subagentHost?: SubagentOptions;
 	private readonly _subagentRunner?: ChildRunner;
 	private _coordinator?: SubagentCoordinator;
 	private _goal?: GoalRecord;
@@ -583,6 +595,10 @@ export class AgentSession {
 	private _journalRevision = 0;
 	private _claimedDeliveries = new Set<string>();
 	private _remindersEnabled = true;
+	private readonly _criterionChecks = new Map<string, string>();
+	private readonly _subagentTelemetry: SubagentTelemetryEvent[] = [];
+	private _reviewedRevision = 0;
+	private _verificationContinues = 0;
 	/** Declared tools whose declarations requests leave out, from `prepareLoadout` hooks. */
 	private _hiddenDeclarations: ReadonlySet<string> = new Set();
 	private _toolDefinitions: Map<string, ToolDefinitionEntry> = new Map();
@@ -620,9 +636,18 @@ export class AgentSession {
 		this._sessionStartEvent = config.sessionStartEvent ?? { type: "session_start", reason: "startup" };
 		this._runLimits = config.runLimits ? normalizeRunLimits(config.runLimits) : undefined;
 		this._interruptedTurnRecovery = config.interruptedTurnRecovery === true;
-		this._subagentOptions = config.subagents;
+		this._subagentHost = config.subagentHost;
+		this._subagentOptions =
+			config.subagentHost?.enabled === false ? { ...config.subagents, enabled: false } : config.subagents;
 		this._subagentRunner = config.subagentRunner;
-		if (config.subagents?.enabled) {
+		if (this._subagentOptions?.enabled) {
+			const reserved = new Set<string>(MANAGED_SUBAGENT_TOOL_NAMES);
+			const conflict = this._customTools.find((tool) => reserved.has(tool.name));
+			if (conflict) {
+				throw new Error(
+					`Managed subagent tool "${conflict.name}" is already registered. Disable the existing tool or turn managed mode off.`,
+				);
+			}
 			this._customTools = [...this._customTools, ...createManagedSubagentTools(this)];
 		}
 
@@ -1264,46 +1289,71 @@ export class AgentSession {
 
 	private _ensureCoordinator(): void {
 		if (this._coordinator || !this._subagentsEnabled()) return;
-		this._coordinator = new SubagentCoordinator(this._subagentOptions!, {
-			cwd: this._cwd,
-			parentSessionId: this.sessionId,
-			runner: this._subagentRunner,
-			model: this.model,
-			streamFn: this.agent.streamFunction,
-			remainingModelRequests: () => {
-				const limits = this._runLimits?.maxModelRequests;
-				if (limits === undefined) return undefined;
-				const used = this._sessionRun?.control.snapshot().modelRequests ?? 0;
-				return Math.max(0, limits - used);
+		this._coordinator = new SubagentCoordinator(
+			this._subagentOptions!,
+			{
+				cwd: this._cwd,
+				parentSessionId: this.sessionId,
+				runner: this._subagentRunner,
+				model: this.model,
+				streamFn: this.agent.streamFunction,
+				remainingModelRequests: () => {
+					const limits = this._runLimits?.maxModelRequests;
+					if (limits === undefined) return undefined;
+					const used = this._sessionRun?.control.snapshot().modelRequests ?? 0;
+					return Math.max(0, limits - used);
+				},
+				reserveModelRequest: () => this._sessionRun?.control.reserveModelRequest() ?? true,
+				persistAcceptance: (assignment, callId) => {
+					this._journalRevision += 1;
+					this.sessionManager.appendCustomEntry(
+						SUBAGENT_ENTRY_TYPE,
+						journalPayload(
+							{
+								assignment,
+								callId,
+								inputKey: callId,
+								state: "queued",
+								startedAt: Date.now(),
+								controller: new AbortController(),
+							},
+							"attempt",
+							this.sessionId,
+							this._journalRevision,
+						),
+					);
+					this._emitSubagentTelemetry({
+						kind: "admit",
+						taskId: assignment.taskId,
+						attempt: assignment.attempt,
+						role: assignment.role,
+						state: "queued",
+						elapsedMs: 0,
+					});
+				},
+				persistOutcome: (record) => {
+					this._journalRevision += 1;
+					this.sessionManager.appendCustomEntry(
+						SUBAGENT_ENTRY_TYPE,
+						journalPayload(record, "result", this.sessionId, this._journalRevision),
+					);
+					this._recordChildUsage(record);
+					this._emitSubagentTelemetry({
+						kind: record.state === "cancelled" ? "cancel" : record.reason === "superseded" ? "stale" : "complete",
+						taskId: record.assignment.taskId,
+						attempt: record.assignment.attempt,
+						role: record.assignment.role,
+						state: record.state,
+						elapsedMs: Math.max(0, Date.now() - record.startedAt),
+						reason: record.reason,
+						inputTokens: record.usage?.input,
+						outputTokens: record.usage?.output,
+						model: this.model ? `${this.model.provider}/${this.model.id}` : undefined,
+					});
+				},
 			},
-			reserveModelRequest: () => this._sessionRun?.control.reserveModelRequest() ?? true,
-			persistAcceptance: (assignment, callId) => {
-				this._journalRevision += 1;
-				this.sessionManager.appendCustomEntry(
-					SUBAGENT_ENTRY_TYPE,
-					journalPayload(
-						{
-							assignment,
-							callId,
-							inputKey: callId,
-							state: "queued",
-							startedAt: Date.now(),
-							controller: new AbortController(),
-						},
-						"attempt",
-						this.sessionId,
-						this._journalRevision,
-					),
-				);
-			},
-			persistOutcome: (record) => {
-				this._journalRevision += 1;
-				this.sessionManager.appendCustomEntry(
-					SUBAGENT_ENTRY_TYPE,
-					journalPayload(record, "result", this.sessionId, this._journalRevision),
-				);
-			},
-		});
+			this._subagentHost,
+		);
 	}
 
 	private _restoreManagedState(): void {
@@ -1312,6 +1362,14 @@ export class AgentSession {
 		this._goal = foldGoalState(this.sessionManager.getBranch());
 		if (this._goal?.criteria.length) {
 			this._ledger = new CriterionLedger(this._goal.criteria, this._goal.originatingUserEntry);
+			const saved = [...this.sessionManager.getBranch()]
+				.reverse()
+				.find((entry) => entry.type === "custom" && entry.customType === CRITERION_ENTRY_TYPE);
+			if (saved && saved.type === "custom" && saved.data && typeof saved.data === "object") {
+				const data = saved.data as { rows?: CriterionRow[]; checks?: ReturnType<CriterionLedger["checksRun"]> };
+				if (Array.isArray(data.rows))
+					this._ledger.restore(data.rows, Array.isArray(data.checks) ? data.checks : []);
+			}
 		}
 		const folded = foldSubagentJournal(this.sessionManager.getBranch(), { writerId: this.sessionId });
 		this._coordinator?.restore(folded.records);
@@ -1339,7 +1397,10 @@ export class AgentSession {
 
 	private _withGoalReminder<T extends { messages: AgentMessage[] }>(context: T): T {
 		if (!this._remindersEnabled || !this._subagentsEnabled()) return context;
-		const reminder = buildGoalReminder(this._goal ?? foldGoalState(this.sessionManager.getBranch()));
+		const reminder = buildGoalReminder(
+			this._goal ?? foldGoalState(this.sessionManager.getBranch()),
+			this._ledger?.list(),
+		);
 		if (!reminder) return context;
 		const already = context.messages.some(
 			(message) => message.role === "custom" && message.customType === "knolo.goal.reminder",
@@ -1532,6 +1593,7 @@ export class AgentSession {
 		}
 		this._coordinator?.supersedeStale(this._goal.revision);
 		this.sessionManager.appendCustomEntry(GOAL_ENTRY_TYPE, this._goal);
+		this._persistLedger();
 	}
 
 	getCriterionLedger(): CriterionLedger | undefined {
@@ -1540,7 +1602,210 @@ export class AgentSession {
 
 	canCompleteManagedWork(): boolean {
 		if (!this._ledger) return true;
-		return this._ledger.canComplete(requiredChildPending(this._coordinator?.records() ?? []), false);
+		return this._ledger.canComplete(requiredChildPending(this._coordinator?.records() ?? []));
+	}
+
+	registerCriterionCheck(criterionId: string, command: string): void {
+		if (!this._ledger?.list().some((row) => row.id === criterionId)) {
+			throw new Error(`Unknown criterion ${criterionId}`);
+		}
+		this._criterionChecks.set(criterionId, command);
+	}
+
+	async runCriterionCheck(criterionId: string, command?: string): Promise<CriterionRow> {
+		if (!this._ledger) throw new Error("No criterion ledger is active");
+		const invocation = command ?? this._criterionChecks.get(criterionId);
+		if (!invocation) {
+			this._ledger.markUnknown(criterionId, "required verifier unavailable");
+			this._persistLedger();
+			return this._ledger.list().find((row) => row.id === criterionId)!;
+		}
+		try {
+			const prefix = this.settingsManager.getShellCommandPrefix();
+			const shellPath = this.settingsManager.getShellPath();
+			const result = await executeBashWithOperations(
+				prefix ? `${prefix}\n${invocation}` : invocation,
+				this._cwd,
+				createLocalBashOperations({ shellPath }),
+			);
+			const digest = await digestWorkspace(this._cwd);
+			if (result.cancelled || result.exitCode === undefined) {
+				this._ledger.markUnknown(criterionId, "verifier infrastructure failed");
+			} else {
+				this._ledger.recordCheck({
+					criterionId,
+					invocation,
+					cwd: this._cwd,
+					exitStatus: result.exitCode,
+					outputRef: `check-${this._ledger.checksRun().length + 1}`,
+					inputDigest: digest,
+				});
+			}
+		} catch {
+			this._ledger.markUnknown(criterionId, "verifier infrastructure failed");
+		}
+		this._persistLedger();
+		return this._ledger.list().find((row) => row.id === criterionId)!;
+	}
+
+	waiveCriterion(criterionId: string): void {
+		if (!this._ledger) throw new Error("No criterion ledger is active");
+		this._ledger.waive(criterionId, true);
+		this._persistLedger();
+	}
+
+	completeGoal(): void {
+		if (!this.canCompleteManagedWork()) {
+			throw new Error("Managed work cannot complete until every required criterion passed or was waived");
+		}
+		if (!this._goal) return;
+		this._goal = nextGoalRecord({
+			previous: this._goal,
+			originatingUserEntry: this._goal.originatingUserEntry,
+			objective: this._goal.objective,
+			state: "completed",
+		});
+		this.sessionManager.appendCustomEntry(GOAL_ENTRY_TYPE, this._goal);
+	}
+
+	getSubagentTelemetry(): SubagentTelemetryEvent[] {
+		return this._subagentTelemetry.map((event) => ({ ...event }));
+	}
+
+	async requestFreshReview(): Promise<SubagentStatus | undefined> {
+		if (!this._goal || !this._ledger) return undefined;
+		const digest = await digestWorkspace(this._cwd);
+		const handle = await this.delegateSubagent({
+			callId: `review-${this._goal.revision}-${digest.slice(0, 12)}`,
+			role: "reviewer",
+			question: reviewerPrompt({
+				objective: this._goal.objective,
+				constraints: this._goal.constraints,
+				criteria: this._goal.criteria,
+				diff: `Current workspace digest ${digest}`,
+			}),
+			criteria: this._goal.criteria,
+			scope: ["*"],
+		});
+		this._reviewedRevision = this._goal.revision;
+		return handle;
+	}
+
+	private _persistLedger(): void {
+		if (!this._ledger) return;
+		this.sessionManager.appendCustomEntry(CRITERION_ENTRY_TYPE, {
+			rows: this._ledger.list(),
+			checks: this._ledger.checksRun(),
+		});
+	}
+
+	private _emitSubagentTelemetry(event: SubagentTelemetryEvent): void {
+		this._subagentTelemetry.push(sanitizeSubagentTelemetry(event));
+	}
+
+	private _recordChildUsage(record: {
+		usage?: { input?: number; output?: number };
+		assignment: { taskId: string; attempt: number; role: string };
+		state: string;
+	}): void {
+		if (!record.usage) return;
+		const input = record.usage.input ?? 0;
+		const output = record.usage.output ?? 0;
+		this.sessionManager.appendUsage(
+			"subagent",
+			this.model?.provider ?? "unknown",
+			this.model?.id ?? "unknown",
+			{
+				input,
+				output,
+				cacheRead: 0,
+				cacheWrite: 0,
+				totalTokens: input + output,
+				cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+			},
+			record.assignment.taskId,
+		);
+		this._emitSubagentTelemetry({
+			kind: "usage",
+			taskId: record.assignment.taskId,
+			attempt: record.assignment.attempt,
+			role: record.assignment.role,
+			state: record.state,
+			elapsedMs: 0,
+			inputTokens: record.usage.input,
+			outputTokens: record.usage.output,
+			model: this.model ? `${this.model.provider}/${this.model.id}` : undefined,
+		});
+	}
+
+	private async _invalidateStaleEvidence(): Promise<void> {
+		if (!this._ledger) return;
+		try {
+			this._ledger.invalidateIfDigestChanged(await digestWorkspace(this._cwd));
+			this._persistLedger();
+		} catch {
+			this._ledger.invalidate(new Set());
+			this._persistLedger();
+		}
+	}
+
+	private async _applyDeliveredReviewer(): Promise<void> {
+		if (!this._ledger || !this._coordinator) return;
+		const digest = await digestWorkspace(this._cwd).catch(() => "");
+		for (const record of this._coordinator.records()) {
+			if (record.assignment.role !== "reviewer" || record.state !== "delivered") continue;
+			if (record.outcome?.kind !== "reported") {
+				for (const criterion of record.assignment.criteria) {
+					this._ledger.markUnknown(criterion.id, "reviewer unavailable");
+				}
+				continue;
+			}
+			applyReviewerSubmission(
+				this._ledger,
+				record.outcome.report.findings,
+				digest,
+				new Set(this._criterionChecks.keys()),
+			);
+		}
+		this._persistLedger();
+	}
+
+	private async _runRegisteredChecks(): Promise<void> {
+		if (!this._ledger || this._criterionChecks.size === 0) return;
+		await this._invalidateStaleEvidence();
+		for (const [criterionId, command] of this._criterionChecks) {
+			const row = this._ledger.list().find((item) => item.id === criterionId);
+			if (!row || row.status === "passed" || row.status === "waived" || row.nextAction === "stop-repair") continue;
+			await this.runCriterionCheck(criterionId, command);
+		}
+	}
+
+	private async _runManagedVerificationBoundary(): Promise<boolean> {
+		if (!this._subagentsEnabled() || !this._ledger) return false;
+		await this._invalidateStaleEvidence();
+		await this._applyDeliveredReviewer();
+		await this._runRegisteredChecks();
+		const policy = this._coordinator?.reviewPolicy ?? this._subagentOptions?.review ?? "on-risk";
+		if (
+			this._ledger.needsFreshReview(policy) &&
+			this._goal &&
+			this._reviewedRevision !== this._goal.revision &&
+			!requiredChildPending(this._coordinator?.records() ?? [])
+		) {
+			await this.requestFreshReview();
+			const timeoutMs = this._coordinator?.childTimeoutMs ?? 120_000;
+			const started = Date.now();
+			while (this._coordinator?.pending() && !this._agentRunAbortRequested && Date.now() - started < timeoutMs) {
+				await this._coordinator.waitForChange(Math.max(1, timeoutMs - (Date.now() - started)));
+			}
+			this._deliverReadySubagents();
+			await this._applyDeliveredReviewer();
+		}
+		if (this.canCompleteManagedWork() || this._ledger.repairStopped()) return false;
+		if (this._criterionChecks.size === 0 && policy !== "required") return false;
+		if (this._verificationContinues >= 2) return false;
+		this._verificationContinues += 1;
+		return true;
 	}
 
 	inspectInterruptedTurn(): InterruptedTurnInspection {
@@ -1646,6 +1911,7 @@ export class AgentSession {
 		this._sessionRun = new SessionRun(this._runLimits);
 		this._coordinator?.beginRun();
 		this._coordinator?.openAdmission();
+		this._verificationContinues = 0;
 		this.agent.runControl = this._sessionRun.control;
 		this._nestedToolCalls?.setRunControl(this._sessionRun.control);
 		const signal = this._sessionRun.control.signal;
@@ -2690,8 +2956,9 @@ export class AgentSession {
 			}
 		}
 		const delivered = this._deliverReadySubagents();
+		const verifying = await this._runManagedVerificationBoundary();
 		if (!this._extensionRunner.hasHandlers("agent_before_settle")) {
-			return delivered || this.agent.hasQueuedMessages();
+			return delivered || verifying || this.agent.hasQueuedMessages();
 		}
 		this._isBeforeSettle = true;
 		this._abortDuringBeforeSettle = false;
@@ -2704,7 +2971,7 @@ export class AgentSession {
 			this._flushPendingCustomMessages();
 			const finalContext = this._buildBoundaryContext([], "agent_before_settle");
 			if (this._abortDuringBeforeSettle) return false;
-			const shouldContinue = result.continue || delivered || this.agent.hasQueuedMessages();
+			const shouldContinue = result.continue || delivered || verifying || this.agent.hasQueuedMessages();
 			if (shouldContinue && !finalContext.canContinue) {
 				if (result.continue) this._reportInvalidBoundaryContinuation("agent_before_settle");
 				return false;
@@ -4299,6 +4566,15 @@ export class AgentSession {
 		const allowedTools = this._allowedTools;
 
 		const registeredTools = this._extensionRunner.getAllRegisteredTools();
+		if (this._subagentsEnabled()) {
+			const reserved = new Set<string>(MANAGED_SUBAGENT_TOOL_NAMES);
+			const conflict = registeredTools.find((tool) => reserved.has(tool.definition.name));
+			if (conflict) {
+				throw new Error(
+					`Managed subagent tool "${conflict.definition.name}" is already registered. Disable the existing tool or turn managed mode off.`,
+				);
+			}
+		}
 		const allCustomTools = [
 			...registeredTools,
 			...this._customTools.map((definition) => ({

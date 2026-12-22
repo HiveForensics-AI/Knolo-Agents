@@ -68,6 +68,8 @@ export interface CreateAgentSessionFromServicesOptions {
 	interruptedTurnRecovery?: boolean;
 	/** Opt-in managed subagents. Default: settings, then disabled. */
 	subagents?: import("./subagents/coordinator.ts").SubagentOptions;
+	/** Host ceiling for managed subagents. `enabled: false` always wins. */
+	hostSubagents?: import("./subagents/coordinator.ts").SubagentOptions;
 }
 
 /**
@@ -244,5 +246,6 @@ export async function createAgentSessionFromServices(
 		runLimits: options.runLimits,
 		interruptedTurnRecovery: options.interruptedTurnRecovery,
 		subagents: options.subagents,
+		hostSubagents: options.hostSubagents,
 	});
 }

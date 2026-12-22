@@ -222,6 +222,38 @@ export class SubagentCoordinator {
 		}
 	}
 
+	async retry(taskId: string, attempt: number): Promise<SubagentStatus> {
+		const record = this.attempts.get(taskId);
+		if (!record) throw Object.assign(new Error("Unknown subagent task"), { code: "unknown" });
+		if (record.assignment.attempt !== attempt) {
+			throw Object.assign(new Error("Stale subagent attempt"), { code: "stale" });
+		}
+		if (record.state !== "failed") {
+			throw Object.assign(new Error("Only a failed attempt can be retried"), { code: "conflict" });
+		}
+		if (this.attemptsThisRun >= this.options.maxAttempts) {
+			throw Object.assign(new Error("Child attempt limit reached"), { code: "budget" });
+		}
+		const snapshot = await captureSnapshot(this.deps.cwd, record.assignment.scope);
+		record.assignment = {
+			...record.assignment,
+			attempt: record.assignment.attempt + 1,
+			snapshotId: snapshot.id,
+		};
+		record.snapshot = snapshot;
+		record.state = "queued";
+		record.reason = undefined;
+		record.outcome = undefined;
+		record.usage = undefined;
+		record.controller = new AbortController();
+		record.startedAt = this.now();
+		this.attemptsThisRun += 1;
+		this.queue.push(taskId);
+		this.pump();
+		this.notify();
+		return this.status().find((item) => item.taskId === taskId)!;
+	}
+
 	cancel(taskId: string, attempt: number): SubagentStatus {
 		const record = this.attempts.get(taskId);
 		if (!record) throw Object.assign(new Error("Unknown subagent task"), { code: "unknown" });

@@ -34,13 +34,22 @@ export function foldGoalState(entries: readonly SessionEntry[]): GoalRecord | un
 	return current;
 }
 
-export function buildGoalReminder(goal: GoalRecord | undefined): string | undefined {
+export function buildGoalReminder(
+	goal: GoalRecord | undefined,
+	ledger?: ReadonlyArray<{ id: string; required: boolean; status: string; nextAction?: string }>,
+): string | undefined {
 	if (!goal || goal.state !== "active") return undefined;
-	const open = goal.criteria.filter((criterion) => criterion.required).map((criterion) => criterion.id);
+	const open = (ledger ?? goal.criteria.map((criterion) => ({ ...criterion, status: "open", nextAction: undefined })))
+		.filter((criterion) => criterion.required && criterion.status !== "passed" && criterion.status !== "waived")
+		.map((criterion) => criterion.id);
+	const blocker = ledger?.find(
+		(criterion) => criterion.required && criterion.status !== "passed" && criterion.status !== "waived",
+	);
 	const lines = [
 		`Current goal revision ${goal.revision}: ${goal.objective}`,
 		goal.constraints.length > 0 ? `Constraints: ${goal.constraints.join("; ")}` : undefined,
 		open.length > 0 ? `Open required checks: ${open.join(", ")}` : undefined,
+		blocker?.nextAction ? `Next unresolved blocker: ${blocker.id} (${blocker.nextAction})` : undefined,
 	].filter((line): line is string => Boolean(line));
 	return lines.join("\n");
 }

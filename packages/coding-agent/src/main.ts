@@ -962,6 +962,7 @@ export async function main(cliArgs: string[], options?: MainOptions) {
 			customTools: sessionOptions.customTools,
 			runLimits: sessionOptions.runLimits,
 			subagents: sessionOptions.subagents,
+			hostSubagents: parsed.subagents === false ? { enabled: false } : undefined,
 		});
 		const cliThinkingOverride = parsed.thinking !== undefined || cliThinkingFromModel;
 		if (created.session.model && cliThinkingOverride) {

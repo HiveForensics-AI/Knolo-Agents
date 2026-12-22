@@ -25,7 +25,15 @@ export function assembleChildPrompt(
 		"Return exactly one submit_report call. Do not use any other tool in the final turn.",
 	];
 	if (mode !== "brief" && options.history?.length) {
-		lines.push("Selected history:", ...options.history.slice(-3));
+		const allowance = historyAllowance(32_000, 4_000, 4_000, lines.join("\n").length);
+		const selected: string[] = [];
+		let used = 0;
+		for (const item of options.history.slice(-3)) {
+			if (used + item.length > allowance) break;
+			selected.push(item);
+			used += item.length;
+		}
+		if (selected.length > 0) lines.push("Selected history:", ...selected);
 	}
 	return lines.join("\n");
 }

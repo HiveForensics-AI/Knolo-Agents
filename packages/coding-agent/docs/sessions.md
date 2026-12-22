@@ -63,7 +63,7 @@ See [Compaction Reference](compaction.md) for thresholds, retained boundaries, b
 
 If a process stops after an assistant tool request and before every result is persisted, `inspectInterruptedTurn()` classifies the active branch as `clean`, `incomplete_tail`, or `ambiguous`. Recovery is opt-in. Marking an incomplete tail appends error results that say the external effect is unknown. Ambiguous history stays inspect-only; use branch or fork instead of rewriting entries.
 
-Managed subagent history uses version-3 custom records. Disable managed mode to stop new admission. Older readers ignore `knolo.goal.v1` and `knolo.subagent.v1` custom entries. A delivery receipt is a `knolo.subagent.delivery.v1` custom message, so an older reader can show that message in context.
+Managed subagent history uses version-3 custom records. Disable managed mode to stop new admission. Older readers ignore `knolo.goal.v1`, `knolo.subagent.v1`, and `knolo.criterion.v1` custom entries. A delivery receipt is a `knolo.subagent.delivery.v1` custom message, so an older reader can show that message in context.
 
 ## Control session storage
 

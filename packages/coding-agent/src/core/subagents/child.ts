@@ -26,6 +26,8 @@ export type ChildRunRequest = {
 	sessionId: string;
 	reserveModelRequest?: () => boolean;
 	onUsage?: (usage: ChildUsage) => void;
+	history?: readonly string[];
+	contextMode?: "brief" | "selected-history" | "follow-up";
 };
 
 export type ChildRunner = (request: ChildRunRequest) => Promise<AttemptOutcome>;
@@ -124,7 +126,11 @@ export async function runManagedChild(request: ChildRunRequest): Promise<Attempt
 		streamFn,
 		sessionId: request.sessionId,
 		initialState: {
-			systemPrompt: assembleChildPrompt(request.assignment, { snapshotPaths: listSnapshot(request.snapshot) }),
+			systemPrompt: assembleChildPrompt(request.assignment, {
+				snapshotPaths: listSnapshot(request.snapshot),
+				mode: request.contextMode ?? (request.history?.length ? "selected-history" : "brief"),
+				history: request.history,
+			}),
 			model: request.model,
 			tools,
 		},

@@ -47,7 +47,7 @@ Long-task subagent baseline, also kept out of default `pnpm test` and out of `ev
 KNOLO_PROVIDER=openai-codex KNOLO_MODEL=gpt-5.6-sol npm run eval:long-task-subagents -w packages/evals
 ```
 
-That eval seeds a small workspace, sends more than one prompt, and checks that the agent edits the fixture and reports the result. It needs `KNOLO_PROVIDER` and `KNOLO_MODEL`.
+That eval seeds a small workspace and asks one selector question. The 24-task A–F matrix stays opt-in and is not part of ordinary `pnpm test`. It needs `KNOLO_PROVIDER` and `KNOLO_MODEL`.
 
 Documentation audit:
 

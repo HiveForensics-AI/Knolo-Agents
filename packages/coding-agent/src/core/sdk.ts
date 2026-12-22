@@ -111,6 +111,8 @@ export interface CreateAgentSessionOptions {
 	interruptedTurnRecovery?: boolean;
 	/** Opt-in managed subagents. Omission keeps current single-agent behavior. */
 	subagents?: import("./subagents/coordinator.ts").SubagentOptions;
+	/** Host ceiling for managed subagents. `enabled: false` always wins. */
+	hostSubagents?: import("./subagents/coordinator.ts").SubagentOptions;
 }
 
 /** Result from createAgentSession */
@@ -482,6 +484,7 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 		subagents: options.subagents
 			? { ...settingsManager.getSubagentOptions(), ...options.subagents }
 			: settingsManager.getSubagentOptions(),
+		subagentHost: options.hostSubagents,
 	});
 
 	const extensionsResult = resourceLoader.getExtensions();
