@@ -4,9 +4,9 @@ This repository contains Knolo Agent, the terminal coding agent invoked as
 `knolo`, and Knolo Spawn, the contract a parent agent uses to delegate one
 bounded task.
 
-Knolo Agent inspects files, runs commands, edits content, and works through
-multi-step tasks from a working folder. Configuration lives in `.knolo`. The
-CLI package is `@knolo/agent`.
+Knolo Agent is the complete harness. It inspects files, runs commands, edits
+content, and works through multi-step tasks from a working folder. Configuration
+lives in `.knolo`. The CLI package is `@knolo/agent`.
 
 Knolo Spawn is how a parent agent delegates one bounded task. The parent keeps
 its model, its tools, and its credentials. Knolo issues an inert envelope —
@@ -41,28 +41,117 @@ Versions in this release: `@knolo/agent` **1.10.0**, `@knolo/agents` **0.4.0**, 
 
 ## Table of contents
 
-1. [Knolo Spawn](#knolo-spawn)
-2. [Why it is different](#why-it-is-different)
-3. [Architecture](#architecture)
-4. [Core concepts](#core-concepts)
-5. [Agents in depth](#agents-in-depth)
-6. [Packs and least authority](#packs-and-least-authority)
-7. [Policy, tools, and host effects](#policy-tools-and-host-effects)
-8. [Checkpoints, resume, and HITL](#checkpoints-resume-and-hitl)
-9. [Replay](#replay)
-10. [Retrieval, Cortex, and ClaimGraph](#retrieval-cortex-and-claimgraph)
-11. [Multi-agent handoffs](#multi-agent-handoffs)
-12. [TypeScript SDK (`@knolo/agents`)](#typescript-sdk-knoloagents)
-13. [Rust crates](#rust-crates)
-14. [WASM and ICP](#wasm-and-icp)
-15. [Quickstart](#quickstart)
-16. [Examples](#examples)
-17. [Repository layout](#repository-layout)
-18. [Development](#development)
-19. [Security and compatibility](#security-and-compatibility)
-20. [Documentation index](#documentation-index)
-21. [Status and limitations](#status-and-limitations)
-22. [License](#license)
+1. [Knolo Agent](#knolo-agent)
+2. [Quickstart](#quickstart)
+3. [Knolo Spawn](#knolo-spawn)
+4. [Why it is different](#why-it-is-different)
+5. [Architecture](#architecture)
+6. [Core concepts](#core-concepts)
+7. [Agents in depth](#agents-in-depth)
+8. [Packs and least authority](#packs-and-least-authority)
+9. [Policy, tools, and host effects](#policy-tools-and-host-effects)
+10. [Checkpoints, resume, and HITL](#checkpoints-resume-and-hitl)
+11. [Replay](#replay)
+12. [Retrieval, Cortex, and ClaimGraph](#retrieval-cortex-and-claimgraph)
+13. [Multi-agent handoffs](#multi-agent-handoffs)
+14. [TypeScript SDK (`@knolo/agents`)](#typescript-sdk-knoloagents)
+15. [Rust crates](#rust-crates)
+16. [WASM and ICP](#wasm-and-icp)
+17. [Examples](#examples)
+18. [Repository layout](#repository-layout)
+19. [Development](#development)
+20. [Security and compatibility](#security-and-compatibility)
+21. [Documentation index](#documentation-index)
+22. [Status and limitations](#status-and-limitations)
+23. [License](#license)
+
+---
+
+## Knolo Agent
+
+Install the CLI, change to the folder you want it to work in, and start a
+session:
+
+```bash
+npm install -g --ignore-scripts @knolo/agent
+cd /path/to/project
+knolo
+```
+
+Knolo Agent needs Node.js 22.19 or newer. User configuration lives in `.knolo`.
+The package is `@knolo/agent`. `@knolo/agents` is the Spawn runtime, not the CLI.
+
+Use Knolo Agent interactively, in print or JSON mode, over RPC, or through the
+TypeScript SDK. Sessions persist, compact when context grows, and resume later.
+See the [Knolo Agent docs](packages/coding-agent/docs/index.md) and
+[quickstart](packages/coding-agent/docs/quickstart.md).
+
+## Quickstart
+
+### Knolo Agent
+
+```bash
+npm install -g --ignore-scripts @knolo/agent
+knolo --version
+```
+
+From a checkout of this repository:
+
+```bash
+pnpm install --frozen-lockfile
+pnpm run check
+pnpm test
+```
+
+Nix users can install with `nix profile add github:HiveForensics-AI/Knolo-Agents`.
+
+### Prerequisites for Spawn and the Rust crates
+
+- **Rust** 1.78 or newer
+- **Node** 22.19 or newer
+- **pnpm** 9.15 (via Corepack)
+- Optional ICP: `wasm32-unknown-unknown` target, dfx 0.20.x
+
+### Rust
+
+```bash
+cargo test --workspace
+cargo run -p knolo-agent --example pack_e2e
+cargo run -p knolo-agent --example complete
+```
+
+`pack_e2e` loads a native pack fixture, proves an allowed and denied tool call,
+and checks deterministic control-plane replay.
+
+### Spawn
+
+```bash
+corepack enable
+pnpm install --frozen-lockfile
+pnpm --filter @knolo/agents build
+pnpm --filter @knolo/agents test
+```
+
+The Spawn tests issue an envelope, answer from a recorded parent turn, and close
+the receipt. They do not call the network.
+
+### TypeScript
+
+```bash
+pnpm --filter @knolo/agents check
+pnpm --filter @knolo/agents test
+```
+
+### ICP (local)
+
+```bash
+rustup target add wasm32-unknown-unknown
+bash scripts/icp/build.sh
+bash scripts/icp/deploy-local.sh
+bash scripts/icp/load-definition.sh
+# handoff smoke:
+cd examples/icp-agent-canister && bash scripts/run-handoff.sh
+```
 
 ---
 
@@ -86,8 +175,8 @@ const receipt = await closeSpawn(issued.envelope, workerOutput, { toolCalls });
 ```
 
 The same two steps are MCP tools on `knoloMcpBridge()`: `knolo.spawn` and
-`knolo.close`. The Grok Build example is the reference parent:
-[`examples/adapters/grok-build/`](examples/adapters/grok-build/).
+`knolo.close`. Parent adapters under [`examples/adapters/`](examples/adapters/)
+show a host issuing a spawn and closing the receipt.
 
 Claim limits, the envelope fields, and the receipt rule are in
 [docs/spawn.md](docs/spawn.md).
@@ -638,62 +727,14 @@ WASM notes: [docs/wasm.md](https://github.com/HiveForensics-AI/Knolo-Agents/blob
 
 ---
 
-## Quickstart
-
-### Prerequisites
-
-- **Rust** 1.78 or newer
-- **Node** 20 or newer (TypeScript package)
-- **pnpm** 9.15 (via Corepack)
-- Optional ICP: `wasm32-unknown-unknown` target, dfx 0.20.x
-
-### Rust
-
-```bash
-cargo test --workspace
-cargo run -p knolo-agent --example pack_e2e
-cargo run -p knolo-agent --example complete
-```
-
-`pack_e2e` loads a native pack fixture, proves an allowed and denied tool call,
-and checks deterministic control-plane replay.
-
-### Spawn
-
-```bash
-corepack enable
-pnpm install --frozen-lockfile
-pnpm --filter @knolo/agents build
-node examples/adapters/grok-build/run.mjs
-```
-
-That run issues a spawn, answers from a recorded Grok Build turn, and closes the receipt. It does not call the network.
-
-### TypeScript
-
-```bash
-pnpm --filter @knolo/agents check
-pnpm --filter @knolo/agents test
-```
-
-### ICP (local)
-
-```bash
-rustup target add wasm32-unknown-unknown
-bash scripts/icp/build.sh
-bash scripts/icp/deploy-local.sh
-bash scripts/icp/load-definition.sh
-# handoff smoke:
-cd examples/icp-agent-canister && bash scripts/run-handoff.sh
-```
-
----
-
 ## Examples
 
 | Path | Description |
 | --- | --- |
-| [examples/adapters/grok-build/](https://github.com/HiveForensics-AI/Knolo-Agents/tree/main/examples/adapters/grok-build/) | Parent agent: issue a spawn, answer from the brief, close the receipt |
+| [packages/coding-agent/docs/quickstart.md](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/packages/coding-agent/docs/quickstart.md) | Install Knolo Agent, start a session, and finish a first task |
+| [packages/coding-agent/docs/sdk.md](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/packages/coding-agent/docs/sdk.md) | Embed the Knolo Agent harness in an application |
+| [packages/coding-agent/examples/](https://github.com/HiveForensics-AI/Knolo-Agents/tree/main/packages/coding-agent/examples/) | Knolo Agent extensions, including the optional sandbox example |
+| [examples/adapters/](https://github.com/HiveForensics-AI/Knolo-Agents/tree/main/examples/adapters/) | Spawn parent fixtures: issue an envelope, answer from the brief, close the receipt |
 | [crates/knolo-agent/examples/pack_e2e.rs](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/crates/knolo-agent/examples/pack_e2e.rs) | Optional worker: pack → policy → allowed/denied tool → replay |
 | [crates/knolo-agent/examples/complete.rs](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/crates/knolo-agent/examples/complete.rs) | Cortex, ClaimGraph, handoff, replay request shapes |
 | [examples/typescript/complete.ts](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/examples/typescript/complete.ts) | Full TS walkthrough: graph, tools, retrieval, HITL, WASM inspect |

@@ -7,7 +7,7 @@ Behavioral evals for Knolo's coding agent, built with `vitest-evals`.
 Eval definitions are flat under `evals/`:
 
 - `*.docs.eval.ts` is a documentation-lift eval. `eval:docs` runs each case in isolated `without_docs` and `with_docs` containers and reports lift.
-- Other `*.eval.ts` files are host evals. `eval:host` runs the smoke suite; `eval:audit` runs the documentation audit. They are ordinary vitest-evals suites, not paired comparisons.
+- Other `*.eval.ts` files are host evals. `eval:host` runs the smoke suite; `eval:long-horizon` runs the opt-in multi-step coding task; `eval:audit` runs the documentation audit. They are ordinary vitest-evals suites, not paired comparisons. Default `pnpm test` does not run these evals.
 
 Runner code lives in `src/`:
 
@@ -21,7 +21,7 @@ Eval suites and their fixtures live under `evals/`. Image build files live in `d
 
 ## Run evals
 
-The host smoke eval, on-demand documentation audit, and documentation-lift evals need `KNOLO_PROVIDER` and `KNOLO_MODEL`.
+The host smoke eval, long-horizon coding task, on-demand documentation audit, and documentation-lift evals need `KNOLO_PROVIDER` and `KNOLO_MODEL`.
 
 ```bash
 KNOLO_PROVIDER=openai-codex KNOLO_MODEL=gpt-5.6-sol npm run eval -w packages/evals
@@ -34,6 +34,14 @@ Host smoke only:
 ```bash
 KNOLO_PROVIDER=openai-codex KNOLO_MODEL=gpt-5.6-sol npm run eval:host -w packages/evals
 ```
+
+Long-horizon coding task, kept out of default `pnpm test` and out of `eval:host`:
+
+```bash
+KNOLO_PROVIDER=openai-codex KNOLO_MODEL=gpt-5.6-sol npm run eval:long-horizon -w packages/evals
+```
+
+That eval seeds a small workspace, sends more than one prompt, and checks that the agent edits the fixture and reports the result. It needs `KNOLO_PROVIDER` and `KNOLO_MODEL`.
 
 Documentation audit:
 

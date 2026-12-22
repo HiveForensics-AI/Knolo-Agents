@@ -1,8 +1,11 @@
 # Examples
 
-`adapters/grok-build/` is the spawn reference. A host-owned Grok Build session
-issues an envelope, answers from the brief, and closes a receipt. The recorded
-fixture does not call the network.
+Knolo Agent examples live with the coding-agent package:
+[`packages/coding-agent/examples/`](../packages/coding-agent/examples/).
+Start with the [Knolo Agent quickstart](../packages/coding-agent/docs/quickstart.md).
+
+`adapters/` holds Spawn parent fixtures. A host issues an envelope, answers from
+the brief, and closes a receipt. The recorded fixtures do not call the network.
 
 `typescript/complete.ts` demonstrates an optional deterministic worker: a typed graph, a policy-gated tool boundary,
 native retrieval evidence, injected Cortex context, an approved ClaimGraph proposal,

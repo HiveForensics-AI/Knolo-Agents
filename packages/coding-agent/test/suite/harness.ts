@@ -122,6 +122,11 @@ export interface HarnessOptions {
 	modelsJson?: Record<string, unknown>;
 	/** Session to continue, for example to test a resume. Default: a new in-memory session. */
 	sessionManager?: SessionManager;
+	/**
+	 * Working directory for tools and the session. Default: a fresh temp directory
+	 * that `cleanup()` deletes. A caller-supplied directory is left in place.
+	 */
+	cwd?: string;
 }
 
 export interface Harness {
@@ -149,7 +154,9 @@ function createTempDir(): string {
 }
 
 export async function createHarness(options: HarnessOptions = {}): Promise<Harness> {
-	const tempDir = createTempDir();
+	const ownsTempDir = options.cwd === undefined;
+	const tempDir = options.cwd ?? createTempDir();
+	if (!ownsTempDir) mkdirSync(tempDir, { recursive: true });
 	const fauxProvider: FauxProviderRegistration = registerFauxProvider({
 		provider: options.provider,
 		models: options.models,
@@ -272,7 +279,7 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
 		cleanup() {
 			session.dispose();
 			fauxProvider.unregister();
-			if (existsSync(tempDir)) {
+			if (ownsTempDir && existsSync(tempDir)) {
 				rmSync(tempDir, { recursive: true });
 			}
 		},
