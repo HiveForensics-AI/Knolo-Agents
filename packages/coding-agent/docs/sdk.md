@@ -91,7 +91,26 @@ Session events report message updates, tool execution, queues, compaction, retri
 
 `message_end` contains the authoritative completed message. `agent_end` marks the end of one low-level agent run, but automatic recovery or queued work can still follow.
 
-Use `agent_settled` when the host needs to know that Knolo Agent will not continue automatically.
+Use `agent_settled` when the host needs to know that Knolo Agent will not continue automatically. After settlement, `session.getRunSnapshot()` reports the controller-level stop reason even if the last message is a tool result.
+
+## Run limits and interrupted turns
+
+`createAgentSession()` accepts optional `runLimits`, `interruptedTurnRecovery`, and `subagents`. Missing limit fields stay unrestricted. Settings and host values merge to the strictest supplied ceiling. These limits are not a security sandbox. Managed subagents stay off unless the host or a global setting enables them.
+
+```typescript
+const { session } = await createAgentSession({
+  runLimits: {
+    maxParallelTools: 4,
+    maxModelRequests: 20,
+    maxToolCalls: 64,
+    maxNestedDepth: 3,
+    maxDurationMs: 300_000,
+  },
+  interruptedTurnRecovery: true,
+});
+```
+
+When recovery is enabled, inspect an incomplete tool tail with `session.inspectInterruptedTurn()` and repair it with `session.resolveInterruptedTurn({ expectedLeafId, assistantEntryId, action: "mark_interrupted" })`. A missing result means the external effect is unknown. Recovery never reruns the tool.
 
 ## Configuring a session
 
@@ -104,6 +123,8 @@ Each boundary can be supplied explicitly:
 - `sessionManager` supplies persistent or in-memory conversation history.
 - `resourceLoader` supplies extensions, skills, prompt templates, themes, and context files.
 - `tools`, `noTools`, `excludeTools`, and `customTools` control the active tool set.
+- `runLimits` and `interruptedTurnRecovery` control per-run ceilings and opt-in recovery writes.
+- `subagents` enables managed read-only scouts and reviewers. `session.getSubagentStatus()` and `session.cancelSubagent(taskId, attempt)` query and cancel that work.
 
 Use `DefaultResourceLoader` when you want standard discovery with selected overrides. Supply a custom `ResourceLoader` when the host owns resource storage and discovery completely.
 

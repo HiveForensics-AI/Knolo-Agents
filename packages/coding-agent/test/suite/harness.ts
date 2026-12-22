@@ -6,7 +6,7 @@ import { createInMemoryModelRegistry, createModelRegistry, getModelRuntime } fro
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AgentMessage, AgentTool } from "@knolo/agent-core";
+import type { AgentMessage, AgentTool, RunLimits } from "@knolo/agent-core";
 import { Agent } from "@knolo/agent-core";
 import type {
 	FauxModelDefinition,
@@ -127,6 +127,10 @@ export interface HarnessOptions {
 	 * that `cleanup()` deletes. A caller-supplied directory is left in place.
 	 */
 	cwd?: string;
+	runLimits?: RunLimits;
+	interruptedTurnRecovery?: boolean;
+	subagents?: import("../../src/core/subagents/coordinator.ts").SubagentOptions;
+	subagentRunner?: import("../../src/core/subagents/child.ts").ChildRunner;
 }
 
 export interface Harness {
@@ -253,6 +257,10 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
 		allowedToolNames: options.allowedToolNames,
 		excludedToolNames: options.excludedToolNames,
 		extensionRunnerRef,
+		runLimits: options.runLimits,
+		interruptedTurnRecovery: options.interruptedTurnRecovery,
+		subagents: options.subagents,
+		subagentRunner: options.subagentRunner,
 	});
 
 	const events: AgentSessionEvent[] = [];

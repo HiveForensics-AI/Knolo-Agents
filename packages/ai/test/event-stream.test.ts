@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AssistantMessage } from "../src/types.ts";
-import { AssistantMessageEventStream, EventStream } from "../src/utils/event-stream.ts";
+import { AssistantMessageEventStream, EventStream, EventStreamMissingResultError } from "../src/utils/event-stream.ts";
 
 // Regression tests for https://github.com/HiveForensics-AI/Knolo-Agents/issues/9055
 describe("EventStream", () => {
@@ -59,6 +59,19 @@ describe("EventStream", () => {
 		expect(await secondEvent).toEqual({ value: 2, done: false });
 	});
 
+	it("ends every waiting iterator on a terminal push alone", async () => {
+		const s = new EventStream<number, number>(
+			(n) => n === 7,
+			(n) => n,
+		);
+		const first = s[Symbol.asyncIterator]().next();
+		const second = s[Symbol.asyncIterator]().next();
+		s.push(7);
+		expect(await first).toEqual({ value: 7, done: false });
+		expect(await second).toEqual({ value: undefined, done: true });
+		expect(await s.result()).toBe(7);
+	});
+
 	it("drains buffered events after end and resolves the explicit result", async () => {
 		const stream = new EventStream<number, string>(
 			() => false,
@@ -91,6 +104,135 @@ describe("EventStream", () => {
 
 		expect(await firstEvent).toEqual({ value: undefined, done: true });
 		expect(await secondEvent).toEqual({ value: undefined, done: true });
+	});
+
+	it("completes a terminal push with zero waiting iterators", async () => {
+		const stream = new EventStream<number, number>(
+			(n) => n === 7,
+			(n) => n,
+		);
+		stream.push(7);
+		expect(await stream.result()).toBe(7);
+		const events: number[] = [];
+		for await (const event of stream) events.push(event);
+		expect(events).toEqual([7]);
+	});
+
+	it("completes a terminal push with one waiting iterator", async () => {
+		const stream = new EventStream<number, number>(
+			(n) => n === 7,
+			(n) => n,
+		);
+		const first = stream[Symbol.asyncIterator]().next();
+		stream.push(7);
+		expect(await first).toEqual({ value: 7, done: false });
+		expect(await stream.result()).toBe(7);
+	});
+
+	it("keeps a result supplied after a bare end()", async () => {
+		const stream = new EventStream<number, string>(
+			() => false,
+			(event) => String(event),
+		);
+		stream.end();
+		stream.end("late");
+		expect(await stream.result()).toBe("late");
+	});
+
+	it("fails result() after a bare end() with no result", async () => {
+		const stream = new EventStream<number, number>(
+			() => false,
+			(event) => event,
+		);
+		stream.end();
+		await expect(stream.result()).rejects.toBeInstanceOf(EventStreamMissingResultError);
+	});
+
+	it("delivers buffered events before a failure rejects the next pull", async () => {
+		const stream = new EventStream<number, number>(
+			() => false,
+			(event) => event,
+		);
+		const failure = new Error("late fail");
+		stream.push(1);
+		stream.push(2);
+		stream.fail(failure);
+		const iterator = stream[Symbol.asyncIterator]();
+		expect(await iterator.next()).toEqual({ value: 1, done: false });
+		expect(await iterator.next()).toEqual({ value: 2, done: false });
+		await expect(iterator.next()).rejects.toBe(failure);
+		await expect(stream.result()).rejects.toBe(failure);
+	});
+
+	it("rejects waiting pulls when failing before the first event", async () => {
+		const stream = new EventStream<number, number>(
+			() => false,
+			(event) => event,
+		);
+		const failure = new Error("early fail");
+		const pending = stream[Symbol.asyncIterator]().next();
+		stream.fail(failure);
+		await expect(pending).rejects.toBe(failure);
+		await expect(stream.result()).rejects.toBe(failure);
+	});
+
+	it("preserves an undefined failure reason", async () => {
+		const stream = new EventStream<number, number>(
+			() => false,
+			(event) => event,
+		);
+		stream.fail(undefined);
+		await expect(stream.result()).rejects.toBeUndefined();
+	});
+
+	it("keeps the first terminal outcome", async () => {
+		const stream = new EventStream<number, number>(
+			(n) => n === 1,
+			(n) => n,
+		);
+		stream.push(1);
+		stream.push(2);
+		stream.end(9);
+		stream.fail(new Error("too late"));
+		expect(await stream.result()).toBe(1);
+		const events: number[] = [];
+		for await (const event of stream) events.push(event);
+		expect(events).toEqual([1]);
+	});
+
+	it("fails when result extraction throws", async () => {
+		const failure = new Error("extract");
+		const stream = new EventStream<number, number>(
+			() => true,
+			() => {
+				throw failure;
+			},
+		);
+		stream.push(1);
+		await expect(stream.result()).rejects.toBe(failure);
+	});
+
+	it("does not leave an unobserved rejection when only iterating a failed stream", async () => {
+		const stream = new EventStream<number, number>(
+			() => false,
+			(event) => event,
+		);
+		const failure = new Error("iterate only");
+		const unhandled: unknown[] = [];
+		const onUnhandled = (reason: unknown) => {
+			unhandled.push(reason);
+		};
+		process.on("unhandledRejection", onUnhandled);
+		try {
+			stream.fail(failure);
+			await expect(async () => {
+				for await (const event of stream) void event;
+			}).rejects.toBe(failure);
+			await new Promise((resolve) => setImmediate(resolve));
+			expect(unhandled).toEqual([]);
+		} finally {
+			process.off("unhandledRejection", onUnhandled);
+		}
 	});
 });
 

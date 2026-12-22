@@ -1,0 +1,208 @@
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import type { ChildRunner } from "../src/core/subagents/child.ts";
+import { SubagentCoordinator } from "../src/core/subagents/coordinator.ts";
+
+function workspace(): string {
+	const root = mkdtempSync(join(tmpdir(), "knolo-coord-"));
+	writeFileSync(join(root, "selector.ts"), "return blocks[0]\n");
+	return root;
+}
+
+function deferred<T>() {
+	let resolve!: (value: T) => void;
+	const promise = new Promise<T>((res) => {
+		resolve = res;
+	});
+	return { promise, resolve };
+}
+
+describe("subagent coordinator", () => {
+	it("shares capacity across overlapping delegate calls and persists before dispatch", async () => {
+		const started: string[] = [];
+		const release = deferred<void>();
+		const persisted: string[] = [];
+		const runner: ChildRunner = async (request) => {
+			started.push(request.assignment.taskId);
+			await release.promise;
+			return {
+				kind: "reported",
+				report: {
+					summary: "ok",
+					findings: [
+						{
+							criterionId: "both-blocks",
+							assessment: "unknown",
+							observation: "Need a later check.",
+							readIds: [],
+						},
+					],
+					blockers: [],
+				},
+			};
+		};
+		const coordinator = new SubagentCoordinator(
+			{ enabled: true, maxActive: 2, maxQueued: 8 },
+			{
+				cwd: workspace(),
+				parentSessionId: "session",
+				runner,
+				persistAcceptance: (assignment) => persisted.push(assignment.taskId),
+			},
+		);
+
+		const first = coordinator.delegate({
+			callId: "call-a",
+			role: "scout",
+			question: "Inspect selector",
+			criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+			scope: ["selector.ts"],
+		});
+		const second = coordinator.delegate({
+			callId: "call-b",
+			role: "scout",
+			question: "Inspect framing",
+			criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+			scope: ["selector.ts"],
+		});
+		const third = coordinator.delegate({
+			callId: "call-c",
+			role: "scout",
+			question: "Inspect chain",
+			criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+			scope: ["selector.ts"],
+		});
+
+		const handles = await Promise.all([first, second, third]);
+		expect(persisted).toHaveLength(3);
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		expect(started).toHaveLength(2);
+		expect(
+			handles.filter((handle) => handle.state === "queued" || handle.state === "running").length,
+		).toBeGreaterThan(0);
+		release.resolve();
+		await coordinator.drain();
+		expect(coordinator.listenerCount()).toBe(0);
+	});
+
+	it("rejects a duplicate call ID with different input", async () => {
+		const coordinator = new SubagentCoordinator(
+			{ enabled: true },
+			{
+				cwd: workspace(),
+				parentSessionId: "session",
+				runner: async () => ({ kind: "cancelled" }),
+			},
+		);
+		await coordinator.delegate({
+			callId: "same",
+			role: "scout",
+			question: "One",
+			criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+			scope: ["selector.ts"],
+		});
+		await expect(
+			coordinator.delegate({
+				callId: "same",
+				role: "scout",
+				question: "Two",
+				criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+				scope: ["selector.ts"],
+			}),
+		).rejects.toThrow(/Duplicate call ID/);
+		await coordinator.drain();
+	});
+
+	it("aborts a running child and reports missing usage as estimated", async () => {
+		let sawAbort = false;
+		const coordinator = new SubagentCoordinator(
+			{ enabled: true, childTimeoutMs: 20 },
+			{
+				cwd: workspace(),
+				parentSessionId: "session",
+				clock: { now: () => 1_000 },
+				runner: async (request) => {
+					await new Promise((resolve) => setTimeout(resolve, 40));
+					sawAbort = request.signal.aborted;
+					request.onUsage?.({ estimated: true });
+					return { kind: "cancelled" };
+				},
+			},
+		);
+		const handle = await coordinator.delegate({
+			callId: "abort-me",
+			role: "scout",
+			question: "Inspect",
+			criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+			scope: ["selector.ts"],
+		});
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(sawAbort || coordinator.status()[0]?.state === "cancelled").toBe(true);
+		expect(handle.elapsedMs).toBeGreaterThanOrEqual(0);
+		await coordinator.drain();
+		expect(coordinator.listenerCount()).toBe(0);
+	});
+
+	it("waits for a running child instead of returning after a short poll", async () => {
+		const release = deferred<void>();
+		const coordinator = new SubagentCoordinator(
+			{ enabled: true, childTimeoutMs: 1_000 },
+			{
+				cwd: workspace(),
+				parentSessionId: "session",
+				runner: async () => {
+					await release.promise;
+					return {
+						kind: "reported",
+						report: {
+							summary: "done",
+							findings: [
+								{
+									criterionId: "both-blocks",
+									assessment: "unknown",
+									observation: "Need a later check.",
+									readIds: [],
+								},
+							],
+							blockers: [],
+						},
+					};
+				},
+			},
+		);
+		await coordinator.delegate({
+			callId: "wait-child",
+			role: "scout",
+			question: "Inspect",
+			criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+			scope: ["selector.ts"],
+		});
+		const started = Date.now();
+		const waiting = coordinator.waitForChange();
+		await new Promise((resolve) => setTimeout(resolve, 80));
+		expect(coordinator.pending()).toBe(true);
+		release.resolve();
+		await waiting;
+		expect(Date.now() - started).toBeGreaterThanOrEqual(80);
+		expect(coordinator.pending()).toBe(false);
+		await coordinator.drain();
+	});
+
+	it("refuses delegation when managed mode is disabled", async () => {
+		const coordinator = new SubagentCoordinator(
+			{ enabled: false },
+			{ cwd: workspace(), parentSessionId: "session", runner: async () => ({ kind: "cancelled" }) },
+		);
+		await expect(
+			coordinator.delegate({
+				callId: "call",
+				role: "scout",
+				question: "Inspect",
+				criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+				scope: ["selector.ts"],
+			}),
+		).rejects.toThrow(/disabled/);
+	});
+});

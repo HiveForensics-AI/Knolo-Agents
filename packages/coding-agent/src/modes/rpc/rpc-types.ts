@@ -5,11 +5,12 @@
  * Responses and events are emitted as JSON lines on stdout.
  */
 
-import type { AgentMessage, ThinkingLevel } from "@knolo/agent-core";
+import type { AgentMessage, RunSnapshot, ThinkingLevel } from "@knolo/agent-core";
 import type { ImageContent, Model } from "@knolo/ai";
 import type { PromptDisposition, QueuedInputDisposition, SessionStats } from "../../core/agent-session.ts";
 import type { BashResult } from "../../core/bash-executor.ts";
 import type { CompactionResult } from "../../core/compaction/index.ts";
+import type { InterruptedTurnInspection } from "../../core/interrupted-turn.ts";
 import type { SessionEntry, SessionTreeNode } from "../../core/session-manager.ts";
 import type { SourceInfo } from "../../core/source-info.ts";
 
@@ -28,6 +29,17 @@ export type RpcCommand =
 
 	// State
 	| { id?: string; type: "get_state" }
+	| { id?: string; type: "get_run_status" }
+	| { id?: string; type: "get_subagent_status" }
+	| { id?: string; type: "cancel_subagent"; taskId: string; attempt: number }
+	| { id?: string; type: "inspect_interrupted_turn" }
+	| {
+			id?: string;
+			type: "resolve_interrupted_turn";
+			expectedLeafId: string | null;
+			assistantEntryId: string;
+			action: "mark_interrupted";
+	  }
 
 	// Model
 	| { id?: string; type: "set_model"; provider: string; modelId: string }
@@ -136,6 +148,35 @@ export type RpcResponse =
 
 	// State
 	| { id?: string; type: "response"; command: "get_state"; success: true; data: RpcSessionState }
+	| { id?: string; type: "response"; command: "get_run_status"; success: true; data: { run: RunSnapshot | null } }
+	| {
+			id?: string;
+			type: "response";
+			command: "get_subagent_status";
+			success: true;
+			data: { tasks: import("../../core/subagents/coordinator.ts").SubagentStatus[] };
+	  }
+	| {
+			id?: string;
+			type: "response";
+			command: "cancel_subagent";
+			success: true;
+			data: import("../../core/subagents/coordinator.ts").SubagentStatus;
+	  }
+	| {
+			id?: string;
+			type: "response";
+			command: "inspect_interrupted_turn";
+			success: true;
+			data: InterruptedTurnInspection;
+	  }
+	| {
+			id?: string;
+			type: "response";
+			command: "resolve_interrupted_turn";
+			success: true;
+			data: InterruptedTurnInspection;
+	  }
 
 	// Model
 	| {
@@ -242,7 +283,14 @@ export type RpcResponse =
 	  }
 
 	// Error response (any command can fail)
-	| { id?: string; type: "response"; command: string; success: false; error: string };
+	| {
+			id?: string;
+			type: "response";
+			command: string;
+			success: false;
+			error: string;
+			code?: "disabled" | "busy" | "stale" | "ambiguous" | "idle_required" | "unknown";
+	  };
 
 // ============================================================================
 // Extension UI Events (stdout)

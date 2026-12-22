@@ -185,6 +185,51 @@ Response:
 
 The `model` field is a full [Model](#model-object) object, or omitted when no model is selected. The `sessionName` field is the display name set via `set_session_name`, or omitted if not set.
 
+### get_run_status
+
+Return the active or last settled run snapshot. `data.run` is `null` when no run has started.
+
+```json
+{"type": "get_run_status"}
+```
+
+### get_subagent_status
+
+Return bounded managed-subagent status rows. Disabled sessions return an empty list.
+
+```json
+{"type": "get_subagent_status"}
+```
+
+### cancel_subagent
+
+Cancel one attempt. Failures use typed `code` values `disabled`, `stale`, or `unknown`.
+
+```json
+{"type": "cancel_subagent", "taskId": "task-1", "attempt": 1}
+```
+
+### inspect_interrupted_turn
+
+Inspect the active branch for an interrupted tool tail. The result includes IDs, names, and statuses only.
+
+```json
+{"type": "inspect_interrupted_turn"}
+```
+
+### resolve_interrupted_turn
+
+Mark a verified incomplete tail interrupted. Requires recovery to be enabled and the session to be idle. Failures use typed `code` values `disabled`, `busy`, `stale`, or `ambiguous`.
+
+```json
+{
+  "type": "resolve_interrupted_turn",
+  "expectedLeafId": "abc",
+  "assistantEntryId": "def",
+  "action": "mark_interrupted"
+}
+```
+
 ### get_messages
 
 Get all messages in the conversation.

@@ -1,3 +1,4 @@
+import type { RunSnapshot } from "@knolo/agent-core";
 import type { Usage } from "@knolo/ai";
 import type { AgentSessionEvent } from "../core/agent-session.ts";
 
@@ -14,8 +15,20 @@ type JsonMessageUpdateEvent = {
 	assistantMessageEvent: ToJsonAssistantMessageEvent<MessageUpdateEvent["assistantMessageEvent"]>;
 };
 
+type JsonAgentSettledEvent = Extract<AgentSessionEvent, { type: "agent_settled" }> & {
+	run?: RunSnapshot;
+};
+
 /** Session event shape emitted by the JSON and RPC stdout protocols. */
-export type JsonAgentSessionEvent = Exclude<AgentSessionEvent, { type: "message_update" }> | JsonMessageUpdateEvent;
+export type JsonAgentSessionEvent =
+	| Exclude<AgentSessionEvent, { type: "message_update" | "agent_settled" }>
+	| JsonMessageUpdateEvent
+	| JsonAgentSettledEvent;
+
+export interface ToJsonEventOptions {
+	/** When set, configured runs include this snapshot on `agent_settled`. */
+	run?: RunSnapshot;
+}
 
 function toJsonAssistantMessageEvent(
 	event: MessageUpdateEvent["assistantMessageEvent"],
@@ -43,9 +56,12 @@ function toJsonAssistantMessageEvent(
  * `message_end` provides the final authoritative message. Cumulative usage,
  * tool-call ids, and tool names remain available because their size is constant.
  */
-export function toJsonEvent(event: MessageUpdateEvent): JsonMessageUpdateEvent;
-export function toJsonEvent(event: AgentSessionEvent): JsonAgentSessionEvent;
-export function toJsonEvent(event: AgentSessionEvent): JsonAgentSessionEvent {
+export function toJsonEvent(event: MessageUpdateEvent, options?: ToJsonEventOptions): JsonMessageUpdateEvent;
+export function toJsonEvent(event: AgentSessionEvent, options?: ToJsonEventOptions): JsonAgentSessionEvent;
+export function toJsonEvent(event: AgentSessionEvent, options?: ToJsonEventOptions): JsonAgentSessionEvent {
+	if (event.type === "agent_settled") {
+		return options?.run ? { ...event, run: options.run } : event;
+	}
 	if (event.type !== "message_update") {
 		return event;
 	}

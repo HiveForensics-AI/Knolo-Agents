@@ -625,4 +625,51 @@ describe("parseArgs resumeFlags", () => {
 
 		expect(result.resumeFlags).toEqual(["--tools", "read"]);
 	});
+
+	describe("run limit flags", () => {
+		test("parses the five numeric limit flags", () => {
+			const result = parseArgs([
+				"--max-parallel-tools",
+				"4",
+				"--max-model-requests",
+				"20",
+				"--max-tool-calls",
+				"64",
+				"--max-nested-depth",
+				"0",
+				"--max-run-ms",
+				"300000",
+			]);
+			expect(result.diagnostics).toEqual([]);
+			expect(result.runLimits).toEqual({
+				maxParallelTools: 4,
+				maxModelRequests: 20,
+				maxToolCalls: 64,
+				maxNestedDepth: 0,
+				maxDurationMs: 300000,
+			});
+		});
+
+		test("rejects missing, fractional, negative, and unsafe values", () => {
+			expect(parseArgs(["--max-model-requests"]).diagnostics[0]?.message).toContain("requires a number");
+			expect(parseArgs(["--max-model-requests", "1.5"]).diagnostics[0]?.message).toContain("integer");
+			expect(parseArgs(["--max-tool-calls", "-1"]).diagnostics[0]?.message).toContain("negative");
+			expect(parseArgs(["--max-run-ms", "9007199254740992"]).diagnostics[0]?.message).toContain("safe integer");
+			expect(parseArgs(["--max-parallel-tools", "0"]).diagnostics[0]?.type).toBe("error");
+		});
+
+		test("rejects conflicting repeated values", () => {
+			const result = parseArgs(["--max-model-requests", "2", "--max-model-requests", "3"]);
+			expect(result.diagnostics[0]?.message).toContain("conflicting");
+			expect(result.runLimits).toEqual({ maxModelRequests: 2 });
+		});
+
+		test("preserves -- so later limit flags stay messages", () => {
+			expect(parseArgs(["--subagents"]).subagents).toBe(true);
+			expect(parseArgs(["--no-subagents"]).subagents).toBe(false);
+			const result = parseArgs(["--", "--max-model-requests", "2"]);
+			expect(result.runLimits).toBeUndefined();
+			expect(result.messages).toEqual(["--max-model-requests", "2"]);
+		});
+	});
 });

@@ -4,6 +4,7 @@
 
 ### Added
 
+- Added `EventStream.fail(error)` and `EventStreamMissingResultError`. A terminal `push()` now wakes every waiter, matching `end()`. Existing `end()` after a terminal event stays valid.
 - Exported `mergeHeaders()`: one set of request headers over another, names compared case-insensitively, as `Models` merges an auth's and a request's headers
 - Added the optional `catchRedirect` member to `AuthInteraction` (types `AuthRedirectRequest`, `AuthRedirectAccepts`, `AuthRedirect`): an app can catch a browser sign-in's redirect itself, for example on its own web server, instead of the flow's loopback callback server; `Models.login` forwards it. The Radius browser sign-in uses it, and also takes the pasted redirect URL and falls back to a free port when its callback port is taken. See [OAuth Providers](README.md#oauth-providers)
 - Added optional `source` to `ModelsStoreEntry`: where a provider fetched a persisted catalog from, for providers whose source can change between runs (Radius stores its gateway's origin). Stores keep it verbatim
@@ -23,6 +24,7 @@
 
 ### Changed
 
+- `EventStream.result()` now rejects when `end()` is called without a result and no terminal event arrived. Callers that previously hung on that incomplete stream now observe the rejection.
 - The OAuth landing page follows the system's light or dark appearance (was dark only), and the ChatGPT sign-in's page says "Signed in to ChatGPT" like the other sign-ins
 - The `User-Agent` sent to providers ends in the client token: `knolo/<version> (<platform>; <runtime>; <arch>) knolo-ai` (detailed) and `knolo knolo-ai` (short, was `knolo`). On Bedrock the token is appended to the AWS SDK user agent
 

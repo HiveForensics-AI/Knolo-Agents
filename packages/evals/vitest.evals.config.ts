@@ -28,6 +28,7 @@ const evalConfig = defineConfig({
 							"evals/**/*.docs.eval.ts",
 							"evals/documentation-audit.eval.ts",
 							"evals/long-horizon.eval.ts",
+							"evals/long-task-subagents.eval.ts",
 						],
 						sequence: { concurrent: false },
 						testTimeout: 300_000,
@@ -39,6 +40,16 @@ const evalConfig = defineConfig({
 					test: {
 						name: "long-horizon",
 						include: ["evals/long-horizon.eval.ts"],
+						sequence: { concurrent: false },
+						testTimeout: 300_000,
+						hookTimeout: 300_000,
+					},
+				},
+				{
+					extends: true,
+					test: {
+						name: "long-task-subagents",
+						include: ["evals/long-task-subagents.eval.ts"],
 						sequence: { concurrent: false },
 						testTimeout: 300_000,
 						hookTimeout: 300_000,

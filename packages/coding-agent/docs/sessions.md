@@ -61,6 +61,8 @@ Compaction can fail if the provider is unavailable or cannot accept the summariz
 
 See [Compaction Reference](compaction.md) for thresholds, retained boundaries, branch-summary behavior, and extension hooks.
 
+If a process stops after an assistant tool request and before every result is persisted, `inspectInterruptedTurn()` classifies the active branch as `clean`, `incomplete_tail`, or `ambiguous`. Recovery is opt-in. Marking an incomplete tail appends error results that say the external effect is unknown. Ambiguous history stays inspect-only; use branch or fork instead of rewriting entries.
+
 ## Control session storage
 
 By default, Knolo Agent stores sessions under `~/.knolo-agent/agent/sessions/`, grouped by working directory. Use `--session-dir`, `KNOLO_CODING_AGENT_SESSION_DIR`, or the `sessionDir` setting to choose another location. The CLI option has highest precedence.

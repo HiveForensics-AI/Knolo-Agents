@@ -4,6 +4,8 @@
 
 ### Added
 
+- Added opt-in run limits, interrupted-turn inspection, and managed read-only subagents. Omitting the new settings, CLI flags, and SDK options keeps the previous single-agent path. Session files stay version 3; older readers ignore the new `knolo.goal.v1` and `knolo.subagent.v1` custom records.
+- Exported `attachJsonlLineReader` from `@knolo/agent`. Callers that omit the new byte-limit options keep the previous RPC framing behavior.
 - Added the `markdown.showLinkUrls` setting ("Show link URLs" in `/settings`) to print link targets next to clickable links
 - Added `ModelRuntime.dispose()`, which stops a model runtime's catalog refreshes and auth resolution and resolves when its credential writes in progress have finished. `AgentSessionRuntime` calls it on a model runtime that a session replacement retires; a factory that gives every session the same model runtime keeps it usable, and must not return a retired one again ([#11692](https://github.com/HiveForensics-AI/Knolo-Agents/issues/11692))
 - Added decision and image models to `models.json`: entries declare them with `"type": "classifier"` or `"type": "image"` and their own `api`, on any provider. Every built-in decision and image API serves providers without an implementation of their own, as the chat APIs do; a provider's own implementation still wins. An entry on a built-in API of another model type is rejected instead of becoming a broken model. Older knolo versions ignore `type` and add such an entry as a chat model ([#12140](https://github.com/HiveForensics-AI/Knolo-Agents/issues/12140))

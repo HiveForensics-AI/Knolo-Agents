@@ -13,7 +13,17 @@ import {
 	toToolDeclaration,
 } from "@knolo/ai";
 import { runAgentLoop, runAgentLoopContinue } from "./agent-loop.ts";
+import {
+	combineAbortSignals,
+	combineMaxParallelTools,
+	createRunControl,
+	normalizeRunLimits,
+	type RunControl,
+	type RunLimits,
+	type RunSnapshot,
+} from "./run-control.ts";
 import { getDefaultStreamFn } from "./stream-fn.ts";
+import { normalizeMaxParallelTools } from "./tool-batch.ts";
 import type {
 	AfterToolCallContext,
 	AfterToolCallResult,
@@ -35,6 +45,16 @@ import type {
 } from "./types.ts";
 
 export type { QueueMode } from "./types.ts";
+
+class AgentObserverError extends Error {
+	readonly cause: unknown;
+
+	constructor(cause: unknown) {
+		super(cause instanceof Error ? cause.message : String(cause));
+		this.name = "AgentObserverError";
+		this.cause = cause;
+	}
+}
 
 function defaultConvertToLlm(messages: AgentMessage[]): Message[] {
 	return messages.filter(
@@ -140,6 +160,15 @@ export interface AgentOptions {
 	transport?: Transport;
 	maxRetryDelayMs?: number;
 	toolExecution?: ToolExecutionMode;
+	/** Optional cap on concurrent top-level tool bodies in a parallel batch. */
+	maxParallelTools?: number;
+	/** Optional per-run limits. A fresh controller is created for each standalone prompt or continuation. */
+	runLimits?: RunLimits;
+	/**
+	 * Host-owned controller shared across prompt and continuation. Conflicts with `runLimits`.
+	 * The coding session uses this so internal `continue()` calls keep one budget.
+	 */
+	runControl?: RunControl;
 	/**
 	 * How requests identify the app to providers, merged field by field over `DEFAULT_AGENT_IDENTITY`
 	 * (`{ attribution: KNOLO_ATTRIBUTION, client: "knolo-agent-core" }`). Pass `{ attribution: null }` to send no attribution
@@ -185,6 +214,8 @@ type ActiveRun = {
 	promise: Promise<void>;
 	resolve: () => void;
 	abortController: AbortController;
+	runControl?: RunControl;
+	ownsRunControl: boolean;
 };
 
 /**
@@ -226,6 +257,7 @@ export class Agent {
 		signal?: AbortSignal,
 	) => Promise<AgentLoopTurnUpdate | undefined> | AgentLoopTurnUpdate | undefined;
 	private activeRun?: ActiveRun;
+	private lastRunSnapshot?: RunSnapshot;
 	/** Session identifier forwarded to providers for cache-aware backends. */
 	public sessionId?: string;
 	/** Optional per-level thinking token budgets forwarded to the stream function. */
@@ -236,6 +268,15 @@ export class Agent {
 	public maxRetryDelayMs?: number;
 	/** Tool execution strategy for assistant messages that contain multiple tool calls. */
 	public toolExecution: ToolExecutionMode;
+	/** Optional cap on concurrent top-level tool bodies in a parallel batch. */
+	public maxParallelTools?: number;
+	/** Optional per-run limits used when the host does not supply `runControl`. */
+	public runLimits?: RunLimits;
+	/**
+	 * Host-owned controller. When set, prompt and continuation reuse it instead of
+	 * creating a fresh controller from `runLimits`.
+	 */
+	public runControl?: RunControl;
 	/** Request identity forwarded to the stream function, over `DEFAULT_AGENT_IDENTITY`. */
 	public identity?: ClientIdentity;
 
@@ -264,7 +305,19 @@ export class Agent {
 		this.transport = runtimeOptions.transport ?? "auto";
 		this.maxRetryDelayMs = runtimeOptions.maxRetryDelayMs;
 		this.toolExecution = runtimeOptions.toolExecution ?? "parallel";
+		this.maxParallelTools = normalizeMaxParallelTools(runtimeOptions.maxParallelTools);
+		if (runtimeOptions.runControl && runtimeOptions.runLimits) {
+			throw new Error("Agent cannot own both runControl and runLimits");
+		}
+		this.runLimits = runtimeOptions.runLimits ? normalizeRunLimits(runtimeOptions.runLimits) : undefined;
+		this.runControl = runtimeOptions.runControl;
 		this.identity = runtimeOptions.identity;
+	}
+
+	/** Snapshot of the active or last settled standalone run, if a controller exists. */
+	getRunSnapshot(): RunSnapshot | undefined {
+		const control = this.activeRun?.runControl ?? this.runControl;
+		return control?.snapshot() ?? this.lastRunSnapshot;
 	}
 
 	/**
@@ -492,6 +545,11 @@ export class Agent {
 			maxRetryDelayMs: this.maxRetryDelayMs,
 			identity: this.identity,
 			toolExecution: this.toolExecution,
+			maxParallelTools: combineMaxParallelTools(
+				this.maxParallelTools,
+				this.activeRun?.runControl?.limits.maxParallelTools,
+			),
+			runControl: this.activeRun?.runControl,
 			beforeToolCall: this.beforeToolCall,
 			afterToolCall: this.afterToolCall,
 			missingToolError: this.missingToolError,
@@ -516,7 +574,9 @@ export class Agent {
 				}
 				return this.steeringQueue.drain();
 			},
+			hasSteeringMessages: () => this.steeringQueue.hasItems(),
 			getFollowUpMessages: async () => this.followUpQueue.drain(),
+			hasFollowUpMessages: () => this.followUpQueue.hasItems(),
 		};
 	}
 
@@ -530,16 +590,40 @@ export class Agent {
 		const promise = new Promise<void>((resolve) => {
 			resolvePromise = resolve;
 		});
-		this.activeRun = { promise, resolve: resolvePromise, abortController };
+		const hostControl = this.runControl;
+		const ownsRunControl = hostControl === undefined && this.runLimits !== undefined;
+		const runControl =
+			hostControl ??
+			(ownsRunControl
+				? createRunControl({
+						limits: this.runLimits,
+					})
+				: undefined);
+		this.activeRun = { promise, resolve: resolvePromise, abortController, runControl, ownsRunControl };
 
 		this._state.isStreaming = true;
 		this._state.streamingMessage = undefined;
 		this._state.errorMessage = undefined;
 
+		const signal = combineAbortSignals(abortController.signal, runControl?.signal) ?? abortController.signal;
 		try {
-			await executor(abortController.signal);
+			await executor(signal);
+			if (ownsRunControl && runControl) {
+				const stop = runControl.snapshot().stop ?? (signal.aborted ? "cancelled" : "completed");
+				this.lastRunSnapshot = runControl.settle(stop);
+			}
 		} catch (error) {
-			await this.handleRunFailure(error, abortController.signal.aborted);
+			if (error instanceof AgentObserverError) {
+				abortController.abort(error.cause);
+				if (ownsRunControl && runControl) this.lastRunSnapshot = runControl.settle("failed");
+				throw error.cause;
+			}
+			if (ownsRunControl && runControl) {
+				this.lastRunSnapshot = runControl.settle(
+					abortController.signal.aborted || runControl.signal.aborted ? "cancelled" : "failed",
+				);
+			}
+			await this.handleRunFailure(error, abortController.signal.aborted || Boolean(runControl?.signal.aborted));
 		} finally {
 			this.finishRun();
 		}
@@ -567,6 +651,7 @@ export class Agent {
 		this._state.isStreaming = false;
 		this._state.streamingMessage = undefined;
 		this._state.pendingToolCalls = new Set<string>();
+		if (this.activeRun?.ownsRunControl) this.activeRun.runControl?.dispose();
 		this.activeRun?.resolve();
 		this.activeRun = undefined;
 	}
@@ -623,7 +708,11 @@ export class Agent {
 			throw new Error("Agent listener invoked outside active run");
 		}
 		for (const listener of this.listeners) {
-			await listener(event, signal);
+			try {
+				await listener(event, signal);
+			} catch (error) {
+				throw new AgentObserverError(error);
+			}
 		}
 	}
 }

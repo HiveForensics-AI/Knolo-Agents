@@ -16,7 +16,9 @@ import { spawn } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { StringDecoder } from "node:string_decoder";
 import {
+	attachJsonlLineReader,
 	CONFIG_DIR_NAME,
 	DEFAULT_MAX_BYTES,
 	DEFAULT_MAX_LINES,
@@ -24,7 +26,6 @@ import {
 	formatReadLineRange,
 	getAgentDir,
 	getMarkdownTheme,
-	type JsonAgentSessionEvent,
 	truncateHead,
 	withFileMutationQueue,
 } from "@knolo/agent";
@@ -38,8 +39,10 @@ import { type AgentConfig, type AgentScope, discoverAgents } from "./agents.ts";
 const MAX_PARALLEL_TASKS = 8;
 const MAX_CONCURRENCY = 4;
 const COLLAPSED_ITEM_COUNT = 10;
-const PER_TASK_OUTPUT_CAP = 50 * 1024;
 const TRUNCATION_NOTICE_RESERVE = 256;
+const MAX_JSONL_PENDING_BYTES = 1024 * 1024;
+const MAX_STDERR_BYTES = 16 * 1024;
+const BATCH_MODEL_OUTPUT_CAP = 12 * 1024;
 
 function formatTokens(count: number): string {
 	if (count < 1000) return count.toString();
@@ -149,7 +152,7 @@ interface UsageStats {
 	turns: number;
 }
 
-type ChildStatus = "pending" | "running" | "completed" | "failed" | "aborted";
+type ChildStatus = "pending" | "running" | "completed" | "failed" | "aborted" | "incomplete" | "truncated";
 
 interface SingleResult {
 	agent: string;
@@ -165,6 +168,7 @@ interface SingleResult {
 	errorMessage?: string;
 	terminationSignal?: NodeJS.Signals;
 	step?: number;
+	malformedRecords?: number;
 }
 
 interface SubagentDetails {
@@ -173,20 +177,36 @@ interface SubagentDetails {
 	isError: boolean;
 }
 
-function getFinalOutput(messages: Message[]): string {
+function getLatestAssistant(messages: Message[]): Extract<Message, { role: "assistant" }> | undefined {
 	for (let i = messages.length - 1; i >= 0; i--) {
 		const msg = messages[i];
-		if (msg.role === "assistant") {
-			for (const part of msg.content) {
-				if (part.type === "text") return part.text;
-			}
-		}
+		if (msg.role === "assistant") return msg;
 	}
-	return "";
+	return undefined;
+}
+
+function latestAssistantHasUnfinishedTools(messages: Message[]): boolean {
+	const last = getLatestAssistant(messages);
+	if (!last) return false;
+	return last.content.some((part) => part.type === "toolCall") || last.stopReason === "toolUse";
+}
+
+function getFinalOutput(messages: Message[]): string {
+	const last = getLatestAssistant(messages);
+	if (!last) return "";
+	return last.content
+		.filter((part): part is { type: "text"; text: string } => part.type === "text")
+		.map((part) => part.text)
+		.join("");
 }
 
 function isFailedResult(result: SingleResult): boolean {
-	return result.status === "failed" || result.status === "aborted";
+	return (
+		result.status === "failed" ||
+		result.status === "aborted" ||
+		result.status === "incomplete" ||
+		result.status === "truncated"
+	);
 }
 
 function getFailureEvidence(result: SingleResult): string {
@@ -220,15 +240,74 @@ function getResultOutput(result: SingleResult): string {
 	return isFailedResult(result) ? getFailureEvidence(result) : getFinalOutput(result.messages) || "(no output)";
 }
 
-function truncateParallelOutput(output: string): string {
-	const byteLength = Buffer.byteLength(output, "utf8");
-	if (byteLength <= PER_TASK_OUTPUT_CAP) return output;
-
-	let truncated = output.slice(0, PER_TASK_OUTPUT_CAP);
-	while (Buffer.byteLength(truncated, "utf8") > PER_TASK_OUTPUT_CAP) {
+function truncateUtf8(output: string, maxBytes: number): string {
+	if (Buffer.byteLength(output, "utf8") <= maxBytes) return output;
+	let truncated = output;
+	while (truncated.length > 0 && Buffer.byteLength(truncated, "utf8") > maxBytes) {
 		truncated = truncated.slice(0, -1);
 	}
-	return `${truncated}\n\n[Output truncated: ${byteLength - Buffer.byteLength(truncated, "utf8")} bytes omitted. Full output preserved in tool details.]`;
+	return truncated;
+}
+
+function capParallelBatch(results: SingleResult[]): string {
+	const rows = results.map((result) => {
+		const status =
+			isFailedResult(result) && result.stopReason && result.stopReason !== "end"
+				? `${result.status} (${result.stopReason})`
+				: result.status;
+		const blocker = isFailedResult(result) ? getFailureSummary(result) : "";
+		return {
+			header: `### [${result.agent}] ${status}`,
+			blocker,
+			body: getResultOutput(result),
+		};
+	});
+
+	const reserved = rows
+		.map((row) => (row.blocker ? `${row.header}\n\n${row.blocker}` : row.header))
+		.join("\n\n---\n\n");
+	const reservedBytes = Buffer.byteLength(reserved, "utf8");
+	const remaining = Math.max(0, BATCH_MODEL_OUTPUT_CAP - reservedBytes);
+	const share = rows.length === 0 ? 0 : Math.floor(remaining / rows.length);
+
+	const summaries = rows.map((row) => {
+		const prefix = row.blocker ? `${row.header}\n\n${row.blocker}` : row.header;
+		if (!row.body || row.body === row.blocker) return prefix;
+		const bodyBudget = Math.max(0, share);
+		const body = truncateUtf8(row.body, bodyBudget);
+		const omitted = Buffer.byteLength(row.body, "utf8") - Buffer.byteLength(body, "utf8");
+		const notice =
+			omitted > 0 ? `\n\n[Output truncated: ${omitted} bytes omitted. Full output preserved in tool details.]` : "";
+		return `${prefix}\n\n${body}${notice}`;
+	});
+
+	const text = summaries.join("\n\n---\n\n");
+	if (Buffer.byteLength(text, "utf8") <= BATCH_MODEL_OUTPUT_CAP) return text;
+	return `${truncateUtf8(text, BATCH_MODEL_OUTPUT_CAP - 80)}\n\n[Output truncated to ${BATCH_MODEL_OUTPUT_CAP} bytes.]`;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null;
+}
+
+function isUsage(value: unknown): boolean {
+	if (!isRecord(value)) return false;
+	return (
+		typeof value.input === "number" &&
+		typeof value.output === "number" &&
+		typeof value.cacheRead === "number" &&
+		typeof value.cacheWrite === "number" &&
+		isRecord(value.cost) &&
+		typeof value.cost.total === "number"
+	);
+}
+
+function isMessage(value: unknown): value is Message {
+	if (!isRecord(value) || typeof value.role !== "string") return false;
+	if (value.role === "assistant") {
+		return Array.isArray(value.content) && isUsage(value.usage) && typeof value.stopReason === "string";
+	}
+	return value.role === "user" || value.role === "toolResult";
 }
 
 function truncateModelOutput(output: string): string {
@@ -440,26 +519,29 @@ async function runSingleAgent(
 			let exited = false;
 			let closed = false;
 			let killTimer: ReturnType<typeof setTimeout> | undefined;
-			let buffer = "";
+			let malformedRecords = 0;
+			let framingError: string | undefined;
+			const stderrDecoder = new StringDecoder("utf8");
 
 			const processLine = (line: string) => {
 				if (!line.trim()) return;
-				let event: JsonAgentSessionEvent;
+				let parsed: unknown;
 				try {
-					event = JSON.parse(line) as JsonAgentSessionEvent;
+					parsed = JSON.parse(line);
 				} catch {
+					malformedRecords++;
 					return;
 				}
-				if (event.type !== "message_end") return;
-				const eventMessage = event.message;
-				if (
-					eventMessage.role !== "user" &&
-					eventMessage.role !== "assistant" &&
-					eventMessage.role !== "toolResult"
-				) {
+				if (!isRecord(parsed) || typeof parsed.type !== "string") {
+					malformedRecords++;
 					return;
 				}
-				const message = eventMessage as Message;
+				if (parsed.type !== "message_end") return;
+				if (!isMessage(parsed.message)) {
+					malformedRecords++;
+					return;
+				}
+				const message = parsed.message;
 				currentResult.messages.push(message);
 				if (message.role === "assistant") {
 					currentResult.usage.turns++;
@@ -509,25 +591,30 @@ async function runSingleAgent(
 				return;
 			}
 
-			proc.stdout?.on("data", (data) => {
-				// Split only the new text, so a long line arriving in many chunks is not rescanned per chunk.
-				const lines = data.toString().split("\n");
-				lines[0] = buffer + lines[0];
-				buffer = lines.pop() || "";
-				for (const line of lines) processLine(line);
+			proc.on("error", (error) => {
+				finish({ code: null, signal: null, spawnError: error });
 			});
+			const stdoutReader = proc.stdout
+				? attachJsonlLineReader(proc.stdout, processLine, {
+						maxPendingBytes: MAX_JSONL_PENDING_BYTES,
+						onFramingError: (error) => {
+							framingError = error.message;
+						},
+					})
+				: undefined;
 			proc.stderr?.on("data", (data) => {
-				currentResult.stderr += data.toString();
+				const text = typeof data === "string" ? data : stderrDecoder.write(data);
+				currentResult.stderr = truncateUtf8(`${currentResult.stderr}${text}`, MAX_STDERR_BYTES);
 			});
 			proc.on("exit", () => {
 				exited = true;
 			});
 			proc.on("close", (code, terminationSignal) => {
-				if (buffer.trim()) processLine(buffer);
+				stdoutReader?.flush();
+				currentResult.stderr = truncateUtf8(`${currentResult.stderr}${stderrDecoder.end()}`, MAX_STDERR_BYTES);
+				currentResult.malformedRecords = malformedRecords;
+				if (framingError) currentResult.errorMessage ||= framingError;
 				finish({ code, signal: terminationSignal });
-			});
-			proc.on("error", (error) => {
-				finish({ code: null, signal: null, spawnError: error });
 			});
 
 			if (signal) {
@@ -551,10 +638,28 @@ async function runSingleAgent(
 		} else if (outcome.code !== 0) {
 			currentResult.status = "failed";
 			currentResult.errorMessage ||= `Subagent exited with code ${outcome.code}`;
+		} else if (
+			(currentResult.malformedRecords ?? 0) > 0 ||
+			currentResult.errorMessage?.includes("JSONL line exceeded")
+		) {
+			currentResult.status = "failed";
+			currentResult.errorMessage ||= `Subagent protocol failure: ${currentResult.malformedRecords} malformed records`;
 		} else if (currentResult.stopReason === "aborted") {
 			currentResult.status = "aborted";
 		} else if (currentResult.stopReason === "error") {
 			currentResult.status = "failed";
+		} else if (currentResult.stopReason === "length") {
+			currentResult.status = "truncated";
+			currentResult.errorMessage ||= "Subagent output was truncated";
+		} else if (
+			currentResult.messages.length === 0 ||
+			latestAssistantHasUnfinishedTools(currentResult.messages) ||
+			!getFinalOutput(currentResult.messages).trim()
+		) {
+			currentResult.status = "incomplete";
+			currentResult.errorMessage ||= latestAssistantHasUnfinishedTools(currentResult.messages)
+				? "Subagent ended with unfinished tool calls"
+				: "Subagent ended without a usable answer";
 		} else {
 			currentResult.status = "completed";
 		}
@@ -710,7 +815,7 @@ export default function (knolo: ExtensionAPI) {
 
 				for (let i = 0; i < params.chain.length; i++) {
 					const step = params.chain[i];
-					const taskWithContext = step.task.replace(/\{previous\}/g, previousOutput);
+					const taskWithContext = step.task.replace(/\{previous\}/g, () => previousOutput);
 
 					// Create update callback that includes all previous results
 					const chainUpdate: OnUpdateCallback | undefined = onUpdate
@@ -742,11 +847,27 @@ export default function (knolo: ExtensionAPI) {
 					const isError = isFailedResult(result);
 					if (isError) {
 						const errorMsg = getResultOutput(result);
+						const unrun = params.chain
+							.slice(i + 1)
+							.map((remaining, offset) =>
+								createUnstartedResult(
+									remaining.agent,
+									remaining.task,
+									i + 2 + offset,
+									"failed",
+									"Not run because a previous chain step did not complete",
+								),
+							);
+						results.push(...unrun);
+						const unrunNote =
+							unrun.length > 0 ? ` Unrun steps: ${unrun.map((item) => item.step).join(", ")}.` : "";
 						return {
 							content: [
 								{
 									type: "text",
-									text: truncateModelOutput(`Chain stopped at step ${i + 1} (${step.agent}): ${errorMsg}`),
+									text: truncateModelOutput(
+										`Chain stopped at step ${i + 1} (${step.agent}): ${errorMsg}${unrunNote}`,
+									),
 								},
 							],
 							details: makeDetails("chain")(results),
@@ -834,22 +955,14 @@ export default function (knolo: ExtensionAPI) {
 				});
 
 				const successCount = results.filter((r) => !isFailedResult(r)).length;
-				const summaries = results.map((r) => {
-					const output = truncateParallelOutput(getResultOutput(r));
-					const status =
-						isFailedResult(r) && r.stopReason && r.stopReason !== "end"
-							? `${r.status} (${r.stopReason})`
-							: r.status;
-					return `### [${r.agent}] ${status}\n\n${output}`;
-				});
 				return {
 					content: [
 						{
 							type: "text",
-							text: `Parallel: ${successCount}/${results.length} succeeded\n\n${summaries.join("\n\n---\n\n")}`,
+							text: `Parallel: ${successCount}/${results.length} succeeded\n\n${capParallelBatch(results)}`,
 						},
 					],
-					details: makeDetails("parallel")(results),
+					details: makeDetails("parallel", results.some(isFailedResult))(results),
 				};
 			}
 

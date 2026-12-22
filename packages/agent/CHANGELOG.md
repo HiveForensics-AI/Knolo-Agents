@@ -4,10 +4,13 @@
 
 ### Added
 
+- Optional `maxParallelTools` caps concurrent tool bodies. Omitting it keeps the previous unbounded parallel behavior.
+- Added portable `RunLimits`, `RunSnapshot`, and `RunControl` so a host can bound model requests, tool calls, and session growth for one logical run.
 - `AgentLoopConfig.missingToolError` (also on `Agent` and `runToolCall()`'s options): the error text of a call naming a tool the loop does not have, instead of `Tool <name> not found`, so an app can say where such a tool is
 
 ### Changed
 
+- `agentLoop` and `agentLoopContinue` now settle a rejected run instead of leaving `result()` pending. A successful terminal event still completes the stream.
 - `DEFAULT_AGENT_IDENTITY` sets `client: "knolo-agent-core"`, so agent requests end their `User-Agent` in `knolo-agent-core`. It overrides a `client` set on the `Models` identity; pass `identity.client` to `Agent` to set your own
 
 ## [1.10.0] - 2026-12-11

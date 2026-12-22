@@ -244,6 +244,20 @@ See [Configuration](configuration.md) for saved configuration, [Security](securi
   Ignores trust-gated project-local configuration and resources for this process.
 - `--offline`<br>
   Disables automatic network activity, including model catalog refreshes. Equivalent to `KNOLO_OFFLINE=1`.
+- `--max-parallel-tools <n>`<br>
+  Caps concurrent top-level tool bodies. Requires a positive integer.
+- `--max-model-requests <n>`<br>
+  Caps conversational model requests in one logical run. Requires a positive integer.
+- `--max-tool-calls <n>`<br>
+  Caps admitted tool calls in one logical run. Zero is valid.
+- `--max-nested-depth <n>`<br>
+  Caps nested tool depth. Zero allows only model-issued tools.
+- `--max-run-ms <n>`<br>
+  Caps logical-run duration in milliseconds. Requires a positive integer.
+- `--subagents`<br>
+  Enables managed read-only subagents for this run. Default off.
+- `--no-subagents`<br>
+  Disables managed subagents even if a global setting enables them. Host denial wins. A project file cannot enable managed work.
 - `-h`, `--help`<br>
   Shows help, including flags registered by loaded extensions, then exits.
 - `-v`, `--version`<br>

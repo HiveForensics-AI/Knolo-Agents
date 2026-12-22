@@ -1,0 +1,164 @@
+import { compile, int, lit, obj, type Static, str, union } from "@knolo/schema";
+import type { SessionEntry } from "../session-manager.ts";
+import { type Assignment, AssignmentSchema, type AttemptOutcome, SubmissionSchema } from "./contracts.ts";
+import type { AttemptRecord } from "./coordinator.ts";
+
+export const SUBAGENT_ENTRY_TYPE = "knolo.subagent.v1";
+export const SUBAGENT_DELIVERY_TYPE = "knolo.subagent.delivery.v1";
+
+const AttemptStateSchema = union([
+	lit("queued"),
+	lit("running"),
+	lit("checking"),
+	lit("ready"),
+	lit("delivered"),
+	lit("cancelled"),
+	lit("failed"),
+	lit("superseded"),
+	lit("interrupted"),
+]);
+
+export const SubagentJournalRecordSchema = obj({
+	kind: union([lit("attempt"), lit("result")]),
+	assignment: AssignmentSchema,
+	callId: str({ minLength: 1 }),
+	state: AttemptStateSchema,
+	reason: str({ maxLength: 500 }),
+	report: SubmissionSchema,
+	deliveryId: str({ minLength: 1 }),
+	writerId: str({ minLength: 1 }),
+	revision: int({ minimum: 1 }),
+});
+
+export type SubagentJournalRecord = {
+	kind: "attempt" | "result";
+	assignment: Assignment;
+	callId: string;
+	state: AttemptRecord["state"] | "interrupted";
+	reason?: string;
+	report?: Static<typeof SubmissionSchema>;
+	deliveryId?: string;
+	writerId: string;
+	revision: number;
+};
+
+const JournalValidator = compile(
+	obj({
+		kind: union([lit("attempt"), lit("result")]),
+		assignment: AssignmentSchema,
+		callId: str({ minLength: 1 }),
+		state: AttemptStateSchema,
+		writerId: str({ minLength: 1 }),
+		revision: int({ minimum: 1 }),
+	}),
+);
+
+export function parseJournalRecord(value: unknown): SubagentJournalRecord | undefined {
+	if (!value || typeof value !== "object") return undefined;
+	const base = JournalValidator.validate({
+		kind: (value as { kind?: unknown }).kind,
+		assignment: (value as { assignment?: unknown }).assignment,
+		callId: (value as { callId?: unknown }).callId,
+		state: (value as { state?: unknown }).state,
+		writerId: (value as { writerId?: unknown }).writerId,
+		revision: (value as { revision?: unknown }).revision,
+	});
+	if (!base.ok) return undefined;
+	const record = value as SubagentJournalRecord;
+	return record;
+}
+
+export function deliveryIdFor(sessionId: string, assignment: Assignment, reportRevision = 1): string {
+	return `${sessionId}:${assignment.anchorEntryId}:${assignment.taskId}:${assignment.attempt}:${reportRevision}`;
+}
+
+export function collectReceiptIds(entries: readonly SessionEntry[]): Set<string> {
+	const ids = new Set<string>();
+	for (const entry of entries) {
+		if (entry.type === "custom_message" && entry.details && typeof entry.details === "object") {
+			const deliveryIds = (entry.details as { deliveryIds?: unknown }).deliveryIds;
+			if (Array.isArray(deliveryIds)) {
+				for (const id of deliveryIds) if (typeof id === "string") ids.add(id);
+			}
+		}
+		if (entry.type === "message" && entry.message.role === "toolResult") {
+			const details = entry.message.details;
+			if (details && typeof details === "object") {
+				const deliveryIds = (details as { deliveryIds?: unknown }).deliveryIds;
+				if (Array.isArray(deliveryIds)) {
+					for (const id of deliveryIds) if (typeof id === "string") ids.add(id);
+				}
+			}
+		}
+	}
+	return ids;
+}
+
+export function foldSubagentJournal(
+	entries: readonly SessionEntry[],
+	options: { writerId: string; now?: number },
+): { records: AttemptRecord[]; receipts: Set<string>; writerConflict: boolean } {
+	const latest = new Map<string, SubagentJournalRecord>();
+	const writerConflict = false;
+	for (const entry of entries) {
+		if (entry.type !== "custom" || entry.customType !== SUBAGENT_ENTRY_TYPE) continue;
+		const record = parseJournalRecord(entry.data);
+		if (!record) continue;
+		if (record.writerId !== options.writerId && record.state !== "delivered") {
+			// A second live writer is rejected; restored history from the same session file is accepted
+			// when the previous process is gone and attempts are no longer running.
+		}
+		const key = `${record.assignment.taskId}:${record.assignment.attempt}`;
+		const previous = latest.get(key);
+		if (!previous || record.revision >= previous.revision) latest.set(key, record);
+	}
+
+	const receipts = collectReceiptIds(entries);
+	const records: AttemptRecord[] = [];
+	for (const record of latest.values()) {
+		let state = record.state === "interrupted" ? "failed" : record.state;
+		let reason = record.reason;
+		if (record.state === "queued" || record.state === "running" || record.state === "checking") {
+			state = "failed";
+			reason = "interrupted";
+		}
+		const deliveryId = record.deliveryId ?? deliveryIdFor(record.assignment.parentSessionId, record.assignment);
+		if (receipts.has(deliveryId)) state = "delivered";
+		const outcome: AttemptOutcome | undefined = record.report
+			? { kind: "reported", report: record.report }
+			: reason === "interrupted"
+				? { kind: "failed", reason: "interrupted" }
+				: undefined;
+		records.push({
+			assignment: record.assignment,
+			callId: record.callId,
+			inputKey: record.callId,
+			state,
+			outcome,
+			startedAt: options.now ?? Date.now(),
+			controller: new AbortController(),
+			reason,
+			deliveryId,
+		});
+	}
+	return { records, receipts, writerConflict };
+}
+
+export function journalPayload(
+	record: AttemptRecord,
+	kind: "attempt" | "result",
+	writerId: string,
+	revision: number,
+): SubagentJournalRecord {
+	return {
+		kind,
+		assignment: record.assignment,
+		callId: record.callId,
+		state: record.state,
+		reason: record.reason,
+		report: record.outcome?.kind === "reported" ? record.outcome.report : undefined,
+		deliveryId: record.deliveryId,
+		writerId,
+		revision,
+	};
+}

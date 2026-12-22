@@ -591,6 +591,12 @@ function buildSessionOptions(
 	if (parsed.excludeTools) {
 		options.excludeTools = [...parsed.excludeTools];
 	}
+	if (parsed.runLimits) {
+		options.runLimits = parsed.runLimits;
+	}
+	if (parsed.subagents !== undefined) {
+		options.subagents = { enabled: parsed.subagents };
+	}
 
 	return { options, cliThinkingFromModel, diagnostics };
 }
@@ -954,6 +960,8 @@ export async function main(cliArgs: string[], options?: MainOptions) {
 			excludeTools: sessionOptions.excludeTools,
 			noTools: sessionOptions.noTools,
 			customTools: sessionOptions.customTools,
+			runLimits: sessionOptions.runLimits,
+			subagents: sessionOptions.subagents,
 		});
 		const cliThinkingOverride = parsed.thinking !== undefined || cliThinkingFromModel;
 		if (created.session.model && cliThinkingOverride) {

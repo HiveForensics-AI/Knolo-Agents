@@ -27,7 +27,10 @@ import {
 	type AgentToolCallOutcome,
 	type BeforeToolCallContext,
 	type BeforeToolCallResult,
+	normalizeRunLimits,
 	type PrepareNextTurnContext,
+	type RunLimits,
+	type RunSnapshot,
 	runToolCall,
 	type StreamFn,
 	type ThinkingLevel,
@@ -57,6 +60,8 @@ import {
 	resetApiProviders,
 	streamSimple,
 } from "@knolo/ai/compat";
+import lockfile from "proper-lockfile";
+import { createManagedSubagentTools } from "../extensions/subagents/index.ts";
 import { getThemeByName, theme } from "../modes/interactive/theme/theme.ts";
 import { stripFrontmatter } from "../utils/frontmatter.ts";
 import { processImage } from "../utils/image-process.ts";
@@ -115,6 +120,13 @@ import {
 	wrapRegisteredTools,
 } from "./extensions/index.ts";
 import { type BeforeAgentStartTrigger, emitSessionShutdownEvent } from "./extensions/runner.ts";
+import { buildGoalReminder, foldGoalState, GOAL_ENTRY_TYPE, type GoalRecord, nextGoalRecord } from "./goal-state.ts";
+import {
+	createInterruptedToolResult,
+	InterruptedTurnError,
+	type InterruptedTurnInspection,
+	inspectInterruptedTurn as inspectInterruptedTurnEntries,
+} from "./interrupted-turn.ts";
 import { createToolNameMatcher, isMcpToolName } from "./mcp-servers.ts";
 import { type BashExecutionMessage, type CustomMessage, convertToLlm } from "./messages.ts";
 import { ModelRegistry } from "./model-registry.ts";
@@ -128,10 +140,12 @@ import {
 	type CompactionEntry,
 	type ContextEditEntry,
 	getLatestCompactionEntry,
+	loadEntriesFromFile,
 	type SessionEntry,
 	SessionManager,
 	type SessionProjection,
 } from "./session-manager.ts";
+import { SessionRun } from "./session-run.ts";
 import {
 	applyToolModifiers,
 	type CacheWarmingMode,
@@ -140,6 +154,21 @@ import {
 } from "./settings-manager.ts";
 import type { SlashCommandInfo } from "./slash-commands.ts";
 import { BUILTIN_PATH_PREFIX, createSyntheticSourceInfo, isSyntheticPath, type SourceInfo } from "./source-info.ts";
+import type { ChildRunner } from "./subagents/child.ts";
+import {
+	type DelegateRequest,
+	SubagentCoordinator,
+	type SubagentOptions,
+	type SubagentStatus,
+} from "./subagents/coordinator.ts";
+import {
+	deliveryIdFor,
+	foldSubagentJournal,
+	journalPayload,
+	SUBAGENT_DELIVERY_TYPE,
+	SUBAGENT_ENTRY_TYPE,
+} from "./subagents/journal.ts";
+import { CriterionLedger, requiredChildPending } from "./subagents/verify.ts";
 import {
 	buildSystemPrompt,
 	buildSystemPromptSections,
@@ -312,6 +341,14 @@ export interface AgentSessionConfig {
 	extensionRunnerRef?: { current?: ExtensionRunner };
 	/** Session start event metadata emitted when extensions bind to this runtime. */
 	sessionStartEvent?: SessionStartEvent;
+	/** Optional per-run limits shared across prompt, retry, and continuation. */
+	runLimits?: RunLimits;
+	/** When true, block a new model dispatch on an unresolved incomplete tool tail. */
+	interruptedTurnRecovery?: boolean;
+	/** Opt-in managed subagents. Omission keeps current single-agent behavior. */
+	subagents?: SubagentOptions;
+	/** Test-only child runner. Production sessions use the managed Agent child. */
+	subagentRunner?: ChildRunner;
 }
 
 export interface ExtensionBindings {
@@ -532,6 +569,19 @@ export class AgentSession {
 	private _toolRegistry: Map<string, AgentTool> = new Map();
 	/** Created on the first `ctx.executeTool()` call. */
 	private _nestedToolCalls: NestedToolCallRunner | undefined;
+	private readonly _runLimits?: RunLimits;
+	private _sessionRun: SessionRun | undefined;
+	private _lastRunSnapshot: RunSnapshot | undefined;
+	private _sessionRunAbortCleanup: (() => void) | undefined;
+	private readonly _interruptedTurnRecovery: boolean;
+	private readonly _subagentOptions?: SubagentOptions;
+	private readonly _subagentRunner?: ChildRunner;
+	private _coordinator?: SubagentCoordinator;
+	private _goal?: GoalRecord;
+	private _ledger?: CriterionLedger;
+	private _journalRevision = 0;
+	private _claimedDeliveries = new Set<string>();
+	private _remindersEnabled = true;
 	/** Declared tools whose declarations requests leave out, from `prepareLoadout` hooks. */
 	private _hiddenDeclarations: ReadonlySet<string> = new Set();
 	private _toolDefinitions: Map<string, ToolDefinitionEntry> = new Map();
@@ -567,6 +617,13 @@ export class AgentSession {
 		this._excludedTools = config.excludedToolNames ? createToolNameMatcher(config.excludedToolNames) : undefined;
 		this._baseToolsOverride = config.baseToolsOverride;
 		this._sessionStartEvent = config.sessionStartEvent ?? { type: "session_start", reason: "startup" };
+		this._runLimits = config.runLimits ? normalizeRunLimits(config.runLimits) : undefined;
+		this._interruptedTurnRecovery = config.interruptedTurnRecovery === true;
+		this._subagentOptions = config.subagents;
+		this._subagentRunner = config.subagentRunner;
+		if (config.subagents?.enabled) {
+			this._customTools = [...this._customTools, ...createManagedSubagentTools(this)];
+		}
 
 		// Always subscribe to agent events for internal handling
 		// (session persistence, extensions, auto-compaction, retry logic)
@@ -583,6 +640,7 @@ export class AgentSession {
 			includeAllExtensionTools: true,
 		});
 		if (this._usesDefaultTools) this._restoreToolsFromTranscript(this._defaultToolModifiers);
+		this._restoreManagedState();
 	}
 
 	get modelRuntime(): ModelRuntime {
@@ -876,6 +934,7 @@ export class AgentSession {
 				this._emit(event);
 			},
 		});
+		this._nestedToolCalls.setRunControl(this._sessionRun?.control);
 		return this._nestedToolCalls.execute(parentToolCallId, name, args, options);
 	}
 
@@ -927,6 +986,7 @@ export class AgentSession {
 			let { previous, context, projection } = await prepare();
 			const model = previous?.model ?? this.agent.state.model;
 			const thinkingLevel = previous?.thinkingLevel ?? this.agent.state.thinkingLevel;
+			context = this._withGoalReminder(context);
 			if (!isVirtualModel(model)) return { ...previous, context, model, thinkingLevel };
 
 			// The selection stays in agent state; only this request uses the routed model. A routing
@@ -955,7 +1015,12 @@ export class AgentSession {
 				await this._runAutoCompaction("threshold", false);
 				({ previous, context } = await prepare());
 			}
-			return { ...previous, context, model: route.model, thinkingLevel: route.thinkingLevel };
+			return {
+				...previous,
+				context: this._withGoalReminder(context),
+				model: route.model,
+				thinkingLevel: route.thinkingLevel,
+			};
 		};
 	}
 
@@ -966,7 +1031,8 @@ export class AgentSession {
 		this._lastActivityOutcome =
 			message.stopReason === "aborted" ? "aborted" : message.stopReason === "error" ? "error" : "completed";
 		const messageEntryId = this._findPersistedMessageEntryId(message);
-		if (!this._extensionRunner.hasHandlers("turn_end")) return false;
+		const delivered = this._deliverReadySubagents();
+		if (!this._extensionRunner.hasHandlers("turn_end")) return delivered;
 		if (!messageEntryId) {
 			this._extensionRunner.emitError({
 				extensionPath: "<boundary>",
@@ -996,7 +1062,7 @@ export class AgentSession {
 			this._reportInvalidBoundaryContinuation("turn_end");
 			return false;
 		}
-		return boundary.continue;
+		return boundary.continue || delivered;
 	}
 
 	private _installAgentBoundaryHooks(): void {
@@ -1191,7 +1257,389 @@ export class AgentSession {
 		resolve();
 	}
 
+	private _subagentsEnabled(): boolean {
+		return this._subagentOptions?.enabled === true;
+	}
+
+	private _ensureCoordinator(): void {
+		if (this._coordinator || !this._subagentsEnabled()) return;
+		this._coordinator = new SubagentCoordinator(this._subagentOptions!, {
+			cwd: this._cwd,
+			parentSessionId: this.sessionId,
+			runner: this._subagentRunner,
+			model: this.model,
+			streamFn: this.agent.streamFunction,
+			remainingModelRequests: () => {
+				const limits = this._runLimits?.maxModelRequests;
+				if (limits === undefined) return undefined;
+				const used = this._sessionRun?.control.snapshot().modelRequests ?? 0;
+				return Math.max(0, limits - used);
+			},
+			reserveModelRequest: () => this._sessionRun?.control.reserveModelRequest() ?? true,
+			persistAcceptance: (assignment) => {
+				this._journalRevision += 1;
+				this.sessionManager.appendCustomEntry(
+					SUBAGENT_ENTRY_TYPE,
+					journalPayload(
+						{
+							assignment,
+							callId: assignment.anchorEntryId,
+							inputKey: assignment.anchorEntryId,
+							state: "queued",
+							startedAt: Date.now(),
+							controller: new AbortController(),
+						},
+						"attempt",
+						this.sessionId,
+						this._journalRevision,
+					),
+				);
+			},
+			persistOutcome: (record) => {
+				this._journalRevision += 1;
+				this.sessionManager.appendCustomEntry(
+					SUBAGENT_ENTRY_TYPE,
+					journalPayload(record, "result", this.sessionId, this._journalRevision),
+				);
+			},
+		});
+	}
+
+	private _restoreManagedState(): void {
+		if (!this._subagentsEnabled()) return;
+		this._ensureCoordinator();
+		this._goal = foldGoalState(this.sessionManager.getBranch());
+		if (this._goal?.criteria.length) {
+			this._ledger = new CriterionLedger(this._goal.criteria, this._goal.originatingUserEntry);
+		}
+		const folded = foldSubagentJournal(this.sessionManager.getBranch(), { writerId: this.sessionId });
+		this._coordinator?.restore(folded.records);
+		this._claimedDeliveries = folded.receipts;
+	}
+
+	private _recordGoalFromUser(prompt: string): void {
+		if (!this._subagentsEnabled() || !this._remindersEnabled) return;
+		if (this._goal?.state === "paused" || this._goal?.state === "completed") return;
+		if (!this._goal) {
+			this._goal = nextGoalRecord({
+				originatingUserEntry: this.sessionManager.getLeafId() ?? "user",
+				objective: prompt,
+			});
+			this.sessionManager.appendCustomEntry(GOAL_ENTRY_TYPE, this._goal);
+			return;
+		}
+		if (prompt === this._goal.objective || this._goal.constraints.includes(prompt)) return;
+		this._goal = {
+			...this._goal,
+			constraints: [...this._goal.constraints, prompt].slice(-16),
+		};
+		this.sessionManager.appendCustomEntry(GOAL_ENTRY_TYPE, this._goal);
+	}
+
+	private _withGoalReminder<T extends { messages: AgentMessage[] }>(context: T): T {
+		if (!this._remindersEnabled || !this._subagentsEnabled()) return context;
+		const reminder = buildGoalReminder(this._goal ?? foldGoalState(this.sessionManager.getBranch()));
+		if (!reminder) return context;
+		const already = context.messages.some(
+			(message) => message.role === "custom" && message.customType === "knolo.goal.reminder",
+		);
+		if (already) return context;
+		return {
+			...context,
+			messages: [
+				...context.messages,
+				{
+					role: "custom",
+					customType: "knolo.goal.reminder",
+					content: reminder,
+					display: false,
+					timestamp: Date.now(),
+				},
+			],
+		};
+	}
+
+	private _deliverReadySubagents(): boolean {
+		if (!this._coordinator || this._agentRunAbortRequested) return false;
+		const inspection = this.inspectInterruptedTurn();
+		if (inspection.status !== "clean") return false;
+		if (this._goal) this._coordinator.supersedeStale(this._goal.revision);
+		const ready = this._coordinator.ready();
+		if (ready.length === 0) return false;
+		const deliveryIds: string[] = [];
+		const lines: string[] = [];
+		const claimed: Array<{ taskId: string; deliveryId: string }> = [];
+		for (const record of ready) {
+			const deliveryId = deliveryIdFor(this.sessionId, record.assignment);
+			if (this._claimedDeliveries.has(deliveryId)) continue;
+			deliveryIds.push(deliveryId);
+			claimed.push({ taskId: record.assignment.taskId, deliveryId });
+			const summary =
+				record.outcome?.kind === "reported" ? record.outcome.report.summary : (record.reason ?? record.state);
+			lines.push(`${record.assignment.taskId} ready: ${summary}`.slice(0, 500));
+		}
+		if (deliveryIds.length === 0) return false;
+		const entryId = this.sessionManager.appendCustomMessageEntry(SUBAGENT_DELIVERY_TYPE, lines.join("\n"), false, {
+			deliveryIds,
+		});
+		for (const item of claimed) {
+			this._claimedDeliveries.add(item.deliveryId);
+			this._coordinator.markDelivered(item.taskId, item.deliveryId);
+		}
+		const entry = this.sessionManager.getEntry(entryId);
+		if (entry) this._emit({ type: "entry_appended", entry });
+		this._refreshFinalizedContext();
+		return true;
+	}
+
+	getSubagentStatus(): SubagentStatus[] {
+		return this._coordinator?.status() ?? [];
+	}
+
+	cancelSubagent(taskId: string, attempt: number): SubagentStatus {
+		if (!this._coordinator?.enabled) {
+			throw Object.assign(new Error("Managed subagents are disabled"), { code: "disabled" });
+		}
+		return this._coordinator.cancel(taskId, attempt);
+	}
+
+	async delegateSubagent(request: DelegateRequest): Promise<SubagentStatus> {
+		this._ensureCoordinator();
+		if (!this._coordinator) {
+			throw Object.assign(new Error("Managed subagents are disabled"), { code: "disabled" });
+		}
+		this._mergeDelegatedCriteria(request.criteria);
+		return this._coordinator.delegate({
+			...request,
+			goalRevision: this._goal?.revision ?? 1,
+			anchorEntryId: this.sessionManager.getLeafId() ?? request.callId,
+		});
+	}
+
+	private _mergeDelegatedCriteria(criteria: DelegateRequest["criteria"]): void {
+		if (criteria.length === 0) return;
+		const merged = new Map((this._goal?.criteria ?? []).map((criterion) => [criterion.id, criterion]));
+		let changed = merged.size === 0;
+		for (const criterion of criteria) {
+			const existing = merged.get(criterion.id);
+			if (!existing || existing.requirement !== criterion.requirement || existing.required !== criterion.required) {
+				merged.set(criterion.id, criterion);
+				changed = true;
+			}
+		}
+		if (changed) this.recordGoalCriteria([...merged.values()].slice(0, 8));
+	}
+
+	collectSubagents(ids?: string[]): SubagentStatus[] {
+		return this._coordinator?.collect(ids) ?? [];
+	}
+
+	claimReadyDeliveries(_source: "collect" | "auto"): string[] {
+		const ready = this._coordinator?.ready() ?? [];
+		const ids: string[] = [];
+		for (const record of ready) {
+			const deliveryId = deliveryIdFor(this.sessionId, record.assignment);
+			if (this._claimedDeliveries.has(deliveryId)) continue;
+			this._claimedDeliveries.add(deliveryId);
+			this._coordinator?.markDelivered(record.assignment.taskId, deliveryId);
+			ids.push(deliveryId);
+		}
+		return ids;
+	}
+
+	readSubagentEvidence(taskId: string, readId: string): { text: string; path: string; digest: string } {
+		const record = this._coordinator?.records().find((item) => item.assignment.taskId === taskId);
+		const read = record?.snapshot?.reads.get(readId);
+		if (!read) throw new Error("Unknown evidence reference");
+		return { text: read.text, path: read.path, digest: read.digest };
+	}
+
+	pauseGoal(): void {
+		if (!this._goal) return;
+		this._goal = nextGoalRecord({
+			previous: this._goal,
+			originatingUserEntry: this._goal.originatingUserEntry,
+			objective: this._goal.objective,
+			state: "paused",
+		});
+		this.sessionManager.appendCustomEntry(GOAL_ENTRY_TYPE, this._goal);
+	}
+
+	recordGoalCriteria(criteria: GoalRecord["criteria"]): void {
+		if (!this._subagentsEnabled()) return;
+		const objective = this._goal?.objective ?? "Complete the current user task.";
+		const previousRows = this._ledger?.list() ?? [];
+		this._goal = nextGoalRecord({
+			previous: this._goal,
+			originatingUserEntry: this._goal?.originatingUserEntry ?? this.sessionManager.getLeafId() ?? "sdk",
+			objective,
+			criteria,
+		});
+		this._ledger = new CriterionLedger(criteria, this._goal.originatingUserEntry);
+		for (const row of previousRows) {
+			const next = this._ledger.list().find((item) => item.id === row.id);
+			if (!next || next.requirement !== row.requirement || next.required !== row.required) continue;
+			next.status = row.status;
+			next.snapshotDigest = row.snapshotDigest;
+			next.verifier = row.verifier;
+			next.nextAction = row.nextAction;
+			next.repairCycles = row.repairCycles;
+			next.lastFailureKey = row.lastFailureKey;
+			next.unchangedFailures = row.unchangedFailures;
+		}
+		this._coordinator?.supersedeStale(this._goal.revision);
+		this.sessionManager.appendCustomEntry(GOAL_ENTRY_TYPE, this._goal);
+	}
+
+	getCriterionLedger(): CriterionLedger | undefined {
+		return this._ledger;
+	}
+
+	canCompleteManagedWork(): boolean {
+		if (!this._ledger) return true;
+		return this._ledger.canComplete(requiredChildPending(this._coordinator?.records() ?? []), false);
+	}
+
+	inspectInterruptedTurn(): InterruptedTurnInspection {
+		return inspectInterruptedTurnEntries(
+			this.sessionManager.getBranch(),
+			this.sessionManager.getLeafId(),
+			this.sessionManager.buildSessionProjection(),
+		);
+	}
+
+	async resolveInterruptedTurn(request: {
+		expectedLeafId: string | null;
+		assistantEntryId: string;
+		action: "mark_interrupted";
+	}): Promise<InterruptedTurnInspection> {
+		if (!this._interruptedTurnRecovery) {
+			throw new InterruptedTurnError("disabled", "Interrupted-turn recovery is disabled");
+		}
+		if (!this.isIdle) {
+			throw new InterruptedTurnError("idle_required", "Interrupted-turn recovery requires an idle session");
+		}
+		if (request.action !== "mark_interrupted") {
+			throw new InterruptedTurnError("ambiguous", "Unsupported interrupted-turn action");
+		}
+
+		const sessionFile = this.sessionManager.getSessionFile();
+		let release: (() => Promise<void>) | undefined;
+		if (this.sessionManager.isPersisted() && sessionFile) {
+			try {
+				release = await lockfile.lock(sessionFile, { realpath: false, retries: 0 });
+			} catch {
+				throw new InterruptedTurnError("busy", "Session file is owned by another writer");
+			}
+		}
+
+		try {
+			this._assertInterruptedTurnDiskState(request.expectedLeafId);
+			const inspection = this.inspectInterruptedTurn();
+			if (inspection.leafId !== request.expectedLeafId || inspection.assistantEntryId !== request.assistantEntryId) {
+				throw new InterruptedTurnError("stale", "Interrupted-turn leaf or assistant entry changed");
+			}
+			if (inspection.status === "ambiguous") {
+				throw new InterruptedTurnError("ambiguous", "Interrupted-turn history is ambiguous");
+			}
+			if (inspection.status !== "incomplete_tail") {
+				return inspection;
+			}
+
+			for (const call of inspection.calls) {
+				if (call.status !== "missing") continue;
+				this._assertInterruptedTurnDiskState(this.sessionManager.getLeafId());
+				this.sessionManager.appendMessage(createInterruptedToolResult(call.toolCallId, call.toolName));
+			}
+			this._refreshFinalizedContext();
+			return this.inspectInterruptedTurn();
+		} finally {
+			await release?.();
+		}
+	}
+
+	private _assertInterruptedTurnDiskState(expectedLeafId: string | null): void {
+		if (this.sessionManager.getLeafId() !== expectedLeafId) {
+			throw new InterruptedTurnError("stale", "Interrupted-turn leaf changed");
+		}
+		const sessionFile = this.sessionManager.getSessionFile();
+		if (!this.sessionManager.isPersisted() || !sessionFile) return;
+		const entries = loadEntriesFromFile(sessionFile).filter((entry) => entry.type !== "session");
+		const diskLeaf = entries.length > 0 ? entries[entries.length - 1]!.id : null;
+		if (diskLeaf !== expectedLeafId && diskLeaf !== this.sessionManager.getLeafId()) {
+			throw new InterruptedTurnError("stale", "On-disk session leaf changed");
+		}
+	}
+
+	private _assertInterruptedTurnDispatchAllowed(): void {
+		if (!this._interruptedTurnRecovery) return;
+		const inspection = this.inspectInterruptedTurn();
+		if (inspection.status === "incomplete_tail") {
+			throw new InterruptedTurnError(
+				"stale",
+				"Resolve the interrupted tool turn before sending another model request",
+			);
+		}
+	}
+
+	/** Active or last settled run snapshot. Whole-session totals stay on `getSessionStats()`. */
+	getRunSnapshot(): RunSnapshot | undefined {
+		const snapshot = this._sessionRun?.control.snapshot() ?? this._lastRunSnapshot;
+		return snapshot ? { ...snapshot } : undefined;
+	}
+
+	/** Configured per-run limits, if any. Missing fields stay unrestricted. */
+	getRunLimits(): RunLimits | undefined {
+		return this._runLimits ? { ...this._runLimits } : undefined;
+	}
+
+	/** Whether interrupted-turn recovery writes are enabled for this session. */
+	isInterruptedTurnRecoveryEnabled(): boolean {
+		return this._interruptedTurnRecovery;
+	}
+
+	private _beginSessionRun(): void {
+		this._sessionRunAbortCleanup?.();
+		this._sessionRun = new SessionRun(this._runLimits);
+		this._coordinator?.beginRun();
+		this._coordinator?.openAdmission();
+		this.agent.runControl = this._sessionRun.control;
+		this._nestedToolCalls?.setRunControl(this._sessionRun.control);
+		const signal = this._sessionRun.control.signal;
+		const onAbort = () => {
+			this._agentRunAbortRequested = true;
+			this.abortRetry();
+			this.abortCompaction();
+			this.abortBranchSummary();
+			this.agent.abort();
+		};
+		signal.addEventListener("abort", onAbort, { once: true });
+		this._sessionRunAbortCleanup = () => signal.removeEventListener("abort", onAbort);
+	}
+
+	private _settleSessionRun(options: { aborted: boolean; failed: boolean }): void {
+		this._sessionRunAbortCleanup?.();
+		this._sessionRunAbortCleanup = undefined;
+		if (this._sessionRun) {
+			this._lastRunSnapshot = this._sessionRun.settle(options);
+			this._sessionRun = undefined;
+		}
+		this.agent.runControl = undefined;
+		this._nestedToolCalls?.setRunControl(undefined);
+	}
+
+	private _continuationAllowed(): boolean {
+		if (!this._sessionRun) return true;
+		if (this._sessionRun.canAdmitModelRequest()) return true;
+		if (this.agent.hasQueuedMessages()) this._sessionRun.control.noteNeededModelRequest();
+		return false;
+	}
+
 	private async _emitAgentSettled(): Promise<void> {
+		this._settleSessionRun({
+			aborted: this._agentRunAbortRequested,
+			failed: Boolean(this.agent.state.errorMessage),
+		});
 		this._cacheWarmer?.onAgentSettled();
 		this._isAgentRunActive = false;
 		this._isEmittingAgentSettled = true;
@@ -1319,6 +1767,7 @@ export class AgentSession {
 
 	private _willRetryAfterAgentEnd(event: Extract<AgentEvent, { type: "agent_end" }>): boolean {
 		if (this._agentRunAbortRequested) return false;
+		if (this._sessionRun && !this._sessionRun.canAdmitModelRequest()) return false;
 		const settings = this.settingsManager.getRetrySettings();
 		if (!settings.enabled || this._retryAttempt >= settings.maxRetries) {
 			return false;
@@ -1536,6 +1985,11 @@ export class AgentSession {
 			this.abortBranchSummary();
 			this.abortBash();
 			this.agent.abort();
+			this._sessionRun?.requestCancel();
+			this._coordinator?.closeAdmission();
+			void this._coordinator?.drain();
+			this._remindersEnabled = false;
+			this._settleSessionRun({ aborted: true, failed: false });
 		} catch {
 			// Dispose must succeed even if an abort hook throws.
 		}
@@ -2037,10 +2491,12 @@ export class AgentSession {
 	private async _startRun(trigger: BeforeAgentStartTrigger, onStarted?: () => void): Promise<void> {
 		this._isAgentRunActive = true;
 		this._agentRunAbortRequested = false;
+		this._beginSessionRun();
 		let messages: AgentMessage[];
 		try {
 			messages = await this._prepareRun(trigger);
 		} catch (error) {
+			this._settleSessionRun({ aborted: this._agentRunAbortRequested, failed: true });
 			this._isAgentRunActive = false;
 			this._flushPendingBashMessages();
 			this._flushPendingCustomMessages();
@@ -2064,11 +2520,13 @@ export class AgentSession {
 			while (!this._agentRunAbortRequested) {
 				if (await this._handlePostAgentRun()) {
 					if (this._agentRunAbortRequested) break;
+					if (!this._continuationAllowed()) break;
 					await this.agent.continue();
 					continue;
 				}
 				if (this._agentRunAbortRequested || !(await this._runBeforeSettleBoundary())) break;
 				if (this._agentRunAbortRequested) break;
+				if (!this._continuationAllowed()) break;
 				await this.agent.continue();
 			}
 		} finally {
@@ -2109,6 +2567,7 @@ export class AgentSession {
 		if (trigger.messageType === "custom") {
 			messages.push(trigger.message);
 		} else {
+			this._recordGoalFromUser(trigger.prompt);
 			// Normalize images after before_agent_start so extension-driven model selection
 			// determines the resize profile used for the request and history.
 			const normalized = await this._normalizePromptImages(trigger.images);
@@ -2147,7 +2606,7 @@ export class AgentSession {
 			this._finishCancelledRetry();
 			return false;
 		}
-		if (!message) return this.agent.hasQueuedMessages();
+		if (!message) return this._continuationAllowed() && this.agent.hasQueuedMessages();
 
 		if (this._isRetryableError(message) && (await this._prepareRetry(message))) {
 			if (this._agentRunAbortRequested) this._finishCancelledRetry();
@@ -2175,11 +2634,21 @@ export class AgentSession {
 
 		// The low-level loop drains both queues before agent_end. Messages queued by
 		// agent_end handlers require a fresh run before pre-settlement handlers fire.
-		return !this._agentRunAbortRequested && this.agent.hasQueuedMessages();
+		return !this._agentRunAbortRequested && this._continuationAllowed() && this.agent.hasQueuedMessages();
 	}
 
 	private async _runBeforeSettleBoundary(): Promise<boolean> {
-		if (!this._extensionRunner.hasHandlers("agent_before_settle")) return this.agent.hasQueuedMessages();
+		if (this._coordinator?.pending()) {
+			const timeoutMs = this._coordinator.childTimeoutMs;
+			const started = Date.now();
+			while (this._coordinator.pending() && !this._agentRunAbortRequested && Date.now() - started < timeoutMs) {
+				await this._coordinator.waitForChange(Math.max(1, timeoutMs - (Date.now() - started)));
+			}
+		}
+		const delivered = this._deliverReadySubagents();
+		if (!this._extensionRunner.hasHandlers("agent_before_settle")) {
+			return delivered || this.agent.hasQueuedMessages();
+		}
 		this._isBeforeSettle = true;
 		this._abortDuringBeforeSettle = false;
 		try {
@@ -2191,7 +2660,7 @@ export class AgentSession {
 			this._flushPendingCustomMessages();
 			const finalContext = this._buildBoundaryContext([], "agent_before_settle");
 			if (this._abortDuringBeforeSettle) return false;
-			const shouldContinue = result.continue || this.agent.hasQueuedMessages();
+			const shouldContinue = result.continue || delivered || this.agent.hasQueuedMessages();
 			if (shouldContinue && !finalContext.canContinue) {
 				if (result.continue) this._reportInvalidBoundaryContinuation("agent_before_settle");
 				return false;
@@ -2302,6 +2771,7 @@ export class AgentSession {
 			await this._queuePrompt(prepared.text, prepared.images, options);
 			return;
 		}
+		this._assertInterruptedTurnDispatchAllowed();
 		await this._startRun({ messageType: "user", prompt: prepared.text, images: prepared.images }, () =>
 			preflightResult?.("started"),
 		);
@@ -2722,6 +3192,9 @@ export class AgentSession {
 		if (this._isAgentRunActive) {
 			this._agentRunAbortRequested = true;
 		}
+		this._sessionRun?.requestCancel();
+		this._coordinator?.closeAdmission();
+		void this._coordinator?.drain();
 		this.abortRetry();
 		this.abortCompaction();
 		this.abortBranchSummary();
@@ -4045,6 +4518,9 @@ export class AgentSession {
 	private async _prepareRetry(message: AssistantMessage): Promise<boolean> {
 		const settings = this.settingsManager.getRetrySettings();
 		if (!settings.enabled) {
+			return false;
+		}
+		if (this._sessionRun?.denyContinuationIfNeeded()) {
 			return false;
 		}
 

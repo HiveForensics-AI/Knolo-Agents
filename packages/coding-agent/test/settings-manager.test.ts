@@ -841,4 +841,52 @@ describe("SettingsManager", () => {
 			expect(manager.getShellPath()).toBe(homedir());
 		});
 	});
+
+	describe("run limits and interrupted-turn recovery", () => {
+		it("leaves limits absent by default", () => {
+			const manager = SettingsManager.create(projectDir, agentDir);
+			expect(manager.getRunLimits()).toBeUndefined();
+			expect(manager.getInterruptedTurnRecovery()).toBe(false);
+		});
+
+		it("merges numeric ceilings to the strictest supplied value", () => {
+			writeFileSync(
+				join(agentDir, "settings.json"),
+				JSON.stringify({ runLimits: { maxModelRequests: 20, maxToolCalls: 64 } }),
+			);
+			writeFileSync(
+				join(projectDir, ".knolo-agent", "settings.json"),
+				JSON.stringify({ runLimits: { maxModelRequests: 10, maxNestedDepth: 0 } }),
+			);
+			const manager = SettingsManager.create(projectDir, agentDir);
+			expect(manager.getRunLimits()).toEqual({
+				maxModelRequests: 10,
+				maxToolCalls: 64,
+				maxNestedDepth: 0,
+			});
+		});
+
+		it("does not let project settings enable managed subagents", () => {
+			writeFileSync(join(projectDir, ".knolo-agent", "settings.json"), JSON.stringify({ subagents: true }));
+			const manager = SettingsManager.create(projectDir, agentDir);
+			expect(manager.getSubagentOptions().enabled).toBe(false);
+
+			writeFileSync(join(agentDir, "settings.json"), JSON.stringify({ subagents: { enabled: true } }));
+			const enabled = SettingsManager.create(projectDir, agentDir);
+			expect(enabled.getSubagentOptions().enabled).toBe(true);
+		});
+
+		it("does not let project settings enable recovery writes", () => {
+			writeFileSync(
+				join(projectDir, ".knolo-agent", "settings.json"),
+				JSON.stringify({ interruptedTurnRecovery: true }),
+			);
+			const manager = SettingsManager.create(projectDir, agentDir);
+			expect(manager.getInterruptedTurnRecovery()).toBe(false);
+
+			writeFileSync(join(agentDir, "settings.json"), JSON.stringify({ interruptedTurnRecovery: true }));
+			const enabled = SettingsManager.create(projectDir, agentDir);
+			expect(enabled.getInterruptedTurnRecovery()).toBe(true);
+		});
+	});
 });

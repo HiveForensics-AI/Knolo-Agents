@@ -6,16 +6,20 @@ import subagentExtension from "../../../examples/extensions/subagent/index.ts";
 import type { ExtensionUIContext } from "../../../src/core/extensions/index.ts";
 import { createHarness, getMessageText } from "../harness.ts";
 
-vi.mock("@knolo/agent", () => ({
-	CONFIG_DIR_NAME: ".knolo-agent",
-	getAgentDir: () => "/missing-user-agent-dir",
-	getMarkdownTheme: () => ({}),
-	parseFrontmatter: (content: string) => ({
-		frontmatter: { name: "project-agent", description: "Project test agent" },
-		body: content,
-	}),
-	withFileMutationQueue: async (_path: string, fn: () => Promise<unknown>) => fn(),
-}));
+vi.mock("@knolo/agent", async () => {
+	const { attachJsonlLineReader } = await vi.importActual<typeof import("@knolo/agent")>("@knolo/agent");
+	return {
+		attachJsonlLineReader,
+		CONFIG_DIR_NAME: ".knolo-agent",
+		getAgentDir: () => "/missing-user-agent-dir",
+		getMarkdownTheme: () => ({}),
+		parseFrontmatter: (content: string) => ({
+			frontmatter: { name: "project-agent", description: "Project test agent" },
+			body: content,
+		}),
+		withFileMutationQueue: async (_path: string, fn: () => Promise<unknown>) => fn(),
+	};
+});
 
 interface RunOptions {
 	trusted: boolean;

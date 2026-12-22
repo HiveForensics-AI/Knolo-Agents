@@ -1,5 +1,4 @@
 <p align="center">
-  <a href="https://discord.com/invite/3cU7Bz4UPx"><img alt="Discord" src="https://img.shields.io/badge/discord-community-5865F2?style=flat-square&logo=discord&logoColor=white" /></a>
   <a href="https://www.npmjs.com/package/@knolo/agent"><img alt="npm" src="https://img.shields.io/npm/v/@knolo/agent?style=flat-square&logo=npm&logoColor=white" /></a>
 </p>
 
@@ -13,7 +12,7 @@ Adapt Knolo Agent to your workflows, not the other way around. Customize Knolo A
 
 Knolo Agent ships with powerful defaults but skips features like sub-agents and plan mode. Ask Knolo Agent to build what you want, or install a package that does it your way.
 
-Use Knolo Agent [interactively](docs/usage.md), automate it in [print or JSON mode](docs/cli.md), control it over [RPC](docs/rpc.md), or build apps with the [Knolo Agent TypeScript SDK](docs/sdk.md).
+Use Knolo Agent [interactively](docs/usage.md), automate it in [print or JSON mode](docs/cli.md), control it over [RPC](docs/rpc.md), or build apps with the [Knolo Agent TypeScript SDK](docs/sdk.md). Optional [run limits](docs/settings.md#sessions-and-context) stay off unless configured.
 
 ## Getting started
 

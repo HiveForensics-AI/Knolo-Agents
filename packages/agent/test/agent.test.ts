@@ -1226,4 +1226,75 @@ describe("Agent", () => {
 			{ attribution: KNOLO_ATTRIBUTION, client: "knolo-agent-core", userAgent: "short" },
 		]);
 	});
+
+	it("creates a fresh run controller for each standalone prompt", async () => {
+		let requests = 0;
+		const agent = new Agent({
+			runLimits: { maxModelRequests: 1 },
+			streamFn: () => {
+				requests++;
+				const stream = createAssistantMessageEventStream();
+				queueMicrotask(() => {
+					stream.push({ type: "done", reason: "stop", message: createAssistantMessage("ok") });
+				});
+				return stream;
+			},
+		});
+		await agent.prompt("one");
+		const first = agent.getRunSnapshot();
+		await agent.prompt("two");
+		const second = agent.getRunSnapshot();
+		expect(requests).toBe(2);
+		expect(first?.modelRequests).toBe(1);
+		expect(second?.modelRequests).toBe(1);
+		expect(first?.runId).not.toBe(second?.runId);
+		expect(first?.stop).toBe("completed");
+	});
+
+	it("rejects conflicting run controller owners", () => {
+		expect(
+			() =>
+				new Agent({
+					streamFn: unusedStreamFunction,
+					runLimits: { maxModelRequests: 1 },
+					runControl: {
+						runId: "host",
+						limits: {},
+						signal: new AbortController().signal,
+						snapshot: () => ({
+							runId: "host",
+							state: "running",
+							modelRequests: 0,
+							toolCalls: 0,
+							nestedCalls: 0,
+							deniedCalls: 0,
+							activeTopLevel: 0,
+							peakTopLevel: 0,
+							elapsedMs: 0,
+						}),
+						canReserveModelRequest: () => true,
+						reserveModelRequest: () => true,
+						noteNeededModelRequest: () => {},
+						reserveTopLevelBatch: () => ({ ok: true }),
+						admitNestedCall: () => ({ ok: true }),
+						beginTopLevel: () => {},
+						endTopLevel: () => {},
+						requestStop: () => {},
+						markDraining: () => {},
+						settle: () => ({
+							runId: "host",
+							state: "settled",
+							modelRequests: 0,
+							toolCalls: 0,
+							nestedCalls: 0,
+							deniedCalls: 0,
+							activeTopLevel: 0,
+							peakTopLevel: 0,
+							elapsedMs: 0,
+						}),
+						dispose: () => {},
+					},
+				}),
+		).toThrow(/runControl and runLimits/);
+	});
 });

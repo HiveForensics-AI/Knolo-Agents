@@ -2,6 +2,8 @@
 
 Stateful agent with tool execution and event streaming. Built on `@knolo/ai`.
 
+Optional `maxParallelTools` bounds concurrent tool bodies. Optional `RunLimits` admit model requests, tool calls, nested depth, and duration for one logical run. Nested depth 0 allows only model-issued tools. These limits are not a security sandbox.
+
 ## Installation
 
 ```bash
@@ -569,6 +571,8 @@ for await (const event of agentLoopContinue(context, config, undefined, streamFn
 ```
 
 These low-level streams are observational. They preserve event order, but they do not wait for your async event handling to settle before later producer phases continue. If you need message processing to act as a barrier before tool preflight, use the `Agent` class instead of raw `agentLoop()` or `agentLoopContinue()`.
+
+`agentLoop` and `agentLoopContinue` own stream termination. A successful run ends the stream with the produced messages. A rejected run fails the stream with the original error, so an iterator-only consumer does not hang. `runAgentLoop` and `runAgentLoopContinue` still reject to the caller.
 
 ## License
 

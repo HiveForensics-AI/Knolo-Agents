@@ -41,6 +41,12 @@ Long-horizon coding task, kept out of default `pnpm test` and out of `eval:host`
 KNOLO_PROVIDER=openai-codex KNOLO_MODEL=gpt-5.6-sol npm run eval:long-horizon -w packages/evals
 ```
 
+Long-task subagent baseline, also kept out of default `pnpm test` and out of `eval:host`:
+
+```bash
+KNOLO_PROVIDER=openai-codex KNOLO_MODEL=gpt-5.6-sol npm run eval:long-task-subagents -w packages/evals
+```
+
 That eval seeds a small workspace, sends more than one prompt, and checks that the agent edits the fixture and reports the result. It needs `KNOLO_PROVIDER` and `KNOLO_MODEL`.
 
 Documentation audit:
