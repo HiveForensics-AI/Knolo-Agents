@@ -9,7 +9,6 @@ const harness = createKnoloCodingAgentHarness({
 		"TASK.md": [
 			"Change the greeting in notes.txt from hello to ready.",
 			"Then run a command that prints notes.txt.",
-			"Keep the original goal if the session is compacted or resumed.",
 			"",
 		].join("\n"),
 		"notes.txt": "The project greeting is hello.\n",

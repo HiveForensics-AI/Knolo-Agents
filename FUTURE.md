@@ -1,14 +1,19 @@
 # Future Work — Knolo Agents
 
-Knolo Agents is an early `0.x` project. The items below are intentional next
-steps grounded in the current repository, documented limitations, and remaining
-contract gaps. They are not a redesign wishlist, and they are not evidence of
-unfinished chaos: the control-plane core already works.
+Knolo Agents is the workspace for Knolo Agent, the terminal coding harness, and
+Knolo Spawn, the parent-delegation contract. The items below are intentional
+next steps grounded in the current repository, documented limitations, and
+remaining contract gaps. They are not a redesign wishlist, and they are not
+evidence of unfinished chaos: the harness and the control-plane core already
+work.
 
 ## Current status summary
 
 What is solid today:
 
+- **Knolo Agent is the complete harness.** The `knolo` CLI inspects files, runs
+  commands, edits content, and works through multi-step tasks from a working
+  folder. Configuration lives in `.knolo`.
 - **Rust is the authoritative runtime.** `knolo-agent-core` owns portable
   contracts (graphs, state schemas, events, packs, policy, HITL, handoffs,
   checkpoints, replay requests). `knolo-agent` owns the native scheduler, host
@@ -38,18 +43,18 @@ examples, evaluation harnesses, and pre-1.0 API freeze work.
   `SpawnReceiptV1`. The envelope narrows authority, pins the context hash, and
   does not call a model. `knolo.spawn` and `knolo.close` are the MCP surface.
   Graphs, WASM, and ICP remain optional workers.
-- **Why it matters:** Knolo should be the delegation contract other agents call,
-  not another framework that owns the model loop.
+- **Why it matters:** A parent that already owns its model loop can delegate
+  one bounded task and close a receipt. Knolo Agent remains the harness.
 - **Rough acceptance criteria:**
   - TypeScript `issueSpawn` / `closeSpawn` and Rust `SpawnEnvelopeV1::parse`
     agree on `contracts/fixtures/harness/spawn-envelope-v1.json`.
   - Extra capability, namespace, tool, step budget, or cost budget fails closed.
   - A prohibited tool call refuses the close.
-  - The Grok Build example runs on the recorded fixture.
+  - The recorded Grok Build parent fixture runs offline.
 
 #### Stronger TypeScript deterministic replay (full state snapshots)
 
-Worker follow-on. The product front door is Knolo Spawn. This item stays
+Worker follow-on. Knolo Agent is the product harness. This item stays
 because a deterministic worker still needs state-level replay.
 
 - **What:** Today `Agent.replay` validates contiguous event sequences, and

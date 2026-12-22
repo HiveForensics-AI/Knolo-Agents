@@ -183,11 +183,13 @@ Claim limits, the envelope fields, and the receipt rule are in
 
 ## Why it is different
 
-Knolo Spawn is not an all-in-one prompt, chain, or provider integration layer.
-Compared with LangChain-style frameworks, more of the execution contract lives
-in **explicit data structures** and less in dynamically assembled application
-code:
+Knolo Agent is a complete coding harness: it owns the session, tools, and
+working folder, and it can use any configured model provider. Knolo Spawn is
+the separate parent-delegation contract. Compared with LangChain-style
+frameworks, more of the execution contract lives in **explicit data
+structures** and less in dynamically assembled application code:
 
+- Knolo Agent keeps the agent loop, tools, and session in one harness.
 - Graph transitions, state schemas, budgets, and effect boundaries are
   **validated before run**.
 - `.knolo` packs are **least-authority policy inputs**, not executable code.
@@ -197,10 +199,10 @@ code:
 - TypeScript provides ergonomic graph construction and a **deliberately limited**
   portable engine, with **no silent fallback** between engines.
 
-This fits governed workflows, durable automation, replayable control planes, and
-applications that must inspect or constrain agent authority. It is **not** a
-replacement for a model provider, vector store, job queue, or application data
-layer.
+This fits interactive coding, governed workflows, durable automation,
+replayable control planes, and applications that must inspect or constrain
+agent authority. Knolo Agent uses a model provider and leaves vector stores,
+job queues, and application data layers to the host.
 
 ---
 
@@ -208,9 +210,10 @@ layer.
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
-│  Parent agent (model, tools, credentials)                        │
+│  Knolo Agent (`knolo`)                                           │
+│  session · tools · working folder · configured model provider    │
 └────────────────────────────┬─────────────────────────────────────┘
-                             │ issueSpawn / closeSpawn
+                             │ optional parent delegation
 ┌────────────────────────────▼─────────────────────────────────────┐
 │  Knolo Spawn                                                     │
 │  envelope · narrowed authority · context hash · receipt          │
@@ -224,6 +227,7 @@ layer.
 
 | Layer | Responsibility |
 | --- | --- |
+| `knolo` / `@knolo/agent` | Terminal coding agent: session, tools, compaction, and resume from a working folder. |
 | `knolo-agent-core` | Portable contracts, including spawn envelopes and receipts, graph/state validation, policy types, events, replay, checkpoints, pack declarations, handoffs, HITL. |
 | `knolo-agent` | Native Rust scheduler, host effect boundaries, policy enforcement, pack loading, Cortex/ClaimGraph injection, durable runtime integrations. |
 | `knolo-agent-wasm` | Small versioned JSON/WASM protocol adapter for embedding portable contracts. Not a full host. |

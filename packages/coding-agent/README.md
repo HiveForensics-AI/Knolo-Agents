@@ -13,7 +13,7 @@ Adapt Knolo Agent to your workflows, not the other way around. Customize Knolo A
 
 Knolo Agent ships with powerful defaults but skips features like sub-agents and plan mode. Ask Knolo Agent to build what you want, or install a package that does it your way.
 
-Use Knolo Agent [interactively](docs/usage.md), automate it in [print or JSON mode](docs/cli.md), control it over [RPC](docs/rpc.md), or build apps with the [Knolo Agent TypeScript SDK](docs/sdk.md). The [OpenClaw adapter](../../examples/adapters/openclaw/README.md) is one parent that calls Knolo Spawn.
+Use Knolo Agent [interactively](docs/usage.md), automate it in [print or JSON mode](docs/cli.md), control it over [RPC](docs/rpc.md), or build apps with the [Knolo Agent TypeScript SDK](docs/sdk.md).
 
 ## Getting started
 
