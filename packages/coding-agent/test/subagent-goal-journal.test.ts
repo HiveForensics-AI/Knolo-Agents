@@ -160,6 +160,55 @@ describe("goal state and journal", () => {
 		expect(foldSubagentJournal(manager.getBranch(), { writerId: manager.getSessionId() }).records).toEqual([]);
 	});
 
+	it("keeps an attempt whose evidence set exceeds the journal read cap", () => {
+		const manager = SessionManager.inMemory();
+		manager.appendCustomEntry(SUBAGENT_ENTRY_TYPE, {
+			kind: "result",
+			assignment: {
+				taskId: "task-1",
+				attempt: 1,
+				parentSessionId: manager.getSessionId(),
+				anchorEntryId: "call-1",
+				goalRevision: 1,
+				snapshotId: "snap-1",
+				role: "scout",
+				question: "Inspect selector",
+				criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+				scope: ["selector.ts"],
+				deadlineMs: 120000,
+				maxTurns: 6,
+			},
+			callId: "call-1",
+			state: "ready",
+			report: {
+				summary: "Read the selector.",
+				findings: [
+					{
+						criterionId: "both-blocks",
+						assessment: "unknown",
+						observation: "Parent still needs to verify.",
+						readIds: ["read_1"],
+					},
+				],
+				blockers: [],
+			},
+			writerId: manager.getSessionId(),
+			revision: 1,
+			reads: Array.from({ length: 70 }, (_, index) => ({
+				readId: `read_${index + 1}`,
+				path: "selector.ts",
+				start: 0,
+				end: 4,
+				digest: "abc",
+				text: "line",
+			})),
+		});
+		const folded = foldSubagentJournal(manager.getBranch(), { writerId: manager.getSessionId() });
+		expect(folded.records).toHaveLength(1);
+		expect(folded.records[0]?.snapshot?.reads.size).toBe(64);
+		expect(folded.records[0]?.snapshot?.reads.has("read_1")).toBe(true);
+	});
+
 	it("does not let a child claim mark a criterion passed", () => {
 		const ledger = new CriterionLedger(
 			[{ id: "both-blocks", requirement: "Keep both blocks", required: true }],

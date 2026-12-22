@@ -425,6 +425,57 @@ describe("subagent coordinator", () => {
 		await coordinator.drain();
 	});
 
+	it("reserves the parent budget before a retry consumes child requests", async () => {
+		let remaining = 4;
+		let reserved = 0;
+		const coordinator = new SubagentCoordinator(
+			{ enabled: true, maxActive: 1 },
+			{
+				cwd: workspace(),
+				parentSessionId: "session",
+				remainingModelRequests: () => remaining,
+				reserveModelRequest: () => {
+					if (remaining < 1) return false;
+					remaining -= 1;
+					reserved += 1;
+					return true;
+				},
+				runner: async (request) => {
+					if (request.assignment.attempt === 1) return { kind: "failed", reason: "provider" };
+					expect(request.reserveModelRequest?.()).toBe(true);
+					expect(request.reserveModelRequest?.()).toBe(true);
+					expect(request.reserveModelRequest?.()).toBe(true);
+					expect(request.reserveModelRequest?.()).toBe(false);
+					return { kind: "cancelled" };
+				},
+			},
+		);
+		const first = await coordinator.delegate({
+			callId: "retry-budget",
+			role: "scout",
+			question: "Inspect selector",
+			criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+			scope: ["selector.ts"],
+		});
+		const started = Date.now();
+		while (coordinator.pending()) {
+			if (Date.now() - started > 1_000) throw new Error("Child did not finish");
+			await new Promise((resolve) => setTimeout(resolve, 10));
+		}
+		coordinator.beginRun();
+		remaining = 4;
+		reserved = 0;
+		await coordinator.retry(first.taskId, first.attempt);
+		const retryStarted = Date.now();
+		while (coordinator.pending()) {
+			if (Date.now() - retryStarted > 1_000) throw new Error("Retry did not finish");
+			await new Promise((resolve) => setTimeout(resolve, 10));
+		}
+		expect(reserved).toBe(3);
+		expect(remaining).toBe(1);
+		await coordinator.drain();
+	});
+
 	it("refuses delegation when managed mode is disabled", async () => {
 		const coordinator = new SubagentCoordinator(
 			{ enabled: false },

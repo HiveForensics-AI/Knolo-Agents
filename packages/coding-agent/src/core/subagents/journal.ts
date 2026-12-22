@@ -96,7 +96,8 @@ export function parseJournalRecord(value: unknown): SubagentJournalRecord | unde
 	}
 	let reads: SnapshotRead[] | undefined;
 	if (raw.reads !== undefined) {
-		const parsedReads = ReadsValidator.validate(raw.reads);
+		const boundedReads = Array.isArray(raw.reads) ? raw.reads.slice(0, 64) : raw.reads;
+		const parsedReads = ReadsValidator.validate(boundedReads);
 		if (!parsedReads.ok) return undefined;
 		reads = parsedReads.value;
 	}
@@ -231,13 +232,13 @@ export function journalPayload(
 		deliveryId: record.deliveryId,
 		writerId,
 		revision,
-		reads: record.snapshot ? [...record.snapshot.reads.values()] : undefined,
+		reads: record.snapshot ? [...record.snapshot.reads.values()].slice(0, 64) : undefined,
 		snapshotDigest: record.snapshotDigest,
 	};
 }
 
 export function formatSubagentDelivery(record: AttemptRecord): string {
-	if (record.outcome?.kind === "reported") {
+	if (record.state === "ready" && record.outcome?.kind === "reported") {
 		const report = record.outcome.report;
 		const findings = report.findings
 			.map((finding) => {

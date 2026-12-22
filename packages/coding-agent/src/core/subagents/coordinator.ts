@@ -248,6 +248,7 @@ export class SubagentCoordinator {
 		if (this.running + this.queue.length + this.admitting >= this.options.maxActive + this.options.maxQueued) {
 			throw Object.assign(new Error("Subagent queue is full"), { code: "capacity" });
 		}
+		this.reserveParentBudget();
 		this.attemptsThisRun += 1;
 		this.admitting += 1;
 		const previous = {
@@ -314,13 +315,13 @@ export class SubagentCoordinator {
 		if (record.state === "delivered") {
 			return this.status().find((item) => item.taskId === taskId)!;
 		}
-		const wasQueued = record.state === "queued";
+		const wasRunning = record.state === "running";
 		record.controller.abort();
 		record.state = "cancelled";
 		record.reason = "cancelled";
 		const queuedAt = this.queue.indexOf(taskId);
 		if (queuedAt >= 0) this.queue.splice(queuedAt, 1);
-		if (wasQueued) this.deps.persistOutcome?.(record);
+		if (!wasRunning) this.deps.persistOutcome?.(record);
 		this.notify();
 		return this.status().find((item) => item.taskId === taskId)!;
 	}

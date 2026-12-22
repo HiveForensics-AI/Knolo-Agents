@@ -10,6 +10,7 @@ export const SUBAGENT_LIMITS = {
 	maxSnapshotBytes: 2 * 1024 * 1024,
 	maxSearchMatches: 50,
 	maxReadBytes: 32 * 1024,
+	maxSnapshotReads: 64,
 } as const;
 
 export const RoleSchema = union([lit("scout"), lit("planner"), lit("reviewer")]);

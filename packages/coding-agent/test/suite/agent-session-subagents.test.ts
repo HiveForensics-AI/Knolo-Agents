@@ -466,6 +466,56 @@ describe("managed subagent session integration", () => {
 		expect(evidence.text).toContain("return blocks[0]");
 	});
 
+	it("keeps a cancelled ready child cancelled after reopen", async () => {
+		const cwd = workspace();
+		const sessionDir = mkdtempSync(join(tmpdir(), "knolo-subagent-cancel-ready-"));
+		const sessionManager = SessionManager.create(cwd, sessionDir);
+		const first = await createHarness({
+			cwd,
+			sessionManager,
+			subagents: { enabled: true, review: "off" },
+			subagentRunner: reportingRunner,
+		});
+		harnesses.push(first);
+		first.setResponses([fauxAssistantMessage("Ready to scout.")]);
+		await first.session.prompt(OBJECTIVE);
+		const handle = await first.session.delegateSubagent({
+			callId: "cancel-ready",
+			role: "scout",
+			question: "Inspect selector",
+			criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+			scope: ["selector.ts"],
+		});
+		const started = Date.now();
+		while (first.session.getSubagentStatus().some((item) => item.state === "queued" || item.state === "running")) {
+			if (Date.now() - started > 1_000) throw new Error("Child did not finish");
+			await new Promise((resolve) => setTimeout(resolve, 10));
+		}
+		expect(first.session.getSubagentStatus()[0]?.state).toBe("ready");
+		first.session.cancelSubagent(handle.taskId, handle.attempt);
+		expect(first.session.getSubagentStatus()[0]?.state).toBe("cancelled");
+		const sessionFile = first.sessionManager.getSessionFile();
+		first.cleanup();
+		harnesses.pop();
+
+		const resumed = await createHarness({
+			cwd,
+			sessionManager: SessionManager.open(sessionFile!, sessionDir),
+			subagents: { enabled: true, review: "off" },
+			subagentRunner: reportingRunner,
+		});
+		harnesses.push(resumed);
+		expect(resumed.session.getSubagentStatus()[0]?.state).toBe("cancelled");
+		resumed.setResponses([fauxAssistantMessage("Continuing after cancel.")]);
+		await resumed.session.prompt("Continue after the cancelled scout.");
+		expect(resumed.session.getSubagentStatus()[0]?.state).not.toBe("ready");
+		const deliveries = resumed.sessionManager
+			.getEntries()
+			.filter((entry) => entry.type === "custom_message" && entry.customType === "knolo.subagent.delivery.v1")
+			.map((entry) => (entry.type === "custom_message" ? String(entry.content) : ""));
+		expect(deliveries.some((text) => text.includes("ready:"))).toBe(false);
+	});
+
 	it("cancels managed children when the run deadline expires", async () => {
 		const cwd = workspace();
 		const hangingRunner: ChildRunner = async (request) => {

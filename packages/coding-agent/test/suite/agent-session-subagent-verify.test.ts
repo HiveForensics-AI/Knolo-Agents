@@ -118,6 +118,41 @@ describe("managed verification and repair limits", () => {
 		expect(await harness.session.canCompleteManagedWork()).toBe(false);
 	});
 
+	it("reruns a restored parent check after reopen and a workspace change", async () => {
+		const cwd = workspace("return blocks.join('')\n");
+		const sessionDir = mkdtempSync(join(tmpdir(), "knolo-subagent-check-reopen-"));
+		const sessionManager = SessionManager.create(cwd, sessionDir);
+		const first = await createHarness({
+			cwd,
+			sessionManager,
+			subagents: { enabled: true, review: "off" },
+			subagentRunner: claimingRunner,
+		});
+		harnesses.push(first);
+		first.session.recordGoalCriteria([{ id: "both-blocks", requirement: "Keep both blocks", required: true }]);
+		first.setResponses([fauxAssistantMessage("Checking the selector.")]);
+		await first.session.prompt("Keep both text blocks.");
+		first.session.registerCriterionCheck("both-blocks", "grep -q 'blocks.join' selector.ts");
+		await first.session.runCriterionCheck("both-blocks");
+		expect(first.session.getCriterionLedger()?.list()[0]?.status).toBe("passed");
+		const sessionFile = first.sessionManager.getSessionFile();
+		first.cleanup();
+		harnesses.pop();
+
+		writeFileSync(join(cwd, "selector.ts"), "return blocks[0]\n");
+		const resumed = await createHarness({
+			cwd,
+			sessionManager: SessionManager.open(sessionFile!, sessionDir),
+			subagents: { enabled: true, review: "off" },
+			subagentRunner: claimingRunner,
+		});
+		harnesses.push(resumed);
+		resumed.setResponses([fauxAssistantMessage("Rechecking after reopen.")]);
+		await resumed.session.prompt("The selector changed.");
+		expect(resumed.session.getCriterionLedger()?.list()[0]?.status).toBe("failed");
+		expect(await resumed.session.canCompleteManagedWork()).toBe(false);
+	});
+
 	it("marks a missing verifier unknown and stops after the second unchanged failure", async () => {
 		const cwd = workspace();
 		const harness = await createHarness({
@@ -316,6 +351,54 @@ describe("managed verification and repair limits", () => {
 		expect(reviews).toBe(1);
 		writeFileSync(join(cwd, "selector.ts"), "return blocks[0]\n");
 		harness.session.registerCriterionCheck("both-blocks", "true");
+		harness.setResponses([
+			fauxAssistantMessage("The selector changed."),
+			fauxAssistantMessage("Reviewing again."),
+			fauxAssistantMessage("Still blocked."),
+		]);
+		await harness.session.prompt("The selector changed.");
+		expect(reviews).toBeGreaterThan(1);
+		expect(await harness.session.canCompleteManagedWork()).toBe(false);
+	});
+
+	it("starts another required review after a digest change even without registered checks", async () => {
+		const cwd = workspace("return blocks.join('')\n");
+		let reviews = 0;
+		const reviewer: ChildRunner = async (request) => {
+			reviews += 1;
+			const read = readSnapshot(request.snapshot, "selector.ts");
+			const contents = request.snapshot.files.get("selector.ts")?.bytes.toString("utf8") ?? "";
+			const supports = contents.includes("blocks.join");
+			return {
+				kind: "reported",
+				report: {
+					summary: supports ? "Selector keeps both blocks." : "Selector returns the first block.",
+					findings: request.assignment.criteria.map((criterion) => ({
+						criterionId: criterion.id,
+						assessment: supports ? ("supports" as const) : ("contradicts" as const),
+						observation: supports ? "selector.ts joins both blocks." : "selector.ts returns blocks[0].",
+						readIds: [read.readId],
+					})),
+					blockers: [],
+				},
+			};
+		};
+		const harness = await createHarness({
+			cwd,
+			subagents: { enabled: true, review: "required" },
+			subagentRunner: reviewer,
+		});
+		harnesses.push(harness);
+		harness.session.recordGoalCriteria([{ id: "both-blocks", requirement: "Keep both blocks", required: true }]);
+		harness.setResponses([
+			fauxAssistantMessage("Reviewing the clean selector."),
+			fauxAssistantMessage("Review recorded."),
+			fauxAssistantMessage("Ready."),
+		]);
+		await harness.session.prompt("Keep both text blocks.");
+		expect(reviews).toBe(1);
+		expect(harness.session.getCriterionLedger()?.list()[0]?.status).toBe("passed");
+		writeFileSync(join(cwd, "selector.ts"), "return blocks[0]\n");
 		harness.setResponses([
 			fauxAssistantMessage("The selector changed."),
 			fauxAssistantMessage("Reviewing again."),

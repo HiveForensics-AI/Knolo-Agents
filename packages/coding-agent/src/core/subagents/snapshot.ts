@@ -180,6 +180,9 @@ export function readSnapshot(snapshot: Snapshot, requested: string, start = 0, e
 	if (Buffer.byteLength(slice, "utf8") > SUBAGENT_LIMITS.maxReadBytes) {
 		throw new Error("Snapshot read exceeds the byte cap");
 	}
+	if (snapshot.reads.size >= SUBAGENT_LIMITS.maxSnapshotReads) {
+		throw new Error("Snapshot read cap exceeded");
+	}
 	const read: SnapshotRead = {
 		readId: `read_${snapshot.reads.size + 1}`,
 		path,

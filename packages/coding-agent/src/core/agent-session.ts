@@ -1372,6 +1372,7 @@ export class AgentSession {
 					checks?: ReturnType<CriterionLedger["checksRun"]>;
 					appliedReviewers?: string[];
 					providerRetries?: Record<string, number>;
+					registeredChecks?: Record<string, string>;
 				};
 				if (Array.isArray(data.rows))
 					this._ledger.restore(
@@ -1382,6 +1383,12 @@ export class AgentSession {
 				if (Array.isArray(data.appliedReviewers)) {
 					this._appliedReviewers = new Set(data.appliedReviewers.filter((item) => typeof item === "string"));
 				}
+				if (data.registeredChecks && typeof data.registeredChecks === "object") {
+					for (const [criterionId, command] of Object.entries(data.registeredChecks)) {
+						if (typeof command === "string" && command.length > 0)
+							this._criterionChecks.set(criterionId, command);
+					}
+				}
 			}
 		}
 		const folded = foldSubagentJournal(this.sessionManager.getBranch(), { writerId: this.sessionId });
@@ -1391,20 +1398,6 @@ export class AgentSession {
 		}
 		this._coordinator?.restore(folded.records);
 		this._claimedDeliveries = folded.receipts;
-		this._restoreReviewedRevision();
-	}
-
-	private _restoreReviewedRevision(): void {
-		if (!this._goal || !this._coordinator) return;
-		for (const record of this._coordinator.records()) {
-			if (record.assignment.role !== "reviewer") continue;
-			if (record.assignment.goalRevision !== this._goal.revision) continue;
-			const appliedKey = `${record.assignment.taskId}:${record.assignment.attempt}`;
-			if (this._appliedReviewers.has(appliedKey)) {
-				this._reviewedRevision = this._goal.revision;
-				return;
-			}
-		}
 	}
 
 	private _recordGoalFromUser(prompt: string): void {
@@ -1563,7 +1556,7 @@ export class AgentSession {
 			const deliveryId = deliveryIdFor(this.sessionId, record.assignment);
 			if (this._claimedDeliveries.has(deliveryId)) continue;
 			deliveryIds.push(deliveryId);
-			if (record.outcome?.kind === "reported") {
+			if (record.state === "ready" && record.outcome?.kind === "reported") {
 				reports.push({
 					taskId: record.assignment.taskId,
 					state: "delivered",
@@ -1657,6 +1650,7 @@ export class AgentSession {
 			throw new Error(`Unknown criterion ${criterionId}`);
 		}
 		this._criterionChecks.set(criterionId, command);
+		this._persistLedger();
 	}
 
 	async runCriterionCheck(criterionId: string, command?: string): Promise<CriterionRow> {
@@ -1744,6 +1738,7 @@ export class AgentSession {
 			checks: this._ledger.checksRun(),
 			appliedReviewers: [...this._appliedReviewers],
 			providerRetries: this._ledger.providerRetryCounts(),
+			registeredChecks: Object.fromEntries(this._criterionChecks),
 		});
 	}
 
@@ -1807,8 +1802,16 @@ export class AgentSession {
 		for (const record of this._coordinator.records()) {
 			if (record.assignment.role !== "reviewer" || record.state !== "delivered") continue;
 			const appliedKey = `${record.assignment.taskId}:${record.assignment.attempt}`;
+			const reviewedDigest =
+				record.snapshotDigest ??
+				(record.snapshot && record.snapshot.files.size > 0 ? digestSnapshot(record.snapshot) : undefined);
 			if (this._appliedReviewers.has(appliedKey)) {
-				if (this._goal && record.assignment.goalRevision === this._goal.revision) {
+				if (
+					this._goal &&
+					record.assignment.goalRevision === this._goal.revision &&
+					reviewedDigest &&
+					reviewedDigest === digest
+				) {
 					this._reviewedRevision = this._goal.revision;
 				}
 				continue;
@@ -1818,14 +1821,16 @@ export class AgentSession {
 				for (const criterion of record.assignment.criteria) {
 					this._ledger.markUnknown(criterion.id, "reviewer unavailable");
 				}
-				if (this._goal && record.assignment.goalRevision === this._goal.revision) {
+				if (
+					this._goal &&
+					record.assignment.goalRevision === this._goal.revision &&
+					reviewedDigest &&
+					reviewedDigest === digest
+				) {
 					this._reviewedRevision = this._goal.revision;
 				}
 				continue;
 			}
-			const reviewedDigest =
-				record.snapshotDigest ??
-				(record.snapshot && record.snapshot.files.size > 0 ? digestSnapshot(record.snapshot) : undefined);
 			if (!reviewedDigest || reviewedDigest !== digest) {
 				for (const criterion of record.assignment.criteria) {
 					this._ledger.markUnknown(criterion.id, "review snapshot is stale");
