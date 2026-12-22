@@ -51,6 +51,7 @@ export type SubagentJournalRecord = {
 	kind: "attempt" | "result";
 	assignment: Assignment;
 	callId: string;
+	inputKey?: string;
 	state: AttemptRecord["state"] | "interrupted";
 	reason?: string;
 	report?: Static<typeof SubmissionSchema>;
@@ -58,6 +59,7 @@ export type SubagentJournalRecord = {
 	writerId: string;
 	revision: number;
 	reads?: SnapshotRead[];
+	snapshotDigest?: string;
 };
 
 const JournalValidator = compile(
@@ -102,6 +104,7 @@ export function parseJournalRecord(value: unknown): SubagentJournalRecord | unde
 		kind: base.value.kind,
 		assignment: base.value.assignment,
 		callId: base.value.callId,
+		inputKey: typeof raw.inputKey === "string" && raw.inputKey.length > 0 ? raw.inputKey : undefined,
 		state: base.value.state,
 		reason: typeof raw.reason === "string" ? raw.reason.slice(0, 500) : undefined,
 		report,
@@ -109,6 +112,8 @@ export function parseJournalRecord(value: unknown): SubagentJournalRecord | unde
 		writerId: base.value.writerId,
 		revision: base.value.revision,
 		reads,
+		snapshotDigest:
+			typeof raw.snapshotDigest === "string" && raw.snapshotDigest.length > 0 ? raw.snapshotDigest : undefined,
 	};
 }
 
@@ -179,7 +184,15 @@ export function foldSubagentJournal(
 		records.push({
 			assignment: record.assignment,
 			callId: record.callId,
-			inputKey: record.callId,
+			inputKey:
+				record.inputKey && record.inputKey !== record.callId
+					? record.inputKey
+					: JSON.stringify({
+							role: record.assignment.role,
+							question: record.assignment.question,
+							criteria: record.assignment.criteria,
+							scope: record.assignment.scope,
+						}),
 			state,
 			outcome,
 			startedAt: options.now ?? Date.now(),
@@ -195,6 +208,7 @@ export function foldSubagentJournal(
 							reads,
 						}
 					: undefined,
+			snapshotDigest: record.snapshotDigest,
 		});
 	}
 	return { records, receipts, writerConflict };
@@ -210,6 +224,7 @@ export function journalPayload(
 		kind,
 		assignment: record.assignment,
 		callId: record.callId,
+		inputKey: record.inputKey,
 		state: record.state,
 		reason: record.reason,
 		report: record.outcome?.kind === "reported" ? record.outcome.report : undefined,
@@ -217,6 +232,7 @@ export function journalPayload(
 		writerId,
 		revision,
 		reads: record.snapshot ? [...record.snapshot.reads.values()] : undefined,
+		snapshotDigest: record.snapshotDigest,
 	};
 }
 

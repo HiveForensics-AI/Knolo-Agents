@@ -50,7 +50,7 @@ export function createManagedSubagentTools(session: AgentSession): ToolDefinitio
 		description: "Return a bounded status snapshot. Pending IDs return immediately.",
 		parameters: CollectParams,
 		execute: async (_toolCallId, params: Static<typeof CollectParams>) => {
-			const collected = session.collectReadyReports(params.ids);
+			const collected = session.collectReadyReports(params.ids, { persistMessage: false });
 			return {
 				content: [{ type: "text", text: JSON.stringify(collected) }],
 				details: collected,

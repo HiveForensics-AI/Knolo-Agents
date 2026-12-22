@@ -95,7 +95,7 @@ Use `agent_settled` when the host needs to know that Knolo Agent will not contin
 
 ## Run limits and interrupted turns
 
-`createAgentSession()` accepts optional `runLimits`, `interruptedTurnRecovery`, and `subagents`. Missing limit fields stay unrestricted. Settings and host values merge to the strictest supplied ceiling. These limits are not a security sandbox. Managed subagents stay off unless the host or a global setting enables them.
+`createAgentSession()` accepts optional `runLimits`, `interruptedTurnRecovery`, and `subagents`. Missing limit fields stay unrestricted. Numeric `runLimits` merge to the strictest supplied ceiling. `interruptedTurnRecovery` stays off unless the host or a global setting enables it; project settings cannot turn recovery writes on. These limits are not a security sandbox. Managed subagents stay off unless the host or a global setting enables them.
 
 ```typescript
 const { session } = await createAgentSession({
@@ -124,7 +124,7 @@ Each boundary can be supplied explicitly:
 - `resourceLoader` supplies extensions, skills, prompt templates, themes, and context files.
 - `tools`, `noTools`, `excludeTools`, and `customTools` control the active tool set.
 - `runLimits` and `interruptedTurnRecovery` control per-run ceilings and opt-in recovery writes.
-- `subagents` enables managed read-only scouts and reviewers. `hostSubagents: { enabled: false }` denies managed work even if settings or `subagents` enable it. `session.getSubagentStatus()` and `session.cancelSubagent(taskId, attempt)` query and cancel that work. `session.runCriterionCheck()`, `session.waiveCriterion()`, and `session.completeGoal()` record parent verification.
+- `subagents` enables managed read-only scouts and reviewers. `hostSubagents: { enabled: false }` denies managed work even if settings or `subagents` enable it. `session.getSubagentStatus()` and `session.cancelSubagent(taskId, attempt)` query and cancel that work. `session.runCriterionCheck()`, `session.waiveCriterion()`, `session.canCompleteManagedWork()`, and `session.completeGoal()` record parent verification. `canCompleteManagedWork()` and `completeGoal()` are async and recheck the current workspace digest.
 
 Use `DefaultResourceLoader` when you want standard discovery with selected overrides. Supply a custom `ResourceLoader` when the host owns resource storage and discovery completely.
 

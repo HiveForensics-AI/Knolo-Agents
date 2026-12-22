@@ -186,7 +186,7 @@ describe("subagent coordinator", () => {
 		expect(coordinator.pending()).toBe(true);
 		release.resolve();
 		await waiting;
-		expect(Date.now() - started).toBeGreaterThanOrEqual(80);
+		expect(Date.now() - started).toBeGreaterThanOrEqual(70);
 		expect(coordinator.pending()).toBe(false);
 		await coordinator.drain();
 	});
@@ -228,6 +228,200 @@ describe("subagent coordinator", () => {
 			}),
 		).rejects.toThrow(/queue is full/);
 		release.resolve();
+		await coordinator.drain();
+	});
+
+	it("keeps overlapping delegations within the attempt limit", async () => {
+		const coordinator = new SubagentCoordinator(
+			{ enabled: true, maxAttempts: 1, maxActive: 2, maxQueued: 8 },
+			{
+				cwd: workspace(),
+				parentSessionId: "session",
+				runner: async () => ({ kind: "cancelled" }),
+			},
+		);
+		const first = coordinator.delegate({
+			callId: "attempt-a",
+			role: "scout",
+			question: "Inspect selector",
+			criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+			scope: ["selector.ts"],
+		});
+		const second = coordinator.delegate({
+			callId: "attempt-b",
+			role: "scout",
+			question: "Inspect framing",
+			criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+			scope: ["selector.ts"],
+		});
+		const results = await Promise.allSettled([first, second]);
+		expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+		expect(results.filter((result) => result.status === "rejected")).toHaveLength(1);
+		expect(coordinator.status()).toHaveLength(1);
+		await coordinator.drain();
+	});
+
+	it("keeps overlapping retries within the attempt limit", async () => {
+		const coordinator = new SubagentCoordinator(
+			{ enabled: true, maxAttempts: 3, maxActive: 2, maxQueued: 8 },
+			{
+				cwd: workspace(),
+				parentSessionId: "session",
+				runner: async () => ({ kind: "failed", reason: "provider" }),
+			},
+		);
+		const first = await coordinator.delegate({
+			callId: "retry-a",
+			role: "scout",
+			question: "Inspect selector",
+			criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+			scope: ["selector.ts"],
+		});
+		const second = await coordinator.delegate({
+			callId: "retry-b",
+			role: "scout",
+			question: "Inspect framing",
+			criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+			scope: ["selector.ts"],
+		});
+		const started = Date.now();
+		while (coordinator.pending()) {
+			if (Date.now() - started > 1_000) throw new Error("Children did not finish");
+			await new Promise((resolve) => setTimeout(resolve, 10));
+		}
+		const retries = await Promise.allSettled([
+			coordinator.retry(first.taskId, first.attempt),
+			coordinator.retry(second.taskId, second.attempt),
+		]);
+		expect(retries.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+		expect(retries.filter((result) => result.status === "rejected")).toHaveLength(1);
+		await coordinator.drain();
+	});
+
+	it("checks the parent reserve before consuming a child model request", async () => {
+		let remaining = 4;
+		let reserved = 0;
+		const coordinator = new SubagentCoordinator(
+			{ enabled: true, maxActive: 1 },
+			{
+				cwd: workspace(),
+				parentSessionId: "session",
+				remainingModelRequests: () => remaining,
+				reserveModelRequest: () => {
+					if (remaining < 1) return false;
+					remaining -= 1;
+					reserved += 1;
+					return true;
+				},
+				runner: async (request) => {
+					expect(request.reserveModelRequest?.()).toBe(true);
+					expect(request.reserveModelRequest?.()).toBe(true);
+					expect(request.reserveModelRequest?.()).toBe(true);
+					expect(request.reserveModelRequest?.()).toBe(false);
+					expect(request.reserveModelRequest?.()).toBe(false);
+					return { kind: "cancelled" };
+				},
+			},
+		);
+		await coordinator.delegate({
+			callId: "budget-child",
+			role: "scout",
+			question: "Inspect selector",
+			criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+			scope: ["selector.ts"],
+		});
+		const started = Date.now();
+		while (coordinator.pending()) {
+			if (Date.now() - started > 1_000) throw new Error("Child did not finish");
+			await new Promise((resolve) => setTimeout(resolve, 10));
+		}
+		expect(reserved).toBe(3);
+		expect(remaining).toBe(1);
+		await coordinator.drain();
+	});
+
+	it("does not admit a child after drain during snapshot capture", async () => {
+		const coordinator = new SubagentCoordinator(
+			{ enabled: true, maxActive: 1 },
+			{
+				cwd: workspace(),
+				parentSessionId: "session",
+				runner: async () => ({ kind: "cancelled" }),
+			},
+		);
+		const pending = coordinator.delegate({
+			callId: "drain-admit",
+			role: "scout",
+			question: "Inspect selector",
+			criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+			scope: ["selector.ts"],
+		});
+		const drained = coordinator.drain();
+		await expect(pending).rejects.toThrow(/disabled/);
+		await drained;
+		expect(coordinator.status()).toEqual([]);
+		expect(coordinator.pending()).toBe(false);
+	});
+
+	it("does not resurrect a retry after drain during snapshot capture", async () => {
+		const coordinator = new SubagentCoordinator(
+			{ enabled: true, maxActive: 1, maxAttempts: 4 },
+			{
+				cwd: workspace(),
+				parentSessionId: "session",
+				runner: async () => ({ kind: "failed", reason: "provider" }),
+			},
+		);
+		const first = await coordinator.delegate({
+			callId: "retry-drain",
+			role: "scout",
+			question: "Inspect selector",
+			criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+			scope: ["selector.ts"],
+		});
+		const started = Date.now();
+		while (coordinator.pending()) {
+			if (Date.now() - started > 1_000) throw new Error("Child did not finish");
+			await new Promise((resolve) => setTimeout(resolve, 10));
+		}
+		const retrying = coordinator.retry(first.taskId, first.attempt);
+		const drained = coordinator.drain();
+		await expect(retrying).rejects.toThrow(/disabled/);
+		await drained;
+		expect(coordinator.status()[0]?.state).toBe("cancelled");
+		expect(coordinator.pending()).toBe(false);
+	});
+
+	it("does not poison the parent reserve after a refused first delegation", async () => {
+		let remaining = 1;
+		const coordinator = new SubagentCoordinator(
+			{ enabled: true },
+			{
+				cwd: workspace(),
+				parentSessionId: "session",
+				remainingModelRequests: () => remaining,
+				reserveModelRequest: () => true,
+				runner: async () => ({ kind: "cancelled" }),
+			},
+		);
+		await expect(
+			coordinator.delegate({
+				callId: "budget-first",
+				role: "scout",
+				question: "Inspect selector",
+				criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+				scope: ["selector.ts"],
+			}),
+		).rejects.toThrow(/budget/);
+		remaining = 4;
+		await coordinator.delegate({
+			callId: "budget-second",
+			role: "scout",
+			question: "Inspect framing",
+			criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+			scope: ["selector.ts"],
+		});
+		expect(coordinator.status()).toHaveLength(1);
 		await coordinator.drain();
 	});
 

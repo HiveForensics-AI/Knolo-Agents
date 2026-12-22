@@ -107,10 +107,7 @@ async function walk(
 	}
 }
 
-export async function digestWorkspace(root: string): Promise<string> {
-	const resolvedRoot = await realpath(root);
-	const files = new Map<string, SnapshotFile>();
-	await walkWorkspace(resolvedRoot, resolvedRoot, files, { bytes: 0 });
+function digestFiles(files: Map<string, SnapshotFile>): string {
 	const hash = createHash("sha256");
 	for (const path of [...files.keys()].sort()) {
 		const file = files.get(path)!;
@@ -118,6 +115,17 @@ export async function digestWorkspace(root: string): Promise<string> {
 		hash.update(file.digest);
 	}
 	return hash.digest("hex");
+}
+
+export async function digestWorkspace(root: string): Promise<string> {
+	const resolvedRoot = await realpath(root);
+	const files = new Map<string, SnapshotFile>();
+	await walkWorkspace(resolvedRoot, resolvedRoot, files, { bytes: 0 });
+	return digestFiles(files);
+}
+
+export function digestSnapshot(snapshot: Snapshot): string {
+	return digestFiles(snapshot.files);
 }
 
 async function walkWorkspace(
@@ -137,10 +145,10 @@ async function walkWorkspace(
 		}
 		if (entry.isSymbolicLink() || !entry.isFile()) continue;
 		if (SECRET_NAME.test(relativePath)) continue;
-		if (files.size >= SUBAGENT_LIMITS.maxSnapshotFiles) break;
+		if (files.size >= SUBAGENT_LIMITS.maxSnapshotFiles) throw new Error("Workspace digest file cap exceeded");
 		const file = await readAuthorizedFile(root, relativePath);
 		total.bytes += file.bytes.length;
-		if (total.bytes > SUBAGENT_LIMITS.maxSnapshotBytes) break;
+		if (total.bytes > SUBAGENT_LIMITS.maxSnapshotBytes) throw new Error("Workspace digest byte cap exceeded");
 		files.set(relativePath, file);
 	}
 }

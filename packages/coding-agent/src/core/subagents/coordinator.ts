@@ -3,7 +3,7 @@ import type { StreamFn } from "@knolo/agent-core";
 import type { Model } from "@knolo/ai";
 import { type ChildClock, type ChildRunner, type ChildUsage, runManagedChild } from "./child.ts";
 import type { Assignment, AttemptOutcome, Criterion, Role } from "./contracts.ts";
-import { captureSnapshot, type Snapshot } from "./snapshot.ts";
+import { captureSnapshot, digestSnapshot, type Snapshot } from "./snapshot.ts";
 
 export type SubagentOptions = {
 	enabled: boolean;
@@ -44,6 +44,7 @@ export type AttemptRecord = {
 	controller: AbortController;
 	reason?: string;
 	snapshot?: Snapshot;
+	snapshotDigest?: string;
 	usage?: ChildUsage;
 	deliveryId?: string;
 };
@@ -57,7 +58,7 @@ export type CoordinatorDeps = {
 	streamFn?: StreamFn;
 	remainingModelRequests?: () => number | undefined;
 	reserveModelRequest?: () => boolean;
-	persistAcceptance?: (assignment: Assignment, callId: string) => void;
+	persistAcceptance?: (assignment: Assignment, callId: string, inputKey: string) => void;
 	persistOutcome?: (record: AttemptRecord) => void;
 };
 
@@ -143,7 +144,10 @@ export class SubagentCoordinator {
 
 	restore(records: AttemptRecord[]): void {
 		for (const record of records) {
-			this.attempts.set(record.assignment.taskId, record);
+			const current = this.attempts.get(record.assignment.taskId);
+			if (!current || record.assignment.attempt >= current.assignment.attempt) {
+				this.attempts.set(record.assignment.taskId, record);
+			}
 		}
 	}
 
@@ -184,9 +188,13 @@ export class SubagentCoordinator {
 		}
 
 		this.reserveParentBudget();
+		this.attemptsThisRun += 1;
 		this.admitting += 1;
 		try {
 			const snapshot = await captureSnapshot(this.deps.cwd, request.scope);
+			if (!this.admissionOpen) {
+				throw Object.assign(new Error("Managed subagents are disabled"), { code: "disabled" });
+			}
 			const assignment: Assignment = {
 				taskId: randomUUID(),
 				attempt: 1,
@@ -201,7 +209,7 @@ export class SubagentCoordinator {
 				deadlineMs: this.options.childTimeoutMs,
 				maxTurns: this.options.maxChildTurns,
 			};
-			this.deps.persistAcceptance?.(assignment, request.callId);
+			this.deps.persistAcceptance?.(assignment, request.callId, inputKey);
 			const record: AttemptRecord = {
 				assignment,
 				callId: request.callId,
@@ -210,13 +218,16 @@ export class SubagentCoordinator {
 				startedAt: this.now(),
 				controller: new AbortController(),
 				snapshot,
+				snapshotDigest: digestSnapshot(snapshot),
 			};
 			this.attempts.set(assignment.taskId, record);
-			this.attemptsThisRun += 1;
 			this.queue.push(assignment.taskId);
 			this.pump();
 			this.notify();
 			return this.status().find((item) => item.taskId === assignment.taskId)!;
+		} catch (error) {
+			this.attemptsThisRun -= 1;
+			throw error;
 		} finally {
 			this.admitting -= 1;
 		}
@@ -234,24 +245,64 @@ export class SubagentCoordinator {
 		if (this.attemptsThisRun >= this.options.maxAttempts) {
 			throw Object.assign(new Error("Child attempt limit reached"), { code: "budget" });
 		}
-		const snapshot = await captureSnapshot(this.deps.cwd, record.assignment.scope);
-		record.assignment = {
-			...record.assignment,
-			attempt: record.assignment.attempt + 1,
-			snapshotId: snapshot.id,
-		};
-		record.snapshot = snapshot;
-		record.state = "queued";
-		record.reason = undefined;
-		record.outcome = undefined;
-		record.usage = undefined;
-		record.controller = new AbortController();
-		record.startedAt = this.now();
+		if (this.running + this.queue.length + this.admitting >= this.options.maxActive + this.options.maxQueued) {
+			throw Object.assign(new Error("Subagent queue is full"), { code: "capacity" });
+		}
 		this.attemptsThisRun += 1;
-		this.queue.push(taskId);
-		this.pump();
-		this.notify();
-		return this.status().find((item) => item.taskId === taskId)!;
+		this.admitting += 1;
+		const previous = {
+			assignment: record.assignment,
+			snapshot: record.snapshot,
+			snapshotDigest: record.snapshotDigest,
+			reason: record.reason,
+			outcome: record.outcome,
+			usage: record.usage,
+			controller: record.controller,
+			startedAt: record.startedAt,
+		};
+		record.state = "queued";
+		try {
+			const snapshot = await captureSnapshot(this.deps.cwd, record.assignment.scope);
+			if (!this.admissionOpen || this.attempts.get(taskId)?.state === "cancelled") {
+				throw Object.assign(new Error("Managed subagents are disabled"), { code: "disabled" });
+			}
+			record.assignment = {
+				...record.assignment,
+				attempt: record.assignment.attempt + 1,
+				snapshotId: snapshot.id,
+			};
+			record.snapshot = snapshot;
+			record.snapshotDigest = digestSnapshot(snapshot);
+			record.reason = undefined;
+			record.outcome = undefined;
+			record.usage = undefined;
+			record.controller = new AbortController();
+			record.startedAt = this.now();
+			this.deps.persistAcceptance?.(record.assignment, record.callId, record.inputKey);
+			this.queue.push(taskId);
+			this.pump();
+			this.notify();
+			return this.status().find((item) => item.taskId === taskId)!;
+		} catch (error) {
+			this.attemptsThisRun -= 1;
+			record.assignment = previous.assignment;
+			record.snapshot = previous.snapshot;
+			record.snapshotDigest = previous.snapshotDigest;
+			record.reason = previous.reason;
+			record.outcome = previous.outcome;
+			record.usage = previous.usage;
+			record.controller = previous.controller;
+			record.startedAt = previous.startedAt;
+			if (!this.admissionOpen || this.attempts.get(taskId)?.state === "cancelled") {
+				record.state = "cancelled";
+				record.reason = "cancelled";
+			} else {
+				record.state = "failed";
+			}
+			throw error;
+		} finally {
+			this.admitting -= 1;
+		}
 	}
 
 	cancel(taskId: string, attempt: number): SubagentStatus {
@@ -263,11 +314,13 @@ export class SubagentCoordinator {
 		if (record.state === "delivered") {
 			return this.status().find((item) => item.taskId === taskId)!;
 		}
+		const wasQueued = record.state === "queued";
 		record.controller.abort();
 		record.state = "cancelled";
 		record.reason = "cancelled";
 		const queuedAt = this.queue.indexOf(taskId);
 		if (queuedAt >= 0) this.queue.splice(queuedAt, 1);
+		if (wasQueued) this.deps.persistOutcome?.(record);
 		this.notify();
 		return this.status().find((item) => item.taskId === taskId)!;
 	}
@@ -287,13 +340,29 @@ export class SubagentCoordinator {
 		return [...this.attempts.values()].filter((attempt) => attempt.state === "ready");
 	}
 
+	undelivered(): AttemptRecord[] {
+		return [...this.attempts.values()].filter(
+			(attempt) =>
+				attempt.state === "ready" ||
+				attempt.state === "failed" ||
+				attempt.state === "cancelled" ||
+				attempt.state === "superseded",
+		);
+	}
+
 	records(): AttemptRecord[] {
 		return [...this.attempts.values()];
 	}
 
 	markDelivered(taskId: string, deliveryId: string): void {
 		const record = this.attempts.get(taskId);
-		if (record && record.state === "ready") {
+		if (
+			record &&
+			(record.state === "ready" ||
+				record.state === "failed" ||
+				record.state === "cancelled" ||
+				record.state === "superseded")
+		) {
 			record.state = "delivered";
 			record.deliveryId = deliveryId;
 		}
@@ -340,14 +409,15 @@ export class SubagentCoordinator {
 		this.closeAdmission();
 		for (const record of this.attempts.values()) {
 			if (record.state === "queued" || record.state === "running") {
+				const wasQueued = record.state === "queued";
 				record.state = "cancelled";
 				record.reason = "cancelled";
 				record.controller.abort();
+				if (wasQueued) this.deps.persistOutcome?.(record);
 			}
 		}
 		this.notify();
-		const started = Date.now();
-		while (this.running > 0 && Date.now() - started < 2_000) {
+		while (this.running > 0 || this.admitting > 0) {
 			await new Promise((resolve) => setTimeout(resolve, 5));
 		}
 	}
@@ -362,23 +432,28 @@ export class SubagentCoordinator {
 
 	private reserveParentBudget(): void {
 		if (this.reservedParent) return;
-		this.reservedParent = true;
 		const remaining = this.deps.remainingModelRequests?.();
-		if (remaining === undefined) return;
-		this.parentReserve = Math.max(1, Math.ceil(remaining * 0.25));
-		if (remaining - this.parentReserve < 1) {
+		if (remaining === undefined) {
+			this.reservedParent = true;
+			return;
+		}
+		const parentReserve = Math.max(1, Math.ceil(remaining * 0.25));
+		if (remaining - parentReserve < 1) {
 			throw Object.assign(new Error("Not enough remaining model budget to delegate"), { code: "budget" });
 		}
+		this.parentReserve = parentReserve;
+		this.reservedParent = true;
 	}
 
 	private childMayReserve(): boolean {
-		if (this.deps.reserveModelRequest && !this.deps.reserveModelRequest()) return false;
 		const remaining = this.deps.remainingModelRequests?.();
-		if (remaining === undefined) return true;
-		return remaining > this.parentReserve;
+		if (remaining !== undefined && remaining <= this.parentReserve) return false;
+		if (this.deps.reserveModelRequest && !this.deps.reserveModelRequest()) return false;
+		return true;
 	}
 
 	private pump(): void {
+		if (!this.admissionOpen) return;
 		while (this.running < this.options.maxActive && this.queue.length > 0) {
 			const taskId = this.queue.shift();
 			if (!taskId) return;
@@ -396,11 +471,13 @@ export class SubagentCoordinator {
 		try {
 			const snapshot = record.snapshot ?? (await captureSnapshot(this.deps.cwd, record.assignment.scope));
 			record.snapshot = snapshot;
+			record.snapshotDigest = digestSnapshot(snapshot);
 			const runner = this.deps.runner ?? runManagedChild;
 			if (!this.deps.runner && (!this.deps.model || !this.deps.streamFn)) {
 				record.state = "failed";
 				record.reason = "provider";
 				record.outcome = { kind: "failed", reason: "provider" };
+				this.deps.persistOutcome?.(record);
 				return;
 			}
 			const outcome = await runner({

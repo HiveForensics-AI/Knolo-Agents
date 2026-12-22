@@ -66,6 +66,9 @@ describe("long-task eval plan", () => {
 	it("keeps 24 held-out fixtures across the six task families", () => {
 		expect(LONG_TASK_FIXTURES).toHaveLength(24);
 		expect(new Set(LONG_TASK_FIXTURES.map((fixture) => fixture.family)).size).toBe(6);
+		expect(
+			LONG_TASK_FIXTURES.every((fixture) => fixture.files["jsonl.ts"] && fixture.files["helpers/selector.ts"]),
+		).toBe(true);
 	});
 
 	it("compares managed review against the single-agent and repaired-example baselines", () => {

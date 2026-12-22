@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fauxAssistantMessage } from "@knolo/ai";
 import { afterEach, describe, expect, it } from "vitest";
+import { SessionManager } from "../../src/core/session-manager.ts";
 import type { ChildRunner } from "../../src/core/subagents/child.ts";
 import { readSnapshot } from "../../src/core/subagents/snapshot.ts";
 import { createHarness, type Harness } from "./harness.ts";
@@ -58,8 +59,8 @@ describe("managed verification and repair limits", () => {
 		}
 		harness.session.collectReadyReports();
 		expect(harness.session.getCriterionLedger()?.list()[0]?.status).toBe("open");
-		expect(harness.session.canCompleteManagedWork()).toBe(false);
-		expect(() => harness.session.completeGoal()).toThrow(/cannot complete/);
+		expect(await harness.session.canCompleteManagedWork()).toBe(false);
+		await expect(harness.session.completeGoal()).rejects.toThrow(/cannot complete/);
 	});
 
 	it("records a parent check, rejects a seeded defect, and accepts a clean fix", async () => {
@@ -74,13 +75,29 @@ describe("managed verification and repair limits", () => {
 		harness.session.registerCriterionCheck("both-blocks", "grep -q 'blocks.join' selector.ts");
 		const failed = await harness.session.runCriterionCheck("both-blocks");
 		expect(failed.status).toBe("failed");
-		expect(harness.session.canCompleteManagedWork()).toBe(false);
+		expect(await harness.session.canCompleteManagedWork()).toBe(false);
 
 		writeFileSync(join(cwd, "selector.ts"), "return blocks.join('')\n");
 		const passed = await harness.session.runCriterionCheck("both-blocks");
 		expect(passed.status).toBe("passed");
-		expect(harness.session.canCompleteManagedWork()).toBe(true);
-		harness.session.completeGoal();
+		expect(await harness.session.canCompleteManagedWork()).toBe(true);
+		await harness.session.completeGoal();
+	});
+
+	it("refuses completion after the workspace changes", async () => {
+		const cwd = workspace("return blocks.join('')\n");
+		const harness = await createHarness({
+			cwd,
+			subagents: { enabled: true, review: "off" },
+			subagentRunner: claimingRunner,
+		});
+		harnesses.push(harness);
+		harness.session.recordGoalCriteria([{ id: "both-blocks", requirement: "Keep both blocks", required: true }]);
+		await harness.session.runCriterionCheck("both-blocks", "grep -q 'blocks.join' selector.ts");
+		expect(await harness.session.canCompleteManagedWork()).toBe(true);
+		writeFileSync(join(cwd, "selector.ts"), "return blocks[0]\n");
+		await expect(harness.session.completeGoal()).rejects.toThrow(/cannot complete/);
+		expect(harness.session.getCriterionLedger()?.list()[0]?.status).toBe("open");
 	});
 
 	it("invalidates stale evidence after the workspace changes", async () => {
@@ -98,7 +115,7 @@ describe("managed verification and repair limits", () => {
 		harness.setResponses([fauxAssistantMessage("Recheck after the edit.")]);
 		await harness.session.prompt("The selector changed.");
 		expect(harness.session.getCriterionLedger()?.list()[0]?.status).toBe("open");
-		expect(harness.session.canCompleteManagedWork()).toBe(false);
+		expect(await harness.session.canCompleteManagedWork()).toBe(false);
 	});
 
 	it("marks a missing verifier unknown and stops after the second unchanged failure", async () => {
@@ -113,13 +130,13 @@ describe("managed verification and repair limits", () => {
 		const missing = await harness.session.runCriterionCheck("wire-compat");
 		expect(missing.status).toBe("unknown");
 		expect(missing.nextAction).toMatch(/unavailable/);
-		expect(harness.session.canCompleteManagedWork()).toBe(false);
+		expect(await harness.session.canCompleteManagedWork()).toBe(false);
 
 		harness.session.registerCriterionCheck("wire-compat", "exit 1");
 		await harness.session.runCriterionCheck("wire-compat");
 		const stopped = await harness.session.runCriterionCheck("wire-compat");
 		expect(stopped.nextAction).toBe("stop-repair");
-		expect(harness.session.canCompleteManagedWork()).toBe(false);
+		expect(await harness.session.canCompleteManagedWork()).toBe(false);
 	});
 
 	it("starts a fresh reviewer without the implementer rationale and records an evidenced objection", async () => {
@@ -158,7 +175,155 @@ describe("managed verification and repair limits", () => {
 		await harness.session.prompt("Keep both text blocks.");
 		expect(harness.session.getSubagentStatus().some((item) => item.role === "reviewer")).toBe(true);
 		expect(harness.session.getCriterionLedger()?.list()[0]?.status).toBe("failed");
-		expect(harness.session.canCompleteManagedWork()).toBe(false);
+		expect(harness.session.getCriterionLedger()?.list()[0]?.repairCycles).toBe(1);
+		expect(await harness.session.canCompleteManagedWork()).toBe(false);
+	});
+
+	it("does not start another reviewer after reopen of an applied review", async () => {
+		const cwd = workspace("return blocks[0]\n");
+		const sessionDir = mkdtempSync(join(tmpdir(), "knolo-subagent-review-reopen-"));
+		const sessionManager = SessionManager.create(cwd, sessionDir);
+		const reviewer: ChildRunner = async (request) => {
+			const read = readSnapshot(request.snapshot, "selector.ts");
+			return {
+				kind: "reported",
+				report: {
+					summary: "The selector still returns the first block.",
+					findings: request.assignment.criteria.map((criterion) => ({
+						criterionId: criterion.id,
+						assessment: "contradicts" as const,
+						observation: "selector.ts returns blocks[0].",
+						readIds: [read.readId],
+					})),
+					blockers: [],
+				},
+			};
+		};
+		const first = await createHarness({
+			cwd,
+			sessionManager,
+			subagents: { enabled: true, review: "required" },
+			subagentRunner: reviewer,
+		});
+		harnesses.push(first);
+		first.session.recordGoalCriteria([{ id: "both-blocks", requirement: "Keep both blocks", required: true }]);
+		first.setResponses([
+			fauxAssistantMessage("I already fixed the selector."),
+			fauxAssistantMessage("Review recorded."),
+			fauxAssistantMessage("Still blocked."),
+		]);
+		await first.session.prompt("Keep both text blocks.");
+		const reviewers = first.session.getSubagentStatus().filter((item) => item.role === "reviewer");
+		expect(reviewers).toHaveLength(1);
+		const sessionFile = first.sessionManager.getSessionFile();
+		first.cleanup();
+		harnesses.pop();
+
+		const resumed = await createHarness({
+			cwd,
+			sessionManager: SessionManager.open(sessionFile!, sessionDir),
+			subagents: { enabled: true, review: "required" },
+			subagentRunner: reviewer,
+		});
+		harnesses.push(resumed);
+		resumed.setResponses([fauxAssistantMessage("Continuing after reopen.")]);
+		await resumed.session.prompt("Continue verification.");
+		expect(resumed.session.getSubagentStatus().filter((item) => item.role === "reviewer")).toHaveLength(1);
+		expect(resumed.session.getCriterionLedger()?.list()[0]?.repairCycles).toBe(1);
+	});
+
+	it("does not accept a reviewer pass after the workspace changes", async () => {
+		const cwd = workspace("return blocks.join('')\n");
+		let started = false;
+		const reviewer: ChildRunner = async (request) => {
+			started = true;
+			await new Promise((resolve) => setTimeout(resolve, 80));
+			const read = readSnapshot(request.snapshot, "selector.ts");
+			return {
+				kind: "reported",
+				report: {
+					summary: "Selector keeps both blocks.",
+					findings: request.assignment.criteria.map((criterion) => ({
+						criterionId: criterion.id,
+						assessment: "supports" as const,
+						observation: "selector.ts joins both blocks.",
+						readIds: [read.readId],
+					})),
+					blockers: [],
+				},
+			};
+		};
+		const harness = await createHarness({
+			cwd,
+			subagents: { enabled: true, review: "required" },
+			subagentRunner: reviewer,
+		});
+		harnesses.push(harness);
+		harness.session.recordGoalCriteria([{ id: "both-blocks", requirement: "Keep both blocks", required: true }]);
+		harness.setResponses([
+			fauxAssistantMessage("Reviewing."),
+			fauxAssistantMessage("Review recorded."),
+			fauxAssistantMessage("Still working."),
+		]);
+		const prompt = harness.session.prompt("Keep both text blocks.");
+		const waitStart = Date.now();
+		while (!started) {
+			if (Date.now() - waitStart > 2_000) throw new Error("Reviewer did not start");
+			await new Promise((resolve) => setTimeout(resolve, 10));
+		}
+		writeFileSync(join(cwd, "selector.ts"), "return blocks[0]\n");
+		await prompt;
+		expect(harness.session.getCriterionLedger()?.list()[0]?.status).not.toBe("passed");
+		expect(await harness.session.canCompleteManagedWork()).toBe(false);
+	});
+
+	it("starts another required review after the workspace digest changes", async () => {
+		const cwd = workspace("return blocks.join('')\n");
+		let reviews = 0;
+		const reviewer: ChildRunner = async (request) => {
+			reviews += 1;
+			const read = readSnapshot(request.snapshot, "selector.ts");
+			const contents = request.snapshot.files.get("selector.ts")?.bytes.toString("utf8") ?? "";
+			const supports = contents.includes("blocks.join");
+			return {
+				kind: "reported",
+				report: {
+					summary: supports ? "Selector keeps both blocks." : "Selector returns the first block.",
+					findings: request.assignment.criteria.map((criterion) => ({
+						criterionId: criterion.id,
+						assessment: supports ? ("supports" as const) : ("contradicts" as const),
+						observation: supports ? "selector.ts joins both blocks." : "selector.ts returns blocks[0].",
+						readIds: [read.readId],
+					})),
+					blockers: [],
+				},
+			};
+		};
+		const harness = await createHarness({
+			cwd,
+			subagents: { enabled: true, review: "required" },
+			subagentRunner: reviewer,
+		});
+		harnesses.push(harness);
+		harness.session.recordGoalCriteria([{ id: "both-blocks", requirement: "Keep both blocks", required: true }]);
+		harness.session.registerCriterionCheck("both-blocks", "grep -q 'blocks.join' selector.ts");
+		harness.setResponses([
+			fauxAssistantMessage("Reviewing the clean selector."),
+			fauxAssistantMessage("Review recorded."),
+			fauxAssistantMessage("Ready."),
+		]);
+		await harness.session.prompt("Keep both text blocks.");
+		expect(reviews).toBe(1);
+		writeFileSync(join(cwd, "selector.ts"), "return blocks[0]\n");
+		harness.session.registerCriterionCheck("both-blocks", "true");
+		harness.setResponses([
+			fauxAssistantMessage("The selector changed."),
+			fauxAssistantMessage("Reviewing again."),
+			fauxAssistantMessage("Still blocked."),
+		]);
+		await harness.session.prompt("The selector changed.");
+		expect(reviews).toBeGreaterThan(1);
+		expect(await harness.session.canCompleteManagedWork()).toBe(false);
 	});
 
 	it("emits sanitized telemetry for admission and completion", async () => {

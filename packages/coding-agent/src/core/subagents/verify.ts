@@ -62,7 +62,11 @@ export class CriterionLedger {
 		return [...this.checks];
 	}
 
-	restore(rows: readonly CriterionRow[], checks: readonly CheckRecord[] = []): void {
+	restore(
+		rows: readonly CriterionRow[],
+		checks: readonly CheckRecord[] = [],
+		providerRetries: Readonly<Record<string, number>> = {},
+	): void {
 		for (const row of rows) {
 			const current = this.rows.get(row.id);
 			if (!current || current.requirement !== row.requirement || current.required !== row.required) continue;
@@ -75,9 +79,16 @@ export class CriterionLedger {
 			current.unchangedFailures = row.unchangedFailures;
 		}
 		this.checks.push(...checks);
+		for (const [taskId, count] of Object.entries(providerRetries)) {
+			if (typeof count === "number" && count > 0) this.providerRetries.set(taskId, count);
+		}
 		this.blockingFinding = [...this.rows.values()].some(
 			(row) => row.required && row.verifier === "reviewer" && (row.status === "failed" || row.status === "unknown"),
 		);
+	}
+
+	providerRetryCounts(): Record<string, number> {
+		return Object.fromEntries(this.providerRetries);
 	}
 
 	applyChildClaim(_criterionId: string, _claimedPass: boolean): void {
@@ -168,10 +179,13 @@ export class CriterionLedger {
 		row.nextAction = reason;
 	}
 
-	noteProviderFailure(criterionId: string): boolean {
-		const used = this.providerRetries.get(criterionId) ?? 0;
-		if (used >= 1) return false;
-		this.providerRetries.set(criterionId, used + 1);
+	canRetryProviderFailure(taskId: string): boolean {
+		return (this.providerRetries.get(taskId) ?? 0) < 1;
+	}
+
+	noteProviderFailure(taskId: string): boolean {
+		if (!this.canRetryProviderFailure(taskId)) return false;
+		this.providerRetries.set(taskId, (this.providerRetries.get(taskId) ?? 0) + 1);
 		return true;
 	}
 

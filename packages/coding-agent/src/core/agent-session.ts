@@ -169,7 +169,7 @@ import {
 	SUBAGENT_DELIVERY_TYPE,
 	SUBAGENT_ENTRY_TYPE,
 } from "./subagents/journal.ts";
-import { digestWorkspace } from "./subagents/snapshot.ts";
+import { digestSnapshot, digestWorkspace } from "./subagents/snapshot.ts";
 import { type SubagentTelemetryEvent, sanitizeSubagentTelemetry } from "./subagents/telemetry.ts";
 import {
 	applyReviewerSubmission,
@@ -594,6 +594,7 @@ export class AgentSession {
 	private _ledger?: CriterionLedger;
 	private _journalRevision = 0;
 	private _claimedDeliveries = new Set<string>();
+	private _appliedReviewers = new Set<string>();
 	private _remindersEnabled = true;
 	private readonly _criterionChecks = new Map<string, string>();
 	private readonly _subagentTelemetry: SubagentTelemetryEvent[] = [];
@@ -1304,7 +1305,7 @@ export class AgentSession {
 					return Math.max(0, limits - used);
 				},
 				reserveModelRequest: () => this._sessionRun?.control.reserveModelRequest() ?? true,
-				persistAcceptance: (assignment, callId) => {
+				persistAcceptance: (assignment, callId, inputKey) => {
 					this._journalRevision += 1;
 					this.sessionManager.appendCustomEntry(
 						SUBAGENT_ENTRY_TYPE,
@@ -1312,7 +1313,7 @@ export class AgentSession {
 							{
 								assignment,
 								callId,
-								inputKey: callId,
+								inputKey,
 								state: "queued",
 								startedAt: Date.now(),
 								controller: new AbortController(),
@@ -1366,14 +1367,44 @@ export class AgentSession {
 				.reverse()
 				.find((entry) => entry.type === "custom" && entry.customType === CRITERION_ENTRY_TYPE);
 			if (saved && saved.type === "custom" && saved.data && typeof saved.data === "object") {
-				const data = saved.data as { rows?: CriterionRow[]; checks?: ReturnType<CriterionLedger["checksRun"]> };
+				const data = saved.data as {
+					rows?: CriterionRow[];
+					checks?: ReturnType<CriterionLedger["checksRun"]>;
+					appliedReviewers?: string[];
+					providerRetries?: Record<string, number>;
+				};
 				if (Array.isArray(data.rows))
-					this._ledger.restore(data.rows, Array.isArray(data.checks) ? data.checks : []);
+					this._ledger.restore(
+						data.rows,
+						Array.isArray(data.checks) ? data.checks : [],
+						data.providerRetries && typeof data.providerRetries === "object" ? data.providerRetries : {},
+					);
+				if (Array.isArray(data.appliedReviewers)) {
+					this._appliedReviewers = new Set(data.appliedReviewers.filter((item) => typeof item === "string"));
+				}
 			}
 		}
 		const folded = foldSubagentJournal(this.sessionManager.getBranch(), { writerId: this.sessionId });
+		if (folded.writerConflict) {
+			this._coordinator?.closeAdmission();
+			throw new Error("Competing subagent journal writer");
+		}
 		this._coordinator?.restore(folded.records);
 		this._claimedDeliveries = folded.receipts;
+		this._restoreReviewedRevision();
+	}
+
+	private _restoreReviewedRevision(): void {
+		if (!this._goal || !this._coordinator) return;
+		for (const record of this._coordinator.records()) {
+			if (record.assignment.role !== "reviewer") continue;
+			if (record.assignment.goalRevision !== this._goal.revision) continue;
+			const appliedKey = `${record.assignment.taskId}:${record.assignment.attempt}`;
+			if (this._appliedReviewers.has(appliedKey)) {
+				this._reviewedRevision = this._goal.revision;
+				return;
+			}
+		}
 	}
 
 	private _recordGoalFromUser(prompt: string): void {
@@ -1426,7 +1457,7 @@ export class AgentSession {
 		const inspection = this.inspectInterruptedTurn();
 		if (inspection.status !== "clean") return false;
 		if (this._goal) this._coordinator.supersedeStale(this._goal.revision);
-		const ready = this._coordinator.ready();
+		const ready = this._coordinator.undelivered().filter((record) => !this._isRetryableProviderFailure(record));
 		if (ready.length === 0) return false;
 		const deliveryIds: string[] = [];
 		const lines: string[] = [];
@@ -1498,7 +1529,10 @@ export class AgentSession {
 		return this.collectReadyReports(ids).deliveryIds;
 	}
 
-	collectReadyReports(ids?: string[]): {
+	collectReadyReports(
+		ids?: string[],
+		options?: { persistMessage?: boolean },
+	): {
 		statuses: SubagentStatus[];
 		reports: Array<{
 			taskId: string;
@@ -1511,8 +1545,9 @@ export class AgentSession {
 		}>;
 		deliveryIds: string[];
 	} {
-		const ready = (this._coordinator?.ready() ?? []).filter(
-			(record) => !ids?.length || ids.includes(record.assignment.taskId),
+		const ready = (this._coordinator?.undelivered() ?? []).filter(
+			(record) =>
+				(!ids?.length || ids.includes(record.assignment.taskId)) && !this._isRetryableProviderFailure(record),
 		);
 		const reports: Array<{
 			taskId: string;
@@ -1527,8 +1562,6 @@ export class AgentSession {
 		for (const record of ready) {
 			const deliveryId = deliveryIdFor(this.sessionId, record.assignment);
 			if (this._claimedDeliveries.has(deliveryId)) continue;
-			this._claimedDeliveries.add(deliveryId);
-			this._coordinator?.markDelivered(record.assignment.taskId, deliveryId);
 			deliveryIds.push(deliveryId);
 			if (record.outcome?.kind === "reported") {
 				reports.push({
@@ -1546,6 +1579,27 @@ export class AgentSession {
 					reason: record.reason ?? record.state,
 					deliveryId,
 				});
+			}
+		}
+		if (deliveryIds.length > 0) {
+			if (options?.persistMessage !== false) {
+				this.sessionManager.appendCustomMessageEntry(
+					SUBAGENT_DELIVERY_TYPE,
+					reports
+						.map((report) =>
+							report.summary
+								? `${report.taskId} ready: ${report.summary}`
+								: `${report.taskId} ${report.reason ?? report.state}`,
+						)
+						.join("\n"),
+					false,
+					{ deliveryIds },
+				);
+			}
+			for (const report of reports) {
+				if (!report.deliveryId) continue;
+				this._claimedDeliveries.add(report.deliveryId);
+				this._coordinator?.markDelivered(report.taskId, report.deliveryId);
 			}
 		}
 		return { statuses: this.collectSubagents(ids), reports, deliveryIds };
@@ -1573,6 +1627,7 @@ export class AgentSession {
 		if (!this._subagentsEnabled()) return;
 		const objective = this._goal?.objective ?? "Complete the current user task.";
 		const previousRows = this._ledger?.list() ?? [];
+		const previousRetries = this._ledger?.providerRetryCounts() ?? {};
 		this._goal = nextGoalRecord({
 			previous: this._goal,
 			originatingUserEntry: this._goal?.originatingUserEntry ?? this.sessionManager.getLeafId() ?? "sdk",
@@ -1580,18 +1635,9 @@ export class AgentSession {
 			criteria,
 		});
 		this._ledger = new CriterionLedger(criteria, this._goal.originatingUserEntry);
-		for (const row of previousRows) {
-			const next = this._ledger.list().find((item) => item.id === row.id);
-			if (!next || next.requirement !== row.requirement || next.required !== row.required) continue;
-			next.status = row.status;
-			next.snapshotDigest = row.snapshotDigest;
-			next.verifier = row.verifier;
-			next.nextAction = row.nextAction;
-			next.repairCycles = row.repairCycles;
-			next.lastFailureKey = row.lastFailureKey;
-			next.unchangedFailures = row.unchangedFailures;
-		}
+		this._ledger.restore(previousRows, [], previousRetries);
 		this._coordinator?.supersedeStale(this._goal.revision);
+		this._reviewedRevision = 0;
 		this.sessionManager.appendCustomEntry(GOAL_ENTRY_TYPE, this._goal);
 		this._persistLedger();
 	}
@@ -1600,8 +1646,9 @@ export class AgentSession {
 		return this._ledger;
 	}
 
-	canCompleteManagedWork(): boolean {
+	async canCompleteManagedWork(): Promise<boolean> {
 		if (!this._ledger) return true;
+		await this._invalidateStaleEvidence();
 		return this._ledger.canComplete(requiredChildPending(this._coordinator?.records() ?? []));
 	}
 
@@ -1654,8 +1701,8 @@ export class AgentSession {
 		this._persistLedger();
 	}
 
-	completeGoal(): void {
-		if (!this.canCompleteManagedWork()) {
+	async completeGoal(): Promise<void> {
+		if (!(await this.canCompleteManagedWork())) {
 			throw new Error("Managed work cannot complete until every required criterion passed or was waived");
 		}
 		if (!this._goal) return;
@@ -1687,7 +1734,6 @@ export class AgentSession {
 			criteria: this._goal.criteria,
 			scope: ["*"],
 		});
-		this._reviewedRevision = this._goal.revision;
 		return handle;
 	}
 
@@ -1696,6 +1742,8 @@ export class AgentSession {
 		this.sessionManager.appendCustomEntry(CRITERION_ENTRY_TYPE, {
 			rows: this._ledger.list(),
 			checks: this._ledger.checksRun(),
+			appliedReviewers: [...this._appliedReviewers],
+			providerRetries: this._ledger.providerRetryCounts(),
 		});
 	}
 
@@ -1741,10 +1789,14 @@ export class AgentSession {
 	private async _invalidateStaleEvidence(): Promise<void> {
 		if (!this._ledger) return;
 		try {
-			this._ledger.invalidateIfDigestChanged(await digestWorkspace(this._cwd));
+			const digest = await digestWorkspace(this._cwd);
+			const stale = this._ledger.list().some((row) => row.snapshotDigest && row.snapshotDigest !== digest);
+			this._ledger.invalidateIfDigestChanged(digest);
+			if (stale) this._reviewedRevision = 0;
 			this._persistLedger();
 		} catch {
 			this._ledger.invalidate(new Set());
+			this._reviewedRevision = 0;
 			this._persistLedger();
 		}
 	}
@@ -1754,9 +1806,29 @@ export class AgentSession {
 		const digest = await digestWorkspace(this._cwd).catch(() => "");
 		for (const record of this._coordinator.records()) {
 			if (record.assignment.role !== "reviewer" || record.state !== "delivered") continue;
+			const appliedKey = `${record.assignment.taskId}:${record.assignment.attempt}`;
+			if (this._appliedReviewers.has(appliedKey)) {
+				if (this._goal && record.assignment.goalRevision === this._goal.revision) {
+					this._reviewedRevision = this._goal.revision;
+				}
+				continue;
+			}
+			this._appliedReviewers.add(appliedKey);
 			if (record.outcome?.kind !== "reported") {
 				for (const criterion of record.assignment.criteria) {
 					this._ledger.markUnknown(criterion.id, "reviewer unavailable");
+				}
+				if (this._goal && record.assignment.goalRevision === this._goal.revision) {
+					this._reviewedRevision = this._goal.revision;
+				}
+				continue;
+			}
+			const reviewedDigest =
+				record.snapshotDigest ??
+				(record.snapshot && record.snapshot.files.size > 0 ? digestSnapshot(record.snapshot) : undefined);
+			if (!reviewedDigest || reviewedDigest !== digest) {
+				for (const criterion of record.assignment.criteria) {
+					this._ledger.markUnknown(criterion.id, "review snapshot is stale");
 				}
 				continue;
 			}
@@ -1766,6 +1838,9 @@ export class AgentSession {
 				digest,
 				new Set(this._criterionChecks.keys()),
 			);
+			if (this._goal && record.assignment.goalRevision === this._goal.revision) {
+				this._reviewedRevision = this._goal.revision;
+			}
 		}
 		this._persistLedger();
 	}
@@ -1780,9 +1855,38 @@ export class AgentSession {
 		}
 	}
 
+	private _isRetryableProviderFailure(record: {
+		state: string;
+		reason?: string;
+		assignment: { taskId: string };
+	}): boolean {
+		return (
+			record.state === "failed" &&
+			record.reason === "provider" &&
+			(this._ledger?.canRetryProviderFailure(record.assignment.taskId) ?? false)
+		);
+	}
+
+	private async _retryTransientProviderFailures(): Promise<boolean> {
+		if (!this._coordinator || !this._ledger) return false;
+		let retried = false;
+		for (const record of this._coordinator.records()) {
+			if (record.state !== "failed" || record.reason !== "provider") continue;
+			if (!this._ledger.noteProviderFailure(record.assignment.taskId)) continue;
+			try {
+				await this._coordinator.retry(record.assignment.taskId, record.assignment.attempt);
+				retried = true;
+			} catch {
+				// Budget or capacity can refuse the retry; the failed attempt stays visible.
+			}
+		}
+		return retried;
+	}
+
 	private async _runManagedVerificationBoundary(): Promise<boolean> {
-		if (!this._subagentsEnabled() || !this._ledger) return false;
+		if (!this._subagentsEnabled() || !this._ledger || this._agentRunAbortRequested) return false;
 		await this._invalidateStaleEvidence();
+		if (this._agentRunAbortRequested) return false;
 		await this._applyDeliveredReviewer();
 		await this._runRegisteredChecks();
 		const policy = this._coordinator?.reviewPolicy ?? this._subagentOptions?.review ?? "on-risk";
@@ -1798,10 +1902,23 @@ export class AgentSession {
 			while (this._coordinator?.pending() && !this._agentRunAbortRequested && Date.now() - started < timeoutMs) {
 				await this._coordinator.waitForChange(Math.max(1, timeoutMs - (Date.now() - started)));
 			}
+			if (this._agentRunAbortRequested) {
+				await this._drainManagedChildren();
+				return false;
+			}
+			if (await this._retryTransientProviderFailures()) {
+				while (this._coordinator?.pending() && !this._agentRunAbortRequested && Date.now() - started < timeoutMs) {
+					await this._coordinator.waitForChange(Math.max(1, timeoutMs - (Date.now() - started)));
+				}
+			}
+			if (this._agentRunAbortRequested) {
+				await this._drainManagedChildren();
+				return false;
+			}
 			this._deliverReadySubagents();
 			await this._applyDeliveredReviewer();
 		}
-		if (this.canCompleteManagedWork() || this._ledger.repairStopped()) return false;
+		if ((await this.canCompleteManagedWork()) || this._ledger.repairStopped()) return false;
 		if (this._criterionChecks.size === 0 && policy !== "required") return false;
 		if (this._verificationContinues >= 2) return false;
 		this._verificationContinues += 1;
@@ -1920,10 +2037,18 @@ export class AgentSession {
 			this.abortRetry();
 			this.abortCompaction();
 			this.abortBranchSummary();
+			this._coordinator?.closeAdmission();
+			void this._coordinator?.drain();
 			this.agent.abort();
 		};
 		signal.addEventListener("abort", onAbort, { once: true });
 		this._sessionRunAbortCleanup = () => signal.removeEventListener("abort", onAbort);
+	}
+
+	private async _drainManagedChildren(): Promise<void> {
+		if (!this._coordinator) return;
+		this._coordinator.closeAdmission();
+		await this._coordinator.drain();
 	}
 
 	private _settleSessionRun(options: { aborted: boolean; failed: boolean }): void {
@@ -2840,7 +2965,10 @@ export class AgentSession {
 				await this.agent.continue();
 			}
 		} finally {
-			if (this._agentRunAbortRequested) this._finishCancelledRetry();
+			if (this._agentRunAbortRequested) {
+				this._finishCancelledRetry();
+				await this._drainManagedChildren();
+			}
 			this._failedResponse = undefined;
 			this._runSystemPromptOptions = undefined;
 			this._flushPendingBashMessages();
@@ -2948,17 +3076,37 @@ export class AgentSession {
 	}
 
 	private async _runBeforeSettleBoundary(): Promise<boolean> {
-		if (this._coordinator?.pending()) {
+		if (this._coordinator) {
+			if (this._agentRunAbortRequested) {
+				await this._drainManagedChildren();
+				return false;
+			}
 			const timeoutMs = this._coordinator.childTimeoutMs;
 			const started = Date.now();
 			while (this._coordinator.pending() && !this._agentRunAbortRequested && Date.now() - started < timeoutMs) {
 				await this._coordinator.waitForChange(Math.max(1, timeoutMs - (Date.now() - started)));
 			}
+			if (this._agentRunAbortRequested) {
+				await this._drainManagedChildren();
+				return false;
+			}
+			if (await this._retryTransientProviderFailures()) {
+				while (this._coordinator.pending() && !this._agentRunAbortRequested && Date.now() - started < timeoutMs) {
+					await this._coordinator.waitForChange(Math.max(1, timeoutMs - (Date.now() - started)));
+				}
+				if (this._agentRunAbortRequested) {
+					await this._drainManagedChildren();
+					return false;
+				}
+			}
 		}
+		if (this._agentRunAbortRequested) return false;
 		const delivered = this._deliverReadySubagents();
 		const verifying = await this._runManagedVerificationBoundary();
 		if (!this._extensionRunner.hasHandlers("agent_before_settle")) {
-			return delivered || verifying || this.agent.hasQueuedMessages();
+			const shouldContinue = delivered || verifying || this.agent.hasQueuedMessages();
+			if (shouldContinue && !this._buildBoundaryContext([], "agent_before_settle").canContinue) return false;
+			return shouldContinue;
 		}
 		this._isBeforeSettle = true;
 		this._abortDuringBeforeSettle = false;
@@ -3504,13 +3652,12 @@ export class AgentSession {
 			this._agentRunAbortRequested = true;
 		}
 		this._sessionRun?.requestCancel();
-		this._coordinator?.closeAdmission();
-		void this._coordinator?.drain();
 		this.abortRetry();
 		this.abortCompaction();
 		this.abortBranchSummary();
 		if (this._isBeforeSettle) this._abortDuringBeforeSettle = true;
 		this.agent.abort();
+		await this._drainManagedChildren();
 		await this.waitForIdle();
 	}
 

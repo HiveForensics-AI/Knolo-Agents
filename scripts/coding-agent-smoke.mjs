@@ -30,23 +30,32 @@ export function smokeTestCodingAgent(directory, runtime = process.execPath) {
 		writeFileSync(
 			entry,
 			`import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { ${packedExample ? "cpSync, " : ""}readFileSync } from "node:fs";
 import { join } from "node:path";
-import { ${packedExample ? "attachJsonlLineReader, " : ""}createAgentSession, SessionManager, ModelRuntime } from "${codingAgentName}";
+${packedExample ? 'import { pathToFileURL } from "node:url";\n' : ""}import { ${packedExample ? "attachJsonlLineReader, " : ""}createAgentSession, SessionManager, ModelRuntime } from "${codingAgentName}";
 assert.equal(typeof createAgentSession, "function");
 assert.equal(typeof SessionManager.inMemory, "function");
 assert.equal(typeof ModelRuntime.create, "function");
 ${
 	packedExample
 		? `assert.equal(typeof attachJsonlLineReader, "function");
-const example = readFileSync(join(${JSON.stringify(packageDir)}, "examples/extensions/subagent/index.ts"), "utf8");
+const exampleDir = join(${JSON.stringify(packageDir)}, "examples/extensions/subagent");
+const example = readFileSync(join(exampleDir, "index.ts"), "utf8");
 assert.match(example, /from "@knolo\\/agent"/);
-assert.match(example, /attachJsonlLineReader/);`
+assert.match(example, /attachJsonlLineReader/);
+const copiedExample = join(${JSON.stringify(directory)}, "packed-subagent-example");
+cpSync(exampleDir, copiedExample, { recursive: true });
+await import(pathToFileURL(join(copiedExample, "index.ts")).href);`
 		: ""
 }
 `,
 		);
-		execFileSync(runtime, [entry], { cwd: directory, env, stdio: ["inherit", "pipe", "pipe"], timeout: 30_000 });
+		execFileSync(runtime, packedExample ? ["--experimental-strip-types", entry] : [entry], {
+			cwd: directory,
+			env,
+			stdio: ["inherit", "pipe", "pipe"],
+			timeout: 30_000,
+		});
 		for (const cli of new Set([manifest.bin["knolo-agent"], "dist/cli.js"])) {
 			const output = execFileSync(runtime, [join(packageDir, cli), "--version"], {
 				cwd: directory,
@@ -59,6 +68,7 @@ assert.match(example, /attachJsonlLineReader/);`
 		}
 	} finally {
 		rmSync(entry, { force: true });
+		rmSync(join(directory, "packed-subagent-example"), { recursive: true, force: true });
 		rmSync(home, { recursive: true, force: true });
 	}
 	console.log(`Coding-agent policy smoke tests passed (${runtime}).`);

@@ -78,6 +78,8 @@ export const LONG_TASK_FIXTURES: LongTaskFixture[] = families.flatMap((group, fa
 		files: {
 			"TASK.md": `${prompt}\n`,
 			"selector.ts": familyIndex === 4 ? "return blocks[0]\n" : "return blocks.join('')\n",
+			"jsonl.ts": "export function splitLines(text: string): string[] {\n\treturn text.split(/\\n/);\n}\n",
+			"helpers/selector.ts": familyIndex === 4 ? "return blocks[0]\n" : "return blocks.join('')\n",
 			"notes.txt": "The project greeting is ready.\n",
 		},
 	})),
