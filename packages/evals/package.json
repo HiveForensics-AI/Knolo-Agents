@@ -2,6 +2,7 @@
 	"name": "@knolo/evals",
 	"version": "1.10.0",
 	"private": true,
+	"license": "Apache-2.0",
 	"type": "module",
 	"scripts": {
 		"clean": "node ../../scripts/package-files.mjs clean .eval",

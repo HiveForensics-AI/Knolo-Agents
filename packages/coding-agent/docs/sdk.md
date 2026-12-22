@@ -112,6 +112,8 @@ const { session } = await createAgentSession({
 
 When recovery is enabled, inspect an incomplete tool tail with `session.inspectInterruptedTurn()` and repair it with `session.resolveInterruptedTurn({ expectedLeafId, assistantEntryId, action: "mark_interrupted" })`. A missing result means the external effect is unknown. Recovery never reruns the tool.
 
+See the checked examples for [run limits](../examples/sdk/15-run-limits.ts), [interrupted-turn recovery](../examples/sdk/16-interrupted-turn.ts), and [managed subagents](../examples/sdk/17-managed-subagents.ts).
+
 ## Configuring a session
 
 Without overrides, the factory creates a `ModelRuntime`, file-backed `SettingsManager`, persistent `SessionManager`, `DefaultResourceLoader`, and the configured default tools.
@@ -156,6 +158,9 @@ See the focused examples for [models](../examples/sdk/02-custom-model.ts), [tool
 | [Full control](../examples/sdk/12-full-control.ts) | Replace default discovery and state services |
 | [Session runtime](../examples/sdk/13-session-runtime.ts) | Replace the active session safely |
 | [Codemode and MCP](../examples/sdk/14-codemode-mcp.ts) | Add the `codemode`, `tool_search`, and MCP extensions |
+| [Run limits](../examples/sdk/15-run-limits.ts) | Set optional per-run ceilings |
+| [Interrupted-turn recovery](../examples/sdk/16-interrupted-turn.ts) | Inspect and repair an interrupted tool turn |
+| [Managed subagents](../examples/sdk/17-managed-subagents.ts) | Enable managed subagents or deny them from the host |
 
 <a id="exports"></a>
 

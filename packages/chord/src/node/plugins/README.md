@@ -370,3 +370,7 @@ bytes hashed as esbuild's loader gets them), `css-modules.ts` (CSS modules scope
 (evaluated scripts as complete sets for the portable `LoadedFacets` of `src/surfaces`, required plugins, no esbuild),
 `plugins.ts` (the component: kinds, current sets, `build`, `load`, `reload`, `step`, `rollout`, installs), `testing.ts`
 (`testPlugin`).
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

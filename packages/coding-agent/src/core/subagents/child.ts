@@ -47,7 +47,10 @@ export function createSnapshotTools(
 			label: "List snapshot",
 			description: "List authorized snapshot files.",
 			parameters: { type: "object", properties: {}, additionalProperties: false },
-			execute: async () => textResult(listSnapshot(snapshot).join("\n"), { files: listSnapshot(snapshot) }),
+			execute: async () => {
+				const files = listSnapshot(snapshot);
+				return textResult(files.join("\n"), { files });
+			},
 		},
 		{
 			name: "read_snapshot",

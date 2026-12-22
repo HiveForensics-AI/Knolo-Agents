@@ -5,7 +5,14 @@ import { describe, expect, it } from "vitest";
 import { assembleChildPrompt, historyAllowance } from "../src/core/subagents/context.ts";
 import { type Assignment, parseAssignment, parseSubmission } from "../src/core/subagents/contracts.ts";
 import { acceptSubmission } from "../src/core/subagents/report.ts";
-import { captureSnapshot, listSnapshot, readSnapshot, searchSnapshot } from "../src/core/subagents/snapshot.ts";
+import {
+	captureSnapshot,
+	digestSnapshot,
+	digestWorkspace,
+	listSnapshot,
+	readSnapshot,
+	searchSnapshot,
+} from "../src/core/subagents/snapshot.ts";
 
 function assignment(overrides: Partial<Assignment> = {}): Assignment {
 	return parseAssignment({
@@ -43,6 +50,7 @@ describe("subagent protocol", () => {
 		await expect(captureSnapshot(root, [])).rejects.toThrow(/scope/);
 		const whole = await captureSnapshot(root, ["*"]);
 		expect(listSnapshot(whole)).toEqual(["nested/note.txt", "selector.ts"]);
+		expect(await digestWorkspace(root)).toBe(digestSnapshot(whole));
 		await expect(captureSnapshot(root, [".env"])).rejects.toThrow(/secret/);
 		writeFileSync(join(root, "id_ed25519"), "secret\n");
 		await expect(captureSnapshot(root, ["id_ed25519"])).rejects.toThrow(/secret/);

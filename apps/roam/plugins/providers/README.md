@@ -161,3 +161,7 @@ interface, its kinds, `models.json` and the compatible endpoint; "Selections" th
 "Mentions" model mentions), `knolo:sessions` (a session's model), `knolo:harness`. Related: `knolo.model-tools` (image and
 classifier models), `knolo.radius` (Radius's models), `knolo.secrets` (where credentials are kept), `knolo.sessions` (session
 defaults).
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

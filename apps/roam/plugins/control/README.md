@@ -123,3 +123,7 @@ Never `knolo-roam restart` from the agent's own shell: it stops the server and w
 `knolo:target-api` sections "The control plugin's tools: apply, restart, config and plugin sources", "Plugins" and
 "Plugin sources"; `knolo:plugins` (where plugins come from, on and off); `knolo:writing-plugins` (a new plugin). Related:
 `knolo.docs` (the plugins' docs and states), `knolo.chrome` (the Plugins page).
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

@@ -70,3 +70,7 @@ Rules:
 - Error codes, reasons and their pairings are link protocol: changing them bumps `PROTOCOL_VERSION`.
 - Every function that works takes a required `context` (after the required arguments, before optional ones). Work is
   counted in `chord.data.walks`, `chord.data.validations` and `chord.data.compilations` through its telemetry.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

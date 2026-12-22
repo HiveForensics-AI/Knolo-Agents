@@ -86,3 +86,7 @@ and its catalog file's name); `test/catalogs.test.ts` holds each language to it:
 ## More
 `knolo:target-api` §16 ("Preferences", Language); `knolo:plugins` §5 ("Messages, refusals, routes") for a plugin's texts
 and their translations. Related plugins: `knolo.chrome` (the Language preference).
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

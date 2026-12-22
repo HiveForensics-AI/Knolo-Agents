@@ -43,3 +43,7 @@ pane. "This range is not part of the repository's revisions now: refresh." means
 ## More
 
 `knolo.vcs` (the review and the Changes pane), `knolo.environments` (machines).
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

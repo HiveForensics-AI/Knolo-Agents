@@ -16,3 +16,7 @@ openssl x509 -in ca.pem -outform DER -out ca.der
 openssl x509 -in leaf.pem -outform DER -out leaf.der
 openssl pkcs8 -topk8 -nocrypt -in leaf.key -outform DER -out leaf.key.der
 ```
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

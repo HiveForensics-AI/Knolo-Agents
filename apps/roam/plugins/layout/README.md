@@ -60,3 +60,7 @@ The page-side extension points of this plugin and every other, with code: `knolo
 
 `knolo:target-api` ("The pane grid"), `knolo:page` ("Phone and desktop", "Commands and keys"); related plugins: `knolo.coding`
 (its session area), `knolo.commands` (the command menu and keys).
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

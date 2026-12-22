@@ -935,10 +935,10 @@ node test/chat-simple.ts
 
 ```bash
 # Install dependencies (from monorepo root)
-npm install
+pnpm install --frozen-lockfile
 
-# Run type checking
-npm run check
+# Run type checking from the repository root
+pnpm run check
 
 # Run the demo
 node test/chat-simple.ts
@@ -951,3 +951,7 @@ Set `KNOLO_TUI_WRITE_LOG` to capture the raw ANSI stream written to stdout.
 ```bash
 KNOLO_TUI_WRITE_LOG=/tmp/tui-ansi.log node test/chat-simple.ts
 ```
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

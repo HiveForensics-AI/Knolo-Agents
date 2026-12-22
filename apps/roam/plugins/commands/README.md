@@ -77,3 +77,7 @@ The page-side extension points of this plugin and every other, with code: `knolo
 `knolo:target-api` ("Commands and keys", "28. Configuration files"). Related plugins: `knolo.preferences` (where the person's
 keys are kept), `knolo.mentions` (Go to's search), `knolo.layout` (the pane grid's `mod+;` keys), `knolo.transcript` (the
 composer's Send, Queue and Stop keys).
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

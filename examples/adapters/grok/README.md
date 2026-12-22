@@ -16,3 +16,7 @@ const harness = await createHarness({
 node examples/adapters/grok/run.mjs
 KNOLO_VENDOR_SMOKE=grok XAI_API_KEY=... node examples/adapters/grok/run.mjs
 ```
+
+## License
+
+Apache-2.0. See the repository [LICENSE](../../../LICENSE).

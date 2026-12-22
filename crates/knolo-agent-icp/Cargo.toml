@@ -7,6 +7,7 @@ rust-version.workspace = true
 description = "ICP canister host for the Knolo agent control plane."
 publish = false
 repository = "https://github.com/HiveForensics-AI/Knolo-Agents"
+readme = "README.md"
 
 [lib]
 crate-type = ["cdylib", "rlib"]

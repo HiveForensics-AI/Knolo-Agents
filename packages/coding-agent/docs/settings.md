@@ -78,6 +78,8 @@ CLI tool options override this setting for one invocation. `--tools` with only `
 
 Numeric `runLimits` merge across global, trusted project, and host values to the strictest supplied ceiling.
 
+See the SDK examples for [run limits](../examples/sdk/15-run-limits.ts), [interrupted-turn recovery](../examples/sdk/16-interrupted-turn.ts), and [managed subagents](../examples/sdk/17-managed-subagents.ts).
+
 ### Compaction
 
 | Setting | Type | Default | Description |

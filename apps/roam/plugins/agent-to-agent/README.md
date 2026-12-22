@@ -92,3 +92,7 @@ server:     the kind's method decides by the rules above, on reads taken at the 
 
 - **`setSessionInbox(session, inbox, ctx)`** (`@knolo/roam/v1/server/agent-to-agent`): server code that made a
   session sets its inbox right after the make (a bot's channel, a game lab), as trusted code.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

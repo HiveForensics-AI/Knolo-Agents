@@ -195,3 +195,7 @@ is tagged with the incarnation), `80-process-locks` (a lock's state; a killed ho
 `lock.ts` (process locks), `process.ts` (one forked worker as the server sees it), `runs.ts` (what a worker runs
 compared with a rollout's set), `workers.ts` (the component: the route, per-address records, idle stops, the rollout
 step, the state), `main.ts` (`workerMain`).
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

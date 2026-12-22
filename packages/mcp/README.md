@@ -234,3 +234,7 @@ Batch JSON-RPC messages, legacy HTTP+SSE, servers, sampling, and tasks are outsi
 ## Testing
 
 `@knolo/mcp-client/testing` exports `createInMemoryTransportPair()` for client and adapter tests.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE). The OAuth adaptation from the MIT-licensed Model Context Protocol TypeScript SDK stays under [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES/modelcontextprotocol-typescript-sdk.txt).

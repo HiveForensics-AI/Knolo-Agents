@@ -4,3 +4,7 @@
 from p2 on 2026-11-02 (kept outside the repository: `/tmp/p3-prep/shots/` on slayer). Build: inline them with
 `/tmp/p3-doc/inline.py book.md book.inlined.md`, then the explainer build. Published privately on Radius
 (01m6efr04nezms4zx32p7pp0w1).
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

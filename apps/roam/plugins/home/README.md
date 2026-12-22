@@ -75,3 +75,7 @@ The page-side extension points of this plugin and every other, with code: `knolo
 `knolo:target-api` ("Home"), `knolo:apps` ("Which app draws"); related plugins: `knolo.chrome` (the app tiles, Start app),
 `knolo.providers` (provider marks, the model picker), `knolo.auth` (sign-in presses), `knolo.radius`, `knolo.backup` (restore), `knolo.public-address`,
 `knolo.onboarding` (Build your Knolo).
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

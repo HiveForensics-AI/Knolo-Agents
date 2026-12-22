@@ -168,3 +168,7 @@ tab.connect(webSocketLink(new WebSocket(url)), { principal: { kind: "server" } }
   details? }` for a PluginError, and `{ kind: "plugin", code: "internal", message }` for anything else; never a stack
   or a cause. `errorFromWire` rebuilds a ChordError (L1's envelope check; a malformed one throws, a protocol error) or
   a PluginError. Failure causes and `gone` carry ChordError JSON directly.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

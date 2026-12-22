@@ -796,3 +796,7 @@ check, a re-exposed `queries` member against its source's schemas included), `Qu
 follows of its sources' named queries), `setUp` (runs one facet's setup),
 `resolveWatchable` (the member check, Q14), `contributionOf` (a contribution as Chord follows it, the cycle check), and `nextDelay` (the 1 s to 60 s doubling every backoff shares). Cycle checks follow the waits of activating objects with a visited set,
 linear in the waits.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

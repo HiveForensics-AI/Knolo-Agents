@@ -152,3 +152,7 @@ A Windows build of the daemon downloads Microsoft's console host (the NuGet pack
 `Microsoft.Windows.Console.ConPTY`, pinned by version and SHA-256 in `daemon/build.rs`) with `curl` and embeds it.
 Without network access, set `KNOLO_ENV_CONPTY_PACKAGE` to a copy of the `.nupkg`; it is checked all the same. Its license
 is in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE). Third-party notices, including the Windows console host, are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

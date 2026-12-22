@@ -8,7 +8,7 @@ description = "Portable contracts and deterministic primitives for Knolo agents.
 
 repository = "https://github.com/HiveForensics-AI/Knolo-Agents"
 homepage = "https://github.com/HiveForensics-AI/Knolo-Agents"
-readme = "../../README.md"
+readme = "README.md"
 keywords = ["knolo", "agents", "ai"]
 categories = ["development-tools"]
 

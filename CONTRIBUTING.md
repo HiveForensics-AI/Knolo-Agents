@@ -8,4 +8,6 @@ and update contracts with fixtures. Keep Spawn runtime behavior in Rust and
 vendored `@knolo/ui` family ships published `dist/` in this repository. Do not
 vendor `@knolo/core`, commit generated harness build output, introduce networked
 unit tests, or broaden pack authority. Changes need review from CODEOWNERS;
-security reports follow `SECURITY.md`.
+security reports follow `SECURITY.md`. Knolo-owned crates, packages, apps, and
+documentation are Apache-2.0. Font files in `@knolo/fonts` stay OFL-1.1.
+Third-party notices keep their own licenses.

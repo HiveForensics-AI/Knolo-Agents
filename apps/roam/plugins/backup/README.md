@@ -125,3 +125,7 @@ policy: a seeded kind's values and locks";
 `knolo:recipes` sections "I want to give the backup a target" and "Secrets and the backup" (the recovery key, the vault);
 `knolo:data` (stored data and migrations). Related: `knolo.secrets` (the vault and the recovery key), `knolo.environments`
 (the machines a folder is on), `knolo.radius` (the Radius target), `knolo.sessions`.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

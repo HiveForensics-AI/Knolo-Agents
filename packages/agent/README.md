@@ -4,6 +4,8 @@ Stateful agent with tool execution and event streaming. Built on `@knolo/ai`.
 
 Optional `maxParallelTools` bounds concurrent tool bodies. Optional `RunLimits` admit model requests, tool calls, nested depth, and duration for one logical run. Nested depth 0 allows only model-issued tools. These limits are not a security sandbox.
 
+The [MCP and codemode example](examples/mcp-codemode/) connects a stdio MCP server and lets the model call those tools directly or from a codemode script.
+
 ## Installation
 
 ```bash
@@ -576,4 +578,4 @@ These low-level streams are observational. They preserve event order, but they d
 
 ## License
 
-Apache-2.0
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

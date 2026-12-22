@@ -92,3 +92,7 @@ below with no model tools.
 `knolo:target-api` ("Built-in kinds an app makes"), `knolo:harness`. Related: `knolo.providers` (where the models come from:
 its Rules, "Image and classifier models"), `knolo.tools` (the same switches over the coding tools), `knolo.environments` (the
 machine and its uploads folder).
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

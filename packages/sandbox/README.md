@@ -4,4 +4,6 @@ Micro-VM sandbox for Knolo. It runs untrusted code with a controlled filesystem 
 
 Builtin image and helper registries live in `registries/`. Helper archives live in `images/`. Guest images are downloaded on first use from the release assets named by the image registry.
 
+## License
+
 Apache-2.0. See [LICENSE](LICENSE).

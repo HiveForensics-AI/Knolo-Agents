@@ -5,7 +5,9 @@ import {
 	AssignmentSchema,
 	type AttemptOutcome,
 	parseSubmission,
+	SUBAGENT_LIMITS,
 	SubmissionSchema,
+	subagentInputKey,
 } from "./contracts.ts";
 import type { AttemptRecord } from "./coordinator.ts";
 import type { SnapshotRead } from "./snapshot.ts";
@@ -44,7 +46,7 @@ export const SubagentJournalRecordSchema = obj({
 	deliveryId: str({ minLength: 1 }),
 	writerId: str({ minLength: 1 }),
 	revision: int({ minimum: 1 }),
-	reads: arr(SnapshotReadSchema, { maxItems: 64 }),
+	reads: arr(SnapshotReadSchema, { maxItems: SUBAGENT_LIMITS.maxSnapshotReads }),
 });
 
 export type SubagentJournalRecord = {
@@ -72,7 +74,7 @@ const JournalValidator = compile(
 		revision: int({ minimum: 1 }),
 	}),
 );
-const ReadsValidator = compile(arr(SnapshotReadSchema, { maxItems: 64 }));
+const ReadsValidator = compile(arr(SnapshotReadSchema, { maxItems: SUBAGENT_LIMITS.maxSnapshotReads }));
 
 export function parseJournalRecord(value: unknown): SubagentJournalRecord | undefined {
 	if (!value || typeof value !== "object") return undefined;
@@ -96,7 +98,7 @@ export function parseJournalRecord(value: unknown): SubagentJournalRecord | unde
 	}
 	let reads: SnapshotRead[] | undefined;
 	if (raw.reads !== undefined) {
-		const boundedReads = Array.isArray(raw.reads) ? raw.reads.slice(0, 64) : raw.reads;
+		const boundedReads = Array.isArray(raw.reads) ? raw.reads.slice(0, SUBAGENT_LIMITS.maxSnapshotReads) : raw.reads;
 		const parsedReads = ReadsValidator.validate(boundedReads);
 		if (!parsedReads.ok) return undefined;
 		reads = parsedReads.value;
@@ -188,12 +190,7 @@ export function foldSubagentJournal(
 			inputKey:
 				record.inputKey && record.inputKey !== record.callId
 					? record.inputKey
-					: JSON.stringify({
-							role: record.assignment.role,
-							question: record.assignment.question,
-							criteria: record.assignment.criteria,
-							scope: record.assignment.scope,
-						}),
+					: subagentInputKey(record.assignment),
 			state,
 			outcome,
 			startedAt: options.now ?? Date.now(),
@@ -232,7 +229,9 @@ export function journalPayload(
 		deliveryId: record.deliveryId,
 		writerId,
 		revision,
-		reads: record.snapshot ? [...record.snapshot.reads.values()].slice(0, 64) : undefined,
+		reads: record.snapshot
+			? [...record.snapshot.reads.values()].slice(0, SUBAGENT_LIMITS.maxSnapshotReads)
+			: undefined,
 		snapshotDigest: record.snapshotDigest,
 	};
 }

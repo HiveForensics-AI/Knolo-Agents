@@ -29,3 +29,7 @@ ICP architecture decisions and constraints:
 - [ICP constraints matrix](icp-constraints-matrix.md)
 - [ICP cost guide](icp-cost-guide.md)
 - [ICP security checklist](icp-security-checklist.md)
+
+## License
+
+Apache-2.0. See the repository [LICENSE](../../LICENSE).

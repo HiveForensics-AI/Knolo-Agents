@@ -12,3 +12,7 @@ const harness = await createHarness({
 
 See [`examples/icp-agent-canister/`](../../icp-agent-canister/) for the dfx host.
 `run.mjs` uses a fake actor so the wrap stays network-free.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](../../../LICENSE).

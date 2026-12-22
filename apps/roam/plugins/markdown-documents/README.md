@@ -82,3 +82,7 @@ before the send. The text may have changed since: read it before editing. Treat 
 comments in full), section 4 "A text per thing" (the live text); `knolo:harness` (a kind's tools); `knolo:page` (this
 plugin's view as the page's model). Related: `knolo.html-widgets` (something interactive for a person), `knolo.canvas` (a
 board to sketch on), `knolo.mentions`.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

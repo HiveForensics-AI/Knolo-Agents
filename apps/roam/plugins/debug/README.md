@@ -54,3 +54,7 @@ Off by default (`plugin.json`'s `"default": "off"`). An owner turns it on on the
 `knolo:sessions` and `knolo:harness` ("What runs where": a session's worker, Durable, the prompt and extensions),
 `knolo:target-api` §9 ("Sessions and the agent thing"). Related plugins: `knolo.sessions`, `knolo.transcript` (the session view
 the pane sits beside), `knolo.harness`.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

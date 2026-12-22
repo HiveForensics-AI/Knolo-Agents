@@ -260,3 +260,7 @@ appendText(change.state.message, "text", chunk);   // records ["a", path, chunk]
 - External proxies as placements, argument coercion callbacks that mutate the draft, non-primitive array indices, and non-numeric comparator results are out of contract. So are sort comparators that mutate, prepare, abort, or adopt. Behavior is unspecified.
 - Object identity is not replicated. Each path is an independent value placement.
 - One tracker is one revision sequence. Delivery order and persistence belong to the surrounding protocol.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

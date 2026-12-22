@@ -33,3 +33,7 @@ uses a recorded Grok Build turn. Live smoke:
 node examples/adapters/grok-build/run.mjs
 KNOLO_VENDOR_SMOKE=grok-build XAI_API_KEY=... node examples/adapters/grok-build/run.mjs
 ```
+
+## License
+
+Apache-2.0. See the repository [LICENSE](../../../LICENSE).

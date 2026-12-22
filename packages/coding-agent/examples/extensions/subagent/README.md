@@ -2,6 +2,12 @@
 
 Delegate tasks to specialized subagents with isolated context windows.
 
+This is the legacy extension example. It stays available when managed mode is
+off. Opt-in managed read-only scouts and reviewers are a separate harness
+feature: enable them with `--subagents` or a global setting. A project file
+cannot enable managed work. See [CLI](../../../docs/cli.md) and
+[settings](../../../docs/settings.md).
+
 ## Features
 
 - **Isolated context**: Each subagent runs in a separate `knolo-agent` process
@@ -94,7 +100,7 @@ Use a chain: first have scout find the read tool, then have planner suggest impr
 |------|-----------|-------------|
 | Single | `{ agent, task }` | One agent, one task |
 | Parallel | `{ tasks: [...] }` | Multiple agents run concurrently (max 8, 4 concurrent) |
-| Chain | `{ chain: [...] }` | Sequential with `{previous}` placeholder |
+| Chain | `{ chain: [...] }` | Sequential with a literal `{previous}` placeholder |
 
 ## Output Display
 
@@ -112,8 +118,10 @@ Use a chain: first have scout find the read tool, then have planner suggest impr
 **Parallel mode streaming**:
 - Shows all tasks with live status (⏳ running, ✓ done, ✗ failed)
 - Updates as each task makes progress
-- Distinguishes pending, running, completed, failed, and aborted tasks
-- Returns each completed task summary to the parent model with its own 50 KB limit
+- Distinguishes pending, running, completed, failed, aborted, incomplete, and truncated tasks
+- Returns the latest assistant text from each child, not an earlier turn
+- Frames child JSONL with the public `attachJsonlLineReader`
+- Caps the parent-facing parallel batch at 12 KiB
 - Returns failure diagnostics from stderr/error messages when a child exits before producing output
 
 **Tool call formatting** (mimics built-in tools):
@@ -167,14 +175,21 @@ Project agents override user agents with the same name when `agentScope: "both"`
 - **Exit code != 0 or signal termination**: Tool returns an error with preserved stderr/output
 - **Spawn errors**: Tool returns the spawn diagnostic
 - **stopReason "error"**: LLM error is propagated with its error message
+- **stopReason "length"**: The child is classified as truncated
+- **Incomplete child**: A missing answer or unfinished tool calls fail the task
+- **Malformed JSONL**: Protocol failures fail the task
 - **Abort**: Ctrl+C sends SIGTERM, escalates to SIGKILL after five seconds if needed, and preserves partial details/usage
-- **Chain mode**: Stops at the first failing step and reports which step failed
+- **Chain mode**: Stops at the first failing step and reports which step failed. `{previous}` is replaced literally, so `$&` and `$$` stay unchanged.
 
 ## Limitations
 
 - Output truncated to last 10 items in collapsed view (expand to see all)
 - Single and chain output is capped at 50 KB/2,000 lines; full results remain in tool details
-- Parallel output keeps a separate 50 KB budget per task, allowing up to roughly 400 KB across eight tasks
+- Parallel output shares one 12 KiB parent-facing batch; full results remain in tool details
 - Child usage is displayed in tool details but is not added to the calling session's usage totals
 - Agents are snapshotted from each task's effective cwd when the tool invocation starts; relative task cwd values resolve from the session cwd
 - Parallel mode limited to 8 tasks, 4 concurrent
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

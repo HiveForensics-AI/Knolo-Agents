@@ -994,3 +994,7 @@ to an address of the Knolo that answers a file to save (`Content-Disposition: at
 - Over a full-screen window the bar with the window buttons stays see-through: the page keeps its top bar in the bar's
   row, the app passes the clicks and scrolls there on to the page (`FullScreenClickForwarder.swift`); hiding the bar's
   background is the one use of a macOS internal, a view's class name (`FullScreenBackground.swift`).
+
+## License
+
+Apache-2.0. See the repository [LICENSE](../../LICENSE).

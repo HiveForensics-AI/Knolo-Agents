@@ -85,3 +85,7 @@ one from above leaves the agents there and below with no context tools.
 
 `knolo:harness` ("Reading history in Code Mode", "Handing off to fresh context"), `knolo:sessions` ("Searching
 transcripts"). Related: `knolo.search` (the index), `knolo.tools` (the coding tools), `knolo.harness` (code mode).
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

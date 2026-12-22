@@ -6,13 +6,29 @@
 
 # Knolo Agent
 
-Knolo Agent is a minimal, extensible agent harness that you can make your own.
+Knolo Agent is the terminal coding agent invoked as `knolo-agent`. It inspects
+files, runs commands, edits content, and works through multi-step tasks from a
+working folder. Configuration lives in `.knolo-agent`. The package is
+`@knolo/agent`. `@knolo/agents` is the Spawn runtime, not this CLI.
 
-Adapt Knolo Agent to your workflows, not the other way around. Customize Knolo Agent with [extensions](docs/extensions.md), [skills](docs/skills.md), [prompt templates](docs/prompt-templates.md), and [themes](docs/themes.md). Bundle them as [Knolo Agent packages](docs/packages.md) and share via npm or git.
+Adapt Knolo Agent to your workflows with [extensions](docs/extensions.md),
+[skills](docs/skills.md), [prompt templates](docs/prompt-templates.md), and
+[themes](docs/themes.md). Bundle them as [Knolo Agent packages](docs/packages.md)
+and share them through npm or git.
 
-Knolo Agent ships with powerful defaults but skips features like sub-agents and plan mode. Ask Knolo Agent to build what you want, or install a package that does it your way.
+The default session is a single agent. Optional [plan mode](examples/extensions/plan-mode/)
+and the [legacy subagent example](examples/extensions/subagent/) stay available
+as extensions. Opt-in managed read-only scouts and reviewers stay off unless
+`--subagents` or a global setting enables them. A project file cannot enable
+managed work, and `--no-subagents` denies it even when a global setting is on.
+See [CLI](docs/cli.md), [settings](docs/settings.md), and [SDK](docs/sdk.md).
 
-Use Knolo Agent [interactively](docs/usage.md), automate it in [print or JSON mode](docs/cli.md), control it over [RPC](docs/rpc.md), or build apps with the [Knolo Agent TypeScript SDK](docs/sdk.md). Optional [run limits](docs/settings.md#sessions-and-context) stay off unless configured.
+Use Knolo Agent [interactively](docs/usage.md), automate it in
+[print or JSON mode](docs/cli.md), control it over [RPC](docs/rpc.md), or build
+apps with the [Knolo Agent TypeScript SDK](docs/sdk.md). Optional
+[run limits](docs/settings.md#sessions-and-context) stay unrestricted unless
+configured. Interrupted-turn recovery writes stay off unless a global setting
+or the host enables them.
 
 ## Getting started
 
@@ -43,11 +59,15 @@ For a built-in AI provider, run `/login` inside Knolo Agent to connect a subscri
 
 See the [documentation](docs/index.md) for full setup and usage instructions.
 
-## Share your OSS coding agent sessions
+## Documentation
 
-If you use Knolo Agent for open source work, please share your coding agent sessions.
-
-Public OSS session data helps improve models, prompts, tools, and evaluations using real development workflows.
+Full setup and usage live in [docs/index.md](docs/index.md). Project-local
+settings, extensions, skills, and packages load after
+[project trust](docs/security.md#understand-project-trust) is granted. Review
+[Security](docs/security.md) before using untrusted files, repositories, or
+unattended automation. Session files and resume behavior are in
+[sessions](docs/sessions.md). Runnable SDK, RPC, and extension examples are in
+[examples/](examples/).
 
 ## Development
 
@@ -70,10 +90,10 @@ pnpm test
 
 Read [CONTRIBUTING.md](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/CONTRIBUTING.md) before opening an issue or pull request. It defines the contribution gate, issue quality bar, and required checks. Read [AGENTS.md](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/AGENTS.md) for repository-specific implementation, testing, dependency, and release rules.
 
-## License
-
-Apache-2.0
-
 ### Google AI Ultra plan sign-in
 
 Google AI Ultra plan sign-in stays disabled until a Knolo-owned Google OAuth client exists. Set `KNOLO_GOOGLE_AI_ULTRA_CLIENT_ID` and `KNOLO_GOOGLE_AI_ULTRA_CLIENT_SECRET` to enable it. `@knolo/ai` ships no client; see [OAuth Providers](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/packages/ai/README.md#oauth-providers) in its README.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

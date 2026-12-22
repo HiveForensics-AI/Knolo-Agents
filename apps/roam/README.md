@@ -5,6 +5,15 @@ Chord and Durable, to the target API (`docs/target-api.md`). This is its base (t
 command, the API plugins import) and its built-in plugins (`plugins/`, below). Further kinds and apps are plugins too. Node 26.15.1 or newer; the page needs a browser with the Navigation API (Chrome 102,
 Safari 26.2, Firefox 147 or newer), and says so in one without it.
 
+Knolo Agent itself is the terminal CLI `knolo-agent`. Roam configuration lives with the Knolo paths below, not in
+`.knolo-agent`.
+
+## Start
+
+From an installed Knolo Roam, run `knolo-roam`. The server starts in the background and prints its port. `knolo-roam paths`
+shows where this Knolo keeps config, data, state, and cache. From a checkout, use the development commands at the end of
+this README.
+
 ## The command
 
 ```text
@@ -251,3 +260,7 @@ start --knolo <name>` runs a Knolo Agent from source under its supervisor (`serv
 (Knolo Roam built, packed and installed outside the repository as it would ship, then tested): from the repository root,
 `npm run release:roam:local -- --out /tmp/knolo-roam-release --force [--bench]`; the command is then
 `/tmp/knolo-roam-release/knolo-roam`.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

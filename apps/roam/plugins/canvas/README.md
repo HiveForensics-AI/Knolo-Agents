@@ -112,3 +112,7 @@ The code: `contract.ts` the kind, its items, the motion events and the send; `st
 `undo.ts`, `commands.ts`, `items-svg.tsx`, `text-editor.tsx` the view's camera, undo, keys, how items draw, writing a
 text; `tool-cards.tsx`, `tool-calls.ts` the agents' tools' cards in the transcript; `board-texts.ts`, `shared-text.tsx`
 text items' words as shared texts keyed by the item's id, and their editor.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

@@ -94,3 +94,7 @@ A call that opens a terminal shows its card in the transcript, even inside a scr
 `knolo:sessions` ("The transcript"), `knolo:target-api` ("The pane grid"; `SessionParts` and `sidePart` in "18. Reusing
 built-ins"), `knolo:harness` ("Tools").
 Related plugins: `knolo.environments` (machines, the machine rule), `knolo.files`, `knolo.coding` (the session's area).
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

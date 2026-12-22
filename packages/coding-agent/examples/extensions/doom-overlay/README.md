@@ -1,6 +1,6 @@
 # DOOM Overlay Demo
 
-Play DOOM as an overlay in knolo. Demonstrates that the overlay system can handle real-time game rendering at 35 FPS.
+Play DOOM as an overlay in Knolo Agent. Demonstrates that the overlay system can handle real-time game rendering at 35 FPS.
 
 ## Usage
 
@@ -43,4 +43,8 @@ Height is calculated from width to maintain DOOM's 3.2:1 aspect ratio (accountin
 
 - [id Software](https://github.com/id-Software/DOOM) for the original DOOM
 - [doomgeneric](https://github.com/ozkl/doomgeneric) for the portable DOOM implementation
-- [knolo-doom](https://github.com/HiveForensics-AI/Knolo-Agents) for the original knolo-agent integration
+- Knolo Agent for the overlay integration in this repository
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

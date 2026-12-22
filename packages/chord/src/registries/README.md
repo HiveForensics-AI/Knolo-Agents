@@ -98,3 +98,7 @@ host.serve(Server, (_, self) => {
   derived from.
 - `usable(start)`: whether a value's start is usable (a composition, or a failure with a last good one); the one
   predicate `host.registry` waits for, `host.usableRegistry` answers and the waiters are woken by.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

@@ -20,3 +20,7 @@ CC=/path/to/osxcross/clang SDKROOT=/path/to/MacOSX.sdk \
 ```
 
 The SDK must be obtained and used under Apple's license. Plain clang or Zig alone is not sufficient.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

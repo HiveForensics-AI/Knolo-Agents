@@ -136,3 +136,7 @@ the allocation count of `rows()`); the benchmarks in `test/bench/store.ts`, `tes
 `test/bench/cache.ts` (results in `docs/benchmarks.md`). Examples: `20-tables.ts`, `22-migrations.ts`,
 `25-export-import.ts`, `90-cached-tables.ts`, `91-cache-records.ts`, `93-commit-changes.ts`, `94-archived-rows.ts`,
 `95-cache-rows.ts`.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

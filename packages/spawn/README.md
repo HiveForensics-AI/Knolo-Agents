@@ -32,3 +32,7 @@ consumer only needs the contract shapes. Use `@knolo/agents` when a host must
 issue or close a spawn.
 
 See [`docs/spawn.md`](../../docs/spawn.md) for the full contract.
+
+## License
+
+Apache-2.0. See [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

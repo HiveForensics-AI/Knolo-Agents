@@ -40,3 +40,7 @@ startTerminalRuntime<P>({
   themselves; no terminal library dependency.
 
 Tests: `test/tui/` and, with the launcher and sandbox, `test/node/tui/`.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

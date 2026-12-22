@@ -169,7 +169,7 @@ import {
 	SUBAGENT_DELIVERY_TYPE,
 	SUBAGENT_ENTRY_TYPE,
 } from "./subagents/journal.ts";
-import { digestSnapshot, digestWorkspace } from "./subagents/snapshot.ts";
+import { digestSnapshot, digestWorkspace, type Snapshot } from "./subagents/snapshot.ts";
 import { type SubagentTelemetryEvent, sanitizeSubagentTelemetry } from "./subagents/telemetry.ts";
 import {
 	applyReviewerSubmission,
@@ -1669,7 +1669,7 @@ export class AgentSession {
 				this._cwd,
 				createLocalBashOperations({ shellPath }),
 			);
-			const digest = await digestWorkspace(this._cwd);
+			const digest = await this._workspaceDigest();
 			if (result.cancelled || result.exitCode === undefined) {
 				this._ledger.markUnknown(criterionId, "verifier infrastructure failed");
 			} else {
@@ -1715,7 +1715,7 @@ export class AgentSession {
 
 	async requestFreshReview(): Promise<SubagentStatus | undefined> {
 		if (!this._goal || !this._ledger) return undefined;
-		const digest = await digestWorkspace(this._cwd);
+		const digest = await this._workspaceDigest();
 		const handle = await this.delegateSubagent({
 			callId: `review-${this._goal.revision}-${digest.slice(0, 12)}`,
 			role: "reviewer",
@@ -1781,12 +1781,57 @@ export class AgentSession {
 		});
 	}
 
-	private async _invalidateStaleEvidence(): Promise<void> {
+	private async _workspaceDigest(): Promise<string> {
+		return digestWorkspace(this._cwd);
+	}
+
+	private _reviewedDigest(record: { snapshotDigest?: string; snapshot?: Snapshot }): string | undefined {
+		return (
+			record.snapshotDigest ??
+			(record.snapshot && record.snapshot.files.size > 0 ? digestSnapshot(record.snapshot) : undefined)
+		);
+	}
+
+	private _reviewMatchesWorkspace(
+		record: { assignment: { goalRevision: number } },
+		reviewedDigest: string | undefined,
+		digest: string,
+	): boolean {
+		return Boolean(
+			this._goal &&
+				record.assignment.goalRevision === this._goal.revision &&
+				reviewedDigest &&
+				reviewedDigest === digest,
+		);
+	}
+
+	private _markReviewedIfCurrent(
+		record: { assignment: { goalRevision: number } },
+		reviewedDigest: string | undefined,
+		digest: string,
+	): void {
+		if (this._reviewMatchesWorkspace(record, reviewedDigest, digest) && this._goal) {
+			this._reviewedRevision = this._goal.revision;
+		}
+	}
+
+	private async _waitForManagedChildren(timeoutMs: number, started = Date.now()): Promise<boolean> {
+		while (this._coordinator?.pending() && !this._agentRunAbortRequested && Date.now() - started < timeoutMs) {
+			await this._coordinator.waitForChange(Math.max(1, timeoutMs - (Date.now() - started)));
+		}
+		if (this._agentRunAbortRequested) {
+			await this._drainManagedChildren();
+			return false;
+		}
+		return true;
+	}
+
+	private async _invalidateStaleEvidence(digest?: string): Promise<void> {
 		if (!this._ledger) return;
 		try {
-			const digest = await digestWorkspace(this._cwd);
-			const stale = this._ledger.list().some((row) => row.snapshotDigest && row.snapshotDigest !== digest);
-			this._ledger.invalidateIfDigestChanged(digest);
+			const current = digest ?? (await this._workspaceDigest());
+			const stale = this._ledger.list().some((row) => row.snapshotDigest && row.snapshotDigest !== current);
+			this._ledger.invalidateIfDigestChanged(current);
 			if (stale) this._reviewedRevision = 0;
 			this._persistLedger();
 		} catch {
@@ -1796,24 +1841,15 @@ export class AgentSession {
 		}
 	}
 
-	private async _applyDeliveredReviewer(): Promise<void> {
+	private async _applyDeliveredReviewer(digest?: string): Promise<void> {
 		if (!this._ledger || !this._coordinator) return;
-		const digest = await digestWorkspace(this._cwd).catch(() => "");
+		const current = digest ?? (await this._workspaceDigest().catch(() => ""));
 		for (const record of this._coordinator.records()) {
 			if (record.assignment.role !== "reviewer" || record.state !== "delivered") continue;
 			const appliedKey = `${record.assignment.taskId}:${record.assignment.attempt}`;
-			const reviewedDigest =
-				record.snapshotDigest ??
-				(record.snapshot && record.snapshot.files.size > 0 ? digestSnapshot(record.snapshot) : undefined);
+			const reviewedDigest = this._reviewedDigest(record);
 			if (this._appliedReviewers.has(appliedKey)) {
-				if (
-					this._goal &&
-					record.assignment.goalRevision === this._goal.revision &&
-					reviewedDigest &&
-					reviewedDigest === digest
-				) {
-					this._reviewedRevision = this._goal.revision;
-				}
+				this._markReviewedIfCurrent(record, reviewedDigest, current);
 				continue;
 			}
 			this._appliedReviewers.add(appliedKey);
@@ -1821,17 +1857,10 @@ export class AgentSession {
 				for (const criterion of record.assignment.criteria) {
 					this._ledger.markUnknown(criterion.id, "reviewer unavailable");
 				}
-				if (
-					this._goal &&
-					record.assignment.goalRevision === this._goal.revision &&
-					reviewedDigest &&
-					reviewedDigest === digest
-				) {
-					this._reviewedRevision = this._goal.revision;
-				}
+				this._markReviewedIfCurrent(record, reviewedDigest, current);
 				continue;
 			}
-			if (!reviewedDigest || reviewedDigest !== digest) {
+			if (!reviewedDigest || reviewedDigest !== current) {
 				for (const criterion of record.assignment.criteria) {
 					this._ledger.markUnknown(criterion.id, "review snapshot is stale");
 				}
@@ -1840,19 +1869,16 @@ export class AgentSession {
 			applyReviewerSubmission(
 				this._ledger,
 				record.outcome.report.findings,
-				digest,
+				current,
 				new Set(this._criterionChecks.keys()),
 			);
-			if (this._goal && record.assignment.goalRevision === this._goal.revision) {
-				this._reviewedRevision = this._goal.revision;
-			}
+			this._markReviewedIfCurrent(record, reviewedDigest, current);
 		}
 		this._persistLedger();
 	}
 
 	private async _runRegisteredChecks(): Promise<void> {
 		if (!this._ledger || this._criterionChecks.size === 0) return;
-		await this._invalidateStaleEvidence();
 		for (const [criterionId, command] of this._criterionChecks) {
 			const row = this._ledger.list().find((item) => item.id === criterionId);
 			if (!row || row.status === "passed" || row.status === "waived" || row.nextAction === "stop-repair") continue;
@@ -1890,9 +1916,10 @@ export class AgentSession {
 
 	private async _runManagedVerificationBoundary(): Promise<boolean> {
 		if (!this._subagentsEnabled() || !this._ledger || this._agentRunAbortRequested) return false;
-		await this._invalidateStaleEvidence();
+		const digest = await this._workspaceDigest().catch(() => undefined);
+		await this._invalidateStaleEvidence(digest);
 		if (this._agentRunAbortRequested) return false;
-		await this._applyDeliveredReviewer();
+		await this._applyDeliveredReviewer(digest ?? "");
 		await this._runRegisteredChecks();
 		const policy = this._coordinator?.reviewPolicy ?? this._subagentOptions?.review ?? "on-risk";
 		if (
@@ -1904,21 +1931,9 @@ export class AgentSession {
 			await this.requestFreshReview();
 			const timeoutMs = this._coordinator?.childTimeoutMs ?? 120_000;
 			const started = Date.now();
-			while (this._coordinator?.pending() && !this._agentRunAbortRequested && Date.now() - started < timeoutMs) {
-				await this._coordinator.waitForChange(Math.max(1, timeoutMs - (Date.now() - started)));
-			}
-			if (this._agentRunAbortRequested) {
-				await this._drainManagedChildren();
-				return false;
-			}
+			if (!(await this._waitForManagedChildren(timeoutMs, started))) return false;
 			if (await this._retryTransientProviderFailures()) {
-				while (this._coordinator?.pending() && !this._agentRunAbortRequested && Date.now() - started < timeoutMs) {
-					await this._coordinator.waitForChange(Math.max(1, timeoutMs - (Date.now() - started)));
-				}
-			}
-			if (this._agentRunAbortRequested) {
-				await this._drainManagedChildren();
-				return false;
+				if (!(await this._waitForManagedChildren(timeoutMs, started))) return false;
 			}
 			this._deliverReadySubagents();
 			await this._applyDeliveredReviewer();
@@ -3088,21 +3103,9 @@ export class AgentSession {
 			}
 			const timeoutMs = this._coordinator.childTimeoutMs;
 			const started = Date.now();
-			while (this._coordinator.pending() && !this._agentRunAbortRequested && Date.now() - started < timeoutMs) {
-				await this._coordinator.waitForChange(Math.max(1, timeoutMs - (Date.now() - started)));
-			}
-			if (this._agentRunAbortRequested) {
-				await this._drainManagedChildren();
-				return false;
-			}
+			if (!(await this._waitForManagedChildren(timeoutMs, started))) return false;
 			if (await this._retryTransientProviderFailures()) {
-				while (this._coordinator.pending() && !this._agentRunAbortRequested && Date.now() - started < timeoutMs) {
-					await this._coordinator.waitForChange(Math.max(1, timeoutMs - (Date.now() - started)));
-				}
-				if (this._agentRunAbortRequested) {
-					await this._drainManagedChildren();
-					return false;
-				}
+				if (!(await this._waitForManagedChildren(timeoutMs, started))) return false;
 			}
 		}
 		if (this._agentRunAbortRequested) return false;

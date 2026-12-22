@@ -137,3 +137,7 @@ The page-side extension points of this plugin and every other, with code: `knolo
 `knolo:target-api` ("9. Sessions and the agent thing", "Session defaults"), `knolo:things`. Related plugins:
 `knolo.transcript` (the conversation and composer), `knolo.subagents`, `knolo.harness` (the agents' runtime and things tools),
 `knolo.environments` (machines), `knolo.providers` (models), `knolo.coding` (the start screen and session frame).
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

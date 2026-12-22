@@ -100,3 +100,7 @@ boolean; `lock: true` withholds Edit while it is in force.
 `knolo:target-api` ("Built-in kinds an app makes", "Mentions"), `knolo:harness` ("Prompt sections"). Related plugins:
 `knolo.harness` (the prompt's other sections), `knolo.mentions` (`@`), `knolo.transcript` (the composer), `knolo.sessions` (where
 new sessions start), `knolo.environments` (machines and the machine rule).
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

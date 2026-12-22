@@ -18,3 +18,7 @@ part, the owner's only, opening the coding track where the owner left off, at on
 model provider, the track's first step adding one). Its own page contract (`@knolo/roam/v1/web/onboarding`) is the
 `ShowAround` chip; its contract (`@knolo/roam/v1/onboarding`) the app, the tracks and steps, the owner's
 progress (`Onboarding`) and its messages.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

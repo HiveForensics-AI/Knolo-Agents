@@ -130,3 +130,7 @@ Fixtures:
 - [`docs/architecture/icp-constraints-matrix.md`](../../docs/architecture/icp-constraints-matrix.md)
 - [`docs/architecture/icp-cost-guide.md`](../../docs/architecture/icp-cost-guide.md)
 - [`docs/architecture/icp-security-checklist.md`](../../docs/architecture/icp-security-checklist.md)
+
+## License
+
+Apache-2.0. See the repository [LICENSE](../../LICENSE).

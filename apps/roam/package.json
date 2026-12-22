@@ -2,6 +2,7 @@
 	"name": "@knolo/roam",
 	"version": "1.10.0",
 	"description": "Knolo Roam: one Knolo per person (the server, its command `knolo-roam`, and the API plugins import)",
+	"license": "Apache-2.0",
 	"type": "module",
 	"repository": {
 		"type": "git",

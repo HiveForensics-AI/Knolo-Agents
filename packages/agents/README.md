@@ -75,9 +75,9 @@ contracts, Cortex and ClaimGraph injection interfaces, multi-agent authority
 helpers, and an **ICP canister client** (`IcpAgentRuntimeClient` + candid-aligned
 DTOs). The ICP client does not hard-depend on `@dfinity/agent`; pass an actor
 built from your dfx declarations for live calls. See
-[`examples/icp-agent-canister/`](https://github.com/HiveForensics-AI/Knolo-Agents/tree/main/examples/icp-agent-canister)
+[`examples/icp-agent-canister/`](../../examples/icp-agent-canister/)
 and
-[architecture documentation](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/docs/architecture/README.md).
+[architecture documentation](../../docs/architecture/README.md).
 
 ## Development
 
@@ -87,8 +87,11 @@ pnpm --filter @knolo/agents check
 pnpm --filter @knolo/agents test
 ```
 
-## Status and license
+## Status
 
-This is the `0.4.0` release of the TypeScript surface; APIs may evolve before
-1.0. The optional `@knolo/core` peer is `^5.5.0`. The package is licensed under
-Apache License 2.0. See [LICENSE](LICENSE).
+This is the `0.4.0` release of the TypeScript surface. APIs may evolve before
+1.0. The optional `@knolo/core` peer is `^5.5.0`.
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE).

@@ -74,3 +74,7 @@ process.exitCode = await terminal.exited;
   sandbox does; each still reaches the sandbox, so an app that handles Ctrl-C itself works as before.
 
 Tests: `test/node/tui/` (the launcher and sandbox ones under `CHORD_TUI_NODE` or `node26`; skipped without).
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

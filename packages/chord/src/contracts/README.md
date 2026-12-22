@@ -159,3 +159,7 @@ Rules:
   result }`, `{ keyed }`, `{ event }`): a contract without keyed or event members keeps its fingerprint. A remote
   contract's ticks are `ticks: [{ name, gives }]` beside its members (`ticksNormal`), labels left out.
 - Nothing in L1 is frozen: Chord-owned data is immutable by convention.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

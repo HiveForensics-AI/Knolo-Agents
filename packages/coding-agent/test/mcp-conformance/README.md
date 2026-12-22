@@ -45,3 +45,7 @@ node packages/coding-agent/test/mcp-conformance/run.ts --update-baseline
 - `sep-2322-client-request-state` (2026-07-28): the scenario asks for input with `elicitation/create`, which knolo does not support, so the checks of retried requests fail. knolo-mcp's tests cover the retries with `roots/list`.
 - `auth/resource-mismatch`, `auth/iss-supported-missing`, `auth/iss-wrong-issuer`, `auth/iss-unexpected`, `auth/iss-normalized`, `auth/metadata-issuer-mismatch` (2026-07-28): `knolo-client` fails by design; knolo refuses the sign-in, which these scenarios check.
 - `auth/authorization-server-migration` (2026-07-28): knolo does not register again when the protected resource names a new authorization server (SEP-2352).
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

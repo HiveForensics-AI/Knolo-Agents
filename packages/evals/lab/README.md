@@ -78,3 +78,7 @@ set with `--presentation`; `extension.ts` describes each: `declared` (default, k
 `catalog/<server>.json` holds the tool lists of 42 public MCP servers (1,230 tools): each server's name, its
 `initialize` instructions and its `tools/list`, collected by starting each server with dummy credentials. `radius`
 is Radius's public OpenAPI projected the way its MCP gateway does. `LAB_CATALOG_DIR` points `catalog.ts` elsewhere.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

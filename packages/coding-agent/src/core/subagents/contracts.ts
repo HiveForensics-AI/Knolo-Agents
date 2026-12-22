@@ -71,6 +71,15 @@ export function parseAssignment(value: unknown): Assignment {
 	return result.value;
 }
 
+export function subagentInputKey(input: { role: string; question: string; criteria: unknown; scope: unknown }): string {
+	return JSON.stringify({
+		role: input.role,
+		question: input.question,
+		criteria: input.criteria,
+		scope: input.scope,
+	});
+}
+
 export function parseSubmission(value: unknown): Submission {
 	const bytes = Buffer.byteLength(JSON.stringify(value), "utf8");
 	if (bytes > SUBAGENT_LIMITS.maxSubmissionBytes) {

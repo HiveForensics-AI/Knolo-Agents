@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { StreamFn } from "@knolo/agent-core";
 import type { Model } from "@knolo/ai";
 import { type ChildClock, type ChildRunner, type ChildUsage, runManagedChild } from "./child.ts";
-import type { Assignment, AttemptOutcome, Criterion, Role } from "./contracts.ts";
+import { type Assignment, type AttemptOutcome, type Criterion, type Role, subagentInputKey } from "./contracts.ts";
 import { captureSnapshot, digestSnapshot, type Snapshot } from "./snapshot.ts";
 
 export type SubagentOptions = {
@@ -117,6 +117,7 @@ export class SubagentCoordinator {
 	private admissionOpen = true;
 	private listeners = 0;
 	private waiters: Array<() => void> = [];
+	private drainWaiters: Array<() => void> = [];
 
 	constructor(options: SubagentOptions, deps: CoordinatorDeps, host?: SubagentOptions) {
 		this.options = normalizeSubagentOptions(options, host);
@@ -167,12 +168,7 @@ export class SubagentCoordinator {
 		if (!this.options.enabled || !this.admissionOpen) {
 			throw Object.assign(new Error("Managed subagents are disabled"), { code: "disabled" });
 		}
-		const inputKey = JSON.stringify({
-			role: request.role,
-			question: request.question,
-			criteria: request.criteria,
-			scope: request.scope,
-		});
+		const inputKey = subagentInputKey(request);
 		const existing = [...this.attempts.values()].find((attempt) => attempt.callId === request.callId);
 		if (existing) {
 			if (existing.inputKey !== inputKey) {
@@ -180,12 +176,7 @@ export class SubagentCoordinator {
 			}
 			return this.status().find((item) => item.taskId === existing.assignment.taskId)!;
 		}
-		if (this.attemptsThisRun >= this.options.maxAttempts) {
-			throw Object.assign(new Error("Child attempt limit reached"), { code: "budget" });
-		}
-		if (this.running + this.queue.length + this.admitting >= this.options.maxActive + this.options.maxQueued) {
-			throw Object.assign(new Error("Subagent queue is full"), { code: "capacity" });
-		}
+		this.assertCapacity();
 
 		this.reserveParentBudget();
 		this.attemptsThisRun += 1;
@@ -230,6 +221,7 @@ export class SubagentCoordinator {
 			throw error;
 		} finally {
 			this.admitting -= 1;
+			this.notifyDrain();
 		}
 	}
 
@@ -242,12 +234,7 @@ export class SubagentCoordinator {
 		if (record.state !== "failed") {
 			throw Object.assign(new Error("Only a failed attempt can be retried"), { code: "conflict" });
 		}
-		if (this.attemptsThisRun >= this.options.maxAttempts) {
-			throw Object.assign(new Error("Child attempt limit reached"), { code: "budget" });
-		}
-		if (this.running + this.queue.length + this.admitting >= this.options.maxActive + this.options.maxQueued) {
-			throw Object.assign(new Error("Subagent queue is full"), { code: "capacity" });
-		}
+		this.assertCapacity();
 		this.reserveParentBudget();
 		this.attemptsThisRun += 1;
 		this.admitting += 1;
@@ -303,6 +290,7 @@ export class SubagentCoordinator {
 			throw error;
 		} finally {
 			this.admitting -= 1;
+			this.notifyDrain();
 		}
 	}
 
@@ -419,7 +407,13 @@ export class SubagentCoordinator {
 		}
 		this.notify();
 		while (this.running > 0 || this.admitting > 0) {
-			await new Promise((resolve) => setTimeout(resolve, 5));
+			await new Promise<void>((resolve) => {
+				if (this.running === 0 && this.admitting === 0) {
+					resolve();
+					return;
+				}
+				this.drainWaiters.push(resolve);
+			});
 		}
 	}
 
@@ -504,7 +498,6 @@ export class SubagentCoordinator {
 				record.state = "cancelled";
 				record.reason = "cancelled";
 			} else if (outcome.kind === "reported") {
-				record.state = "checking";
 				record.state = "ready";
 			} else {
 				record.state = "failed";
@@ -532,8 +525,24 @@ export class SubagentCoordinator {
 		}
 	}
 
+	private assertCapacity(): void {
+		if (this.attemptsThisRun >= this.options.maxAttempts) {
+			throw Object.assign(new Error("Child attempt limit reached"), { code: "budget" });
+		}
+		if (this.running + this.queue.length + this.admitting >= this.options.maxActive + this.options.maxQueued) {
+			throw Object.assign(new Error("Subagent queue is full"), { code: "capacity" });
+		}
+	}
+
 	private notify(): void {
 		const waiters = this.waiters.splice(0);
+		for (const waiter of waiters) waiter();
+		this.notifyDrain();
+	}
+
+	private notifyDrain(): void {
+		if (this.running > 0 || this.admitting > 0) return;
+		const waiters = this.drainWaiters.splice(0);
 		for (const waiter of waiters) waiter();
 	}
 }

@@ -107,3 +107,7 @@ Rules:
   kept once nobody follows). `WritableSource` is the writable, its owner (`WritableOwner`) the attempt's context and
   seal check, let go when the attempt ends; `ref.state` (`host/`) is a plain `NativeSource` giving each state to its
   own watches.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).
