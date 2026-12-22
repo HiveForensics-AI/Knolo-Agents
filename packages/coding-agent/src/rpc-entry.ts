@@ -5,7 +5,7 @@ import { main } from "./main.ts";
 
 process.title = `${APP_NAME}-rpc`;
 process.env.KNOLO_CODING_AGENT = "true";
-process.env.AI_AGENT = "knolo";
+process.env.AI_AGENT = "knolo-agent";
 process.emitWarning = (() => {}) as typeof process.emitWarning;
 
 configureHttpDispatcher();

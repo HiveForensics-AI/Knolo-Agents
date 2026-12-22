@@ -5,8 +5,8 @@
  * They provide a unified system for extensions, custom tools, commands, and more.
  *
  * By default, extension files are discovered from:
- * - ~/.knolo/agent/extensions/
- * - <cwd>/.knolo/extensions/
+ * - ~/.knolo-agent/agent/extensions/
+ * - <cwd>/.knolo-agent/extensions/
  * - Paths specified in settings.json "extensions" array
  *
  * An extension is a TypeScript file that exports a default function:

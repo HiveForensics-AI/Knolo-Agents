@@ -75,7 +75,7 @@ type Folder = { readonly path: string; readonly source: TemplateSource };
 async function foldersOf({ env, home, folder }: Where, context: Context): Promise<readonly Folder[]> {
 	const join = async (parts: string[]) => answered(await env.joinPath(parts, context));
 	return [
-		{ path: await join([folder, ".knolo", "prompts"]), source: "project" },
+		{ path: await join([folder, ".knolo-agent", "prompts"]), source: "project" },
 		{ path: await join([home, ".config", "knolo", "prompts"]), source: "user" },
 	];
 }

@@ -37,7 +37,7 @@ const loader = new DefaultResourceLoader({
 });
 await loader.reload();
 
-// Discover all skills from cwd/.knolo/skills, ~/.knolo/agent/skills, etc.
+// Discover all skills from cwd/.knolo-agent/skills, ~/.knolo-agent/agent/skills, etc.
 const { skills: allSkills, diagnostics } = loader.getSkills();
 console.log(
 	"Discovered skills:",

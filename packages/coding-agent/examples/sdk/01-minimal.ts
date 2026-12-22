@@ -2,7 +2,7 @@
  * Minimal SDK Usage
  *
  * Uses all defaults: discovers skills, extensions, tools, context files
- * from cwd and ~/.knolo/agent. Model chosen from settings or first available.
+ * from cwd and ~/.knolo-agent/agent. Model chosen from settings or first available.
  */
 
 import { createAgentSession } from "@knolo/agent";

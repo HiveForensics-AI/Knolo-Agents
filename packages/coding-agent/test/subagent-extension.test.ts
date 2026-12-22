@@ -453,7 +453,7 @@ describe("subagent example extension", () => {
 		});
 	});
 
-	describe("knolo invocation", () => {
+	describe("knolo-agent invocation", () => {
 		it("does not pass a Windows Bun virtual entry path to the child", async () => {
 			// Inside a Windows Bun-compiled binary, argv[1] is "B:/~BUN/root/knolo.exe" and
 			// fs.existsSync() reports it as present. Recreate that relative path under the
@@ -461,11 +461,11 @@ describe("subagent example extension", () => {
 			const virtualScript = "B:/~BUN/root/knolo.exe";
 			mkdirSync(join(tempDir, "B:", "~BUN", "root"), { recursive: true });
 			writeFileSync(join(tempDir, virtualScript), readFileSync(SUBAGENT_FIXTURE_PATH));
-			// The test runs under node, so the fallback spawns "knolo" from PATH.
+			// The test runs under node, so the fallback spawns "knolo-agent" from PATH.
 			const binDir = join(tempDir, "bin");
 			mkdirSync(binDir);
 			writeFileSync(
-				join(binDir, "knolo"),
+				join(binDir, "knolo-agent"),
 				`#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(SUBAGENT_FIXTURE_PATH)} "$@"\n`,
 				{ mode: 0o755 },
 			);

@@ -180,7 +180,7 @@ from an in-memory data URL. Worker stdout/stderr are captured and discarded. Hea
 worker environment-data/BroadcastChannel access, parentPort exposure and process-signaling/report controls are also
 disabled. The entire worker fs/fs-promises function facade is closed: inherited numeric descriptors must not read
 stdin or bypass stdout/stderr capture. Permission drops still protect JSON/require/file module loading.
-Keybindings, theme and display settings are the visitor's own: the launcher reads knolo's `~/.knolo/agent/keybindings.json`,
+Keybindings, theme and display settings are the visitor's own: the launcher reads knolo's `~/.knolo-agent/agent/keybindings.json`,
 `settings.json` and `themes/*.json` plus `~/.knolo/p2-tui/prefs.json`, validates a whitelisted subset and posts it to the
 worker as data (no paths, env or commands); the server's `TuiPreferences` (`<P2_DATA_DIR>/tui.json`) only supplies
 defaults below them and never privileged bindings. The worker never reads files. Clipboard writes, opening URLs, downloads,

@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 #
-# Migrate sessions from ~/.knolo/agent/*.jsonl to proper session directories.
+# Migrate sessions from ~/.knolo-agent/agent/*.jsonl to proper session directories.
 # This fixes sessions created by the bug in v0.30.0 where sessions were
-# saved to ~/.knolo/agent/ instead of ~/.knolo/agent/sessions/<encoded-cwd>/.
+# saved to ~/.knolo-agent/agent/ instead of ~/.knolo-agent/agent/sessions/<encoded-cwd>/.
 #
 # Usage: ./migrate-sessions.sh [--dry-run]
 #
 
 set -e
 
-AGENT_DIR="${KNOLO_AGENT_DIR:-$HOME/.knolo/agent}"
+AGENT_DIR="${KNOLO_AGENT_DIR:-$HOME/.knolo-agent/agent}"
 DRY_RUN=false
 
 if [[ "$1" == "--dry-run" ]]; then

@@ -1,12 +1,12 @@
 # Knolo Agents
 
 This repository contains Knolo Agent, the terminal coding agent invoked as
-`knolo`, and Knolo Spawn, the contract a parent agent uses to delegate one
+`knolo-agent`, and Knolo Spawn, the contract a parent agent uses to delegate one
 bounded task.
 
 Knolo Agent is the complete harness. It inspects files, runs commands, edits
 content, and works through multi-step tasks from a working folder. Configuration
-lives in `.knolo`. The CLI package is `@knolo/agent`.
+lives in `.knolo-agent`. The CLI package is `@knolo/agent`.
 
 Knolo Spawn is how a parent agent delegates one bounded task. The parent keeps
 its model, its tools, and its credentials. Knolo issues an inert envelope —
@@ -22,7 +22,7 @@ workspace.
 
 | Artifact | Role | Published |
 | --- | --- | --- |
-| `knolo` / `@knolo/agent` | Terminal coding agent CLI | workspace (`1.10.0`) |
+| `knolo-agent` / `@knolo/agent` | Terminal coding agent CLI | workspace (`1.10.0`) |
 | `@knolo/agent-core` | TypeScript agent loop | workspace |
 | `@knolo/ai` | Model providers for Knolo Agent | workspace (`1.10.0`) |
 | `@knolo/roam` | Knolo Roam server, command `knolo-roam` | workspace (`1.10.0`) |
@@ -75,10 +75,10 @@ session:
 ```bash
 npm install -g --ignore-scripts @knolo/agent
 cd /path/to/project
-knolo
+knolo-agent
 ```
 
-Knolo Agent needs Node.js 22.19 or newer. User configuration lives in `.knolo`.
+Knolo Agent needs Node.js 22.19 or newer. User configuration lives in `.knolo-agent`.
 The package is `@knolo/agent`. `@knolo/agents` is the Spawn runtime, not the CLI.
 
 Use Knolo Agent interactively, in print or JSON mode, over RPC, or through the
@@ -92,7 +92,7 @@ See the [Knolo Agent docs](packages/coding-agent/docs/index.md) and
 
 ```bash
 npm install -g --ignore-scripts @knolo/agent
-knolo --version
+knolo-agent --version
 ```
 
 From a checkout of this repository:
@@ -210,7 +210,7 @@ job queues, and application data layers to the host.
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
-│  Knolo Agent (`knolo`)                                           │
+│  Knolo Agent (`knolo-agent`)                                           │
 │  session · tools · working folder · configured model provider    │
 └────────────────────────────┬─────────────────────────────────────┘
                              │ optional parent delegation
@@ -227,7 +227,7 @@ job queues, and application data layers to the host.
 
 | Layer | Responsibility |
 | --- | --- |
-| `knolo` / `@knolo/agent` | Terminal coding agent: session, tools, compaction, and resume from a working folder. |
+| `knolo-agent` / `@knolo/agent` | Terminal coding agent: session, tools, compaction, and resume from a working folder. |
 | `knolo-agent-core` | Portable contracts, including spawn envelopes and receipts, graph/state validation, policy types, events, replay, checkpoints, pack declarations, handoffs, HITL. |
 | `knolo-agent` | Native Rust scheduler, host effect boundaries, policy enforcement, pack loading, Cortex/ClaimGraph injection, durable runtime integrations. |
 | `knolo-agent-wasm` | Small versioned JSON/WASM protocol adapter for embedding portable contracts. Not a full host. |
@@ -760,7 +760,7 @@ More context: [examples/README.md](https://github.com/HiveForensics-AI/Knolo-Age
 │   ├── knolo-agent-wasm/     # JSON/WASM protocol adapter
 │   └── knolo-agent-icp/      # ICP canister host
 ├── packages/
-│   ├── coding-agent/         # @knolo/agent, the knolo CLI
+│   ├── coding-agent/         # @knolo/agent, the knolo-agent CLI
 │   ├── agent/                # @knolo/agent-core
 │   ├── ai/                   # @knolo/ai
 │   ├── agents/               # @knolo/agents Spawn runtime
@@ -889,7 +889,7 @@ This tree cuts `@knolo/agent` **1.10.0**, `@knolo/agents` **0.4.0**, and `knolo-
 
 **Solid today**
 
-- Knolo Agent CLI (`knolo`, package `@knolo/agent`) for interactive, print, JSON, and RPC use
+- Knolo Agent CLI (`knolo-agent`, package `@knolo/agent`) for interactive, print, JSON, and RPC use
 - Knolo Roam (`@knolo/roam`, command `knolo-roam`)
 - Knolo Spawn envelopes and receipts (`issueSpawn`, `closeSpawn`, Rust validation, `knolo.spawn` / `knolo.close`)
 - Rust authoritative runtime with pack-constrained policy

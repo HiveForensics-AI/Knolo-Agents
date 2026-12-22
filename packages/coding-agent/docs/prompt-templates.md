@@ -6,7 +6,7 @@ A template can accept arguments and appear in command completion. Knolo Agent ca
 
 ## Create a template
 
-Create `~/.knolo/agent/prompts/review.md`:
+Create `~/.knolo-agent/agent/prompts/review.md`:
 
 ```markdown
 ---

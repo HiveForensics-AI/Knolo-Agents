@@ -111,7 +111,7 @@ If CJK IME candidates do not follow Knolo's text cursor in WSL, show the hardwar
 
 ```bash
 export KNOLO_HARDWARE_CURSOR=1
-knolo
+knolo-agent
 ```
 
 You can instead set `showHardwareCursor` to `true` in Knolo Agent settings.
@@ -204,7 +204,7 @@ If an IME candidate window does not follow the text cursor, show the hardware cu
 
 ```bash
 export KNOLO_HARDWARE_CURSOR=1
-knolo
+knolo-agent
 ```
 
 ## Override detected capabilities
@@ -265,16 +265,16 @@ Reports never contain prompts or model output. Knolo Agent sends them only after
 
 Knolo Agent tells the terminal how to bring the session back after the terminal restarts, with the [Program Resume Protocol (OSC 7577)](https://www.superlogical.com/rex/docs/build/program-resume). Terminals that support it set `OSC7577_TOKEN` in the environment; Knolo Agent reports only when it is set.
 
-The command contains everything needed to resume the session, because the terminal runs it without Knolo's environment: the session ID (or the file path for a session opened from outside the session directory), `--agent-dir` and `--session-dir` when those folders are not the default, and the restriction and resource flags Knolo Agent was started with, as typed (tools, extensions, skills, prompt templates, themes, context files, system prompts, project trust, `--models`). For example, `knolo --session <id> -t read,grep`. The terminal runs it in the session's directory. Other flags are left out, because the session keeps its model, thinking level, and name. The command Knolo Agent prints when you quit is the same without the repeated flags.
+The command contains everything needed to resume the session, because the terminal runs it without Knolo's environment: the session ID (or the file path for a session opened from outside the session directory), `--agent-dir` and `--session-dir` when those folders are not the default, and the restriction and resource flags Knolo Agent was started with, as typed (tools, extensions, skills, prompt templates, themes, context files, system prompts, project trust, `--models`). For example, `knolo-agent --session <id> -t read,grep`. The terminal runs it in the session's directory. Other flags are left out, because the session keeps its model, thinking level, and name. The command Knolo Agent prints when you quit is the same without the repeated flags.
 
 Knolo Agent updates the command when you start, resume, or fork a session, and once a new session has its first message. It removes the command while a new session has no messages, when you quit (`Ctrl+D`, `Ctrl+C` twice, `/quit`), and, if Knolo Agent was started with flags, when you open a session from another directory, because relative paths in the flags would point elsewhere. When the terminal closes or restarts and ends Knolo Agent, Knolo Agent leaves the command in place, so the terminal can resume it.
 
 The terminal resumes a command only if a rule trusts it. Rex rules with a `flags` table do not work for Knolo Agent yet (Node overwrites the command line Rex checks them against), so add one rule per flag combination you use, with the flags in the order you type them. In Rex's `init.lua`:
 
 ```lua
--- One rule per command: the words after `knolo`, as Knolo Agent reports them.
+-- One rule per command: the words after `knolo-agent`, as Knolo Agent reports them.
 local function trust_pi(name, ...)
-	rex.set("resume.trust.pi_" .. name, { command = { "knolo", ... } })
+	rex.set("resume.trust.pi_" .. name, { command = { "knolo-agent", ... } })
 end
 
 local id = rex.match.uuid
@@ -282,7 +282,7 @@ trust_pi("plain", "--session", id)
 trust_pi("readonly", "--session", id, "-t", "read,grep,find,ls")
 trust_pi("readonly_noext", "--session", id, "-t", "read,grep,find,ls", "--no-extensions")
 -- A separate profile set with KNOLO_CODING_AGENT_DIR and KNOLO_CODING_AGENT_SESSION_DIR: absolute paths, before --session
-trust_pi("work", "--agent-dir", "/home/you/.knolo/work/agent", "--session-dir", "/home/you/.knolo/work/agent/sessions", "--session", id)
+trust_pi("work", "--agent-dir", "/home/you/.knolo-agent/work/agent", "--session-dir", "/home/you/.knolo-agent/work/agent/sessions", "--session", id)
 ```
 
 A Knolo Agent started with a combination no rule lists comes back as a plain shell, not without its flags.

@@ -2,20 +2,20 @@
 
 # Command Line
 
-This page documents Knolo's built-in command-line commands and options. Run `knolo --help` or append `--help` to a command for the exact interface in your installed version. The top-level help also includes options registered by loaded extensions.
+This page documents Knolo's built-in command-line commands and options. Run `knolo-agent --help` or append `--help` to a command for the exact interface in your installed version. The top-level help also includes options registered by loaded extensions.
 
 ```sh
-knolo [options] [--] [@files...] [messages...]
-knolo install <source> [options]
-knolo remove <source> [options]
-knolo uninstall <source> [options]
-knolo update [target] [options]
-knolo list
-knolo config [options]
-knolo auth login <provider> [--api-key] [--no-browser]
-knolo auth logout <provider>
-knolo auth <check|print-api-key|print-bearer-token> [options]
-knolo mcp <add|remove|list|login|logout> [options]
+knolo-agent [options] [--] [@files...] [messages...]
+knolo-agent install <source> [options]
+knolo-agent remove <source> [options]
+knolo-agent uninstall <source> [options]
+knolo-agent update [target] [options]
+knolo-agent list
+knolo-agent config [options]
+knolo-agent auth login <provider> [--api-key] [--no-browser]
+knolo-agent auth logout <provider>
+knolo-agent auth <check|print-api-key|print-bearer-token> [options]
+knolo-agent mcp <add|remove|list|login|logout> [options]
 ```
 
 <a id="modes"></a>
@@ -23,10 +23,10 @@ knolo mcp <add|remove|list|login|logout> [options]
 ## Invocation and output
 
 ```sh
-knolo
-knolo --print "Summarize this repository"
-git diff | knolo --print "Review this change"
-knolo --mode json "Inspect this repository" > events.jsonl
+knolo-agent
+knolo-agent --print "Summarize this repository"
+git diff | knolo-agent --print "Review this change"
+knolo-agent --mode json "Inspect this repository" > events.jsonl
 ```
 
 With terminal stdin and stdout, Knolo Agent opens the terminal UI unless `--print`, `--mode json`, or `--mode rpc` selects another interface. When either stream is redirected and neither JSON nor RPC mode is selected, Knolo Agent uses print mode. See [CLI Integration](cli-integration.md) for choosing between interactive, print, JSON, RPC, and SDK integration.
@@ -57,7 +57,7 @@ RPC mode rejects `@file` arguments. JSON and RPC modes reserve stdout for protoc
 ## Models
 
 ```sh
-knolo --model sonnet:high
+knolo-agent --model sonnet:high
 ```
 
 See [Choose a Model](models.md) for model selection and [Providers](providers.md) for credentials.
@@ -80,7 +80,7 @@ See [Choose a Model](models.md) for model selection and [Providers](providers.md
 ## Sessions
 
 ```sh
-knolo --continue
+knolo-agent --continue
 ```
 
 See [Sessions and Context](sessions.md) for resuming, forking, naming, and storing sessions.
@@ -98,7 +98,7 @@ See [Sessions and Context](sessions.md) for resuming, forking, naming, and stori
 - `--session-dir <dir>`<br>
   Overrides storage and lookup. It takes precedence over `KNOLO_CODING_AGENT_SESSION_DIR` and the `sessionDir` setting.
 - `--agent-dir <dir>`<br>
-  Uses `<dir>` as the config directory (settings, auth, models, resources, and the default session storage) instead of `~/.knolo/agent`. It takes precedence over `KNOLO_CODING_AGENT_DIR` and is passed on to processes Knolo Agent starts. Works with subcommands too, such as `knolo --agent-dir <dir> install <source>`.
+  Uses `<dir>` as the config directory (settings, auth, models, resources, and the default session storage) instead of `~/.knolo-agent/agent`. It takes precedence over `KNOLO_CODING_AGENT_DIR` and is passed on to processes Knolo Agent starts. Works with subcommands too, such as `knolo-agent --agent-dir <dir> install <source>`.
 - `--no-session`<br>
   Uses an in-memory session that is not persisted.
 - `-n`, `--name <name>`<br>
@@ -115,7 +115,7 @@ Constraints:
 ## Tools
 
 ```sh
-knolo --tools read,grep,find,ls --print "Review this project"
+knolo-agent --tools read,grep,find,ls --print "Review this project"
 ```
 
 See [Settings](settings.md#tools) for configuring the default tool selection.
@@ -129,14 +129,14 @@ See [Settings](settings.md#tools) for configuring the default tool selection.
 - `-nt`, `--no-tools`<br>
   Starts with all built-in, extension, custom, and MCP tools disabled.
 
-Default enabled tools are `read`, `bash`, `edit`, and `write`, unless `defaultTools` changes them. `--tools` with plain names replaces the whole selection, so name every tool you want. Like `defaultTools`, it also accepts a list of only `+name` and `-name` entries, which adds tools to or removes them from the default selection: `knolo --tools +codemode,-write` keeps the other default tools, enables `codemode`, and disables `write`. These entries take exact tool names, not `*` patterns; use `--exclude-tools` to disable tools by pattern. Plain names and `+name`/`-name` entries cannot be mixed. `/reload` enables tools newly added to `defaultTools`, but a tool removed with `-name` stays removed.
+Default enabled tools are `read`, `bash`, `edit`, and `write`, unless `defaultTools` changes them. `--tools` with plain names replaces the whole selection, so name every tool you want. Like `defaultTools`, it also accepts a list of only `+name` and `-name` entries, which adds tools to or removes them from the default selection: `knolo-agent --tools +codemode,-write` keeps the other default tools, enables `codemode`, and disables `write`. These entries take exact tool names, not `*` patterns; use `--exclude-tools` to disable tools by pattern. Plain names and `+name`/`-name` entries cannot be mixed. `/reload` enables tools newly added to `defaultTools`, but a tool removed with `-name` stays removed.
 
 <a id="mcp-tools"></a>
 
-`--tools` selects the tools declared to the model. It does not remove MCP tools, whose reach is set by their [exposure](mcp.md#control-tool-exposure): `knolo --tools read,codemode` keeps every MCP tool callable from codemode scripts. An MCP tool that no entry names or matches is never declared directly, whatever its exposure; only `tool_search`, if listed, can load it. Once an entry starts with `mcp__`, `--tools` filters MCP tools too, so this keeps only the tools of the `radius` server:
+`--tools` selects the tools declared to the model. It does not remove MCP tools, whose reach is set by their [exposure](mcp.md#control-tool-exposure): `knolo-agent --tools read,codemode` keeps every MCP tool callable from codemode scripts. An MCP tool that no entry names or matches is never declared directly, whatever its exposure; only `tool_search`, if listed, can load it. Once an entry starts with `mcp__`, `--tools` filters MCP tools too, so this keeps only the tools of the `radius` server:
 
 ```sh
-knolo --tools read,bash,codemode,'mcp__radius__*'
+knolo-agent --tools read,bash,codemode,'mcp__radius__*'
 ```
 
 The MCP resource tools (`list_mcp_resources`, `list_mcp_resource_templates`, `read_mcp_resource`) count as MCP tools. To remove MCP tools, use `--exclude-tools 'mcp__*'` or [`--no-mcp`](#resource-options).
@@ -161,7 +161,7 @@ Built-in extensions add two more tools. They are off by default; the MCP extensi
 
 ### Enable codemode
 
-To turn on `codemode` for every session, add it to the default tools in `~/.knolo/agent/settings.json` or a project's `.knolo/settings.json`:
+To turn on `codemode` for every session, add it to the default tools in `~/.knolo-agent/agent/settings.json` or a project's `.knolo-agent/settings.json`:
 
 ```json
 {
@@ -172,7 +172,7 @@ To turn on `codemode` for every session, add it to the default tools in `~/.knol
 This keeps `read`, `bash`, `edit`, and `write` and adds `codemode`. For one invocation, add it with `--tools`:
 
 ```sh
-knolo --tools +codemode
+knolo-agent --tools +codemode
 ```
 
 Codemode is useful without MCP: scripts can run several tool calls in parallel, filter large output before it reaches the model, call decision models such as TypeSafe's Jev through `models.classify()` (see [Use decision models](models.md#use-decision-models)), and generate images through `models.generateImages()` (see [Use image models](models.md#use-image-models)).
@@ -190,7 +190,7 @@ Scripts run in a QuickJS sandbox and reach the other tools through `tools.<name>
 ## Resources
 
 ```sh
-knolo --extension ./review.ts
+knolo-agent --extension ./review.ts
 ```
 
 See [Configuration](configuration.md) for conventional directories and project trust, [Settings](settings.md#resources) for configured paths, and [Knolo Agent Packages](packages.md) for package sources.
@@ -198,7 +198,7 @@ See [Configuration](configuration.md) for conventional directories and project t
 - `-e`, `--extension <path>`<br>
   Loads an extension file or directory, or a built-in extension such as `builtin:mcp`, and is repeatable.
 - `-ne`, `--no-extensions`<br>
-  Disables discovered, configured, and built-in extensions. Explicit `-e` paths still load, so `knolo -ne -e builtin:mcp` keeps only the built-in MCP support.
+  Disables discovered, configured, and built-in extensions. Explicit `-e` paths still load, so `knolo-agent -ne -e builtin:mcp` keeps only the built-in MCP support.
 - `--no-mcp`<br>
   Disables the built-in MCP support for this run: no servers connect, and there are no MCP tools or `/mcp`. It does not affect an extension that replaces the built-in MCP support.
 - `--skill <path>`<br>
@@ -225,7 +225,7 @@ Resource paths apply only to the current process. Relative paths resolve from th
 ## Prompts and process
 
 ```sh
-knolo --append-system-prompt ./instructions.md
+knolo-agent --append-system-prompt ./instructions.md
 ```
 
 See [Configuration](configuration.md) for saved configuration, [Security](security.md#understand-project-trust) for project trust, and [Environment Variables](environment-variables.md) for process controls.
@@ -254,7 +254,7 @@ Extensions may register additional long-form options. Unknown short options are 
 ## Package commands
 
 ```sh
-knolo install npm:@scope/package
+knolo-agent install npm:@scope/package
 ```
 
 See [Knolo Agent Packages](packages.md) for source formats, filtering, installation, and project scope.
@@ -263,71 +263,71 @@ See [Knolo Agent Packages](packages.md) for source formats, filtering, installat
 
 | Task | Command |
 |---|---|
-| Install a package | `knolo install <source>` |
-| List configured packages | `knolo list` |
-| Remove a package and its settings entry | `knolo remove <source>` |
-| Configure which package resources load | `knolo config` |
+| Install a package | `knolo-agent install <source>` |
+| List configured packages | `knolo-agent list` |
+| Remove a package and its settings entry | `knolo-agent remove <source>` |
+| Configure which package resources load | `knolo-agent config` |
 
 Add `--local` or `-l` to `install`, `remove`, `uninstall`, or `config` to use project settings instead of global settings.
 
 ### Update Knolo Agent or packages
 
-Running `knolo update` without a target updates Knolo Agent itself.
+Running `knolo-agent update` without a target updates Knolo Agent itself.
 
 | Task | Command |
 |---|---|
-| Update Knolo Agent | `knolo update` |
-| Update all installed packages | `knolo update --extensions` |
-| Update one installed package | `knolo update <source>` |
-| Refresh model catalogs | `knolo update --models` |
-| Update Knolo Agent and all installed packages | `knolo update --all` |
+| Update Knolo Agent | `knolo-agent update` |
+| Update all installed packages | `knolo-agent update --extensions` |
+| Update one installed package | `knolo-agent update <source>` |
+| Refresh model catalogs | `knolo-agent update --models` |
+| Update Knolo Agent and all installed packages | `knolo-agent update --all` |
 
 Add `--force` to reinstall Knolo Agent when the selected update includes Knolo Agent.
 
-`knolo update` cannot update Knolo Agent when another package manager provides it, such as Nix. Update Knolo Agent with that package manager, for example `nix profile upgrade knolo`. Package and model catalog updates still work.
+`knolo-agent update` cannot update Knolo Agent when another package manager provides it, such as Nix. Update Knolo Agent with that package manager, for example `nix profile upgrade knolo-agent`. Package and model catalog updates still work.
 
 #### Custom update command
 
-If a wrapper or another package manager provides Knolo Agent, set `KNOLO_SELF_UPDATE_COMMAND` so `knolo update` runs its update command:
+If a wrapper or another package manager provides Knolo Agent, set `KNOLO_SELF_UPDATE_COMMAND` so `knolo-agent update` runs its update command:
 
 ```sh
 export KNOLO_SELF_UPDATE_COMMAND="mise use -g npm:{packageName}@{version}"
 ```
 
-`knolo update` runs it only when Knolo Agents has a newer release, replacing `{packageName}`, `{version}`, and `{installSpec}` (`{packageName}@{version}`) with that release. The value is split on spaces. For arguments with spaces, use the `selfUpdateCommand` setting in `~/.knolo/agent/settings.json` instead, an argv array such as `["nix", "profile", "upgrade", "knolo"]`.
+`knolo-agent update` runs it only when Knolo Agents has a newer release, replacing `{packageName}`, `{version}`, and `{installSpec}` (`{packageName}@{version}`) with that release. The value is split on spaces. For arguments with spaces, use the `selfUpdateCommand` setting in `~/.knolo-agent/agent/settings.json` instead, an argv array such as `["nix", "profile", "upgrade", "knolo-agent"]`.
 
 ### Aliases and command options
 
-- `knolo uninstall <source>` is an alias for `knolo remove <source>`.
-- `knolo update --self`, `knolo update self`, and `knolo update knolo` are aliases for `knolo update`.
-- `knolo update --extension <source>` is an alias for `knolo update <source>`.
+- `knolo-agent uninstall <source>` is an alias for `knolo-agent remove <source>`.
+- `knolo-agent update --self`, `knolo-agent update self`, and `knolo-agent update knolo-agent` are aliases for `knolo-agent update`.
+- `knolo-agent update --extension <source>` is an alias for `knolo-agent update <source>`.
 - `-a`, `--approve` trusts project-local files for one command. `-na`, `--no-approve` ignores trust-gated project-local files.
 - Append `-h` or `--help` to a command for its exact usage and option constraints.
 
 ## Credential commands
 
-`knolo auth login <provider>` logs in to a provider in the terminal and exits, without starting a session. It signs in with an account and opens the browser, like `/login <provider>`. Providers without account sign-in ask for an API key. Logging in to Radius also adds the Radius MCP server to `~/.knolo/agent/mcp.json` when no global server uses that login yet. It requires an interactive terminal.
+`knolo-agent auth login <provider>` logs in to a provider in the terminal and exits, without starting a session. It signs in with an account and opens the browser, like `/login <provider>`. Providers without account sign-in ask for an API key. Logging in to Radius also adds the Radius MCP server to `~/.knolo-agent/agent/mcp.json` when no global server uses that login yet. It requires an interactive terminal.
 
 | Option | Description |
 |---|---|
 | `--api-key` | Save an API key instead of signing in with an account; the key is read without echoing it |
 | `--no-browser` | Do not open a browser; use the provider's other sign-in method, such as a device code, for example over SSH. Asks when there are several. Not allowed with `--api-key` |
 
-`knolo auth logout <provider>` removes the credentials that `knolo auth login` or `/login` stored, like `/logout`. Environment variables and `models.json` config are unchanged. It exits with status `0` when nothing is stored, so it is safe to repeat.
+`knolo-agent auth logout <provider>` removes the credentials that `knolo-agent auth login` or `/login` stored, like `/logout`. Environment variables and `models.json` config are unchanged. It exits with status `0` when nothing is stored, so it is safe to repeat.
 
 ```sh
-knolo auth login radius
-knolo auth logout radius
-knolo auth check --provider openai --json
+knolo-agent auth login radius
+knolo-agent auth logout radius
+knolo-agent auth check --provider openai --json
 ```
 
 The other authentication commands require `--provider <provider>` or `--model <model>`. See [Providers](providers.md) for supported methods.
 
 | Command | Description |
 |---|---|
-| `knolo auth check` | Print `ready`, `not_ready`, or `invalid`; exit with status `0`, `1`, or `2`, respectively |
-| `knolo auth print-api-key` | Print the resolved API key |
-| `knolo auth print-bearer-token` | Print a resolved OAuth bearer token |
+| `knolo-agent auth check` | Print `ready`, `not_ready`, or `invalid`; exit with status `0`, `1`, or `2`, respectively |
+| `knolo-agent auth print-api-key` | Print the resolved API key |
+| `knolo-agent auth print-bearer-token` | Print a resolved OAuth bearer token |
 
 | Option | Applies to | Description |
 |---|---|---|
@@ -346,13 +346,13 @@ These commands work outside a session, so agents can run them through `bash`. Se
 
 | Command | Description |
 |---|---|
-| `knolo mcp add <server> [options] -- <command> [args...]` | Add or replace a stdio server in `mcp.json`; `--env KEY=VALUE` (repeatable) and `--cwd <dir>` set its environment and working directory. Arguments after the command are passed to it |
-| `knolo mcp add <server> [options] --url <url>` | Add or replace a streamable HTTP server; `--header KEY=VALUE` (repeatable), `--bearer-token-env-var <NAME>` (sends `Authorization: Bearer ${NAME}`), `--oauth-client-id`, `--oauth-client-secret`, `--oauth-callback-port`, `--oauth-client-name`, and `--oauth-client-registration` (`auto`, `cimd`, or `dcr`) configure authentication |
-| `knolo mcp remove <server>` | Remove a server from `mcp.json`; stored OAuth credentials are kept |
-| `knolo mcp list [--json]` | Connect to every enabled server and print its state, tools, and errors; exit with `1` when a config entry is invalid or an enabled server is not connected |
-| `knolo mcp login <server> [-l] [--timeout <seconds>]` | Sign in to an OAuth server: open the authorization page and wait for the browser; a terminal also accepts the pasted redirect URL. `--timeout` limits the whole sign-in, including requests to the authorization server (default 300 seconds). `-l` requires the server to be defined in the project's `.knolo/mcp.json` |
-| `knolo mcp logout <server> [-l]` | Delete the stored OAuth credentials of a server |
+| `knolo-agent mcp add <server> [options] -- <command> [args...]` | Add or replace a stdio server in `mcp.json`; `--env KEY=VALUE` (repeatable) and `--cwd <dir>` set its environment and working directory. Arguments after the command are passed to it |
+| `knolo-agent mcp add <server> [options] --url <url>` | Add or replace a streamable HTTP server; `--header KEY=VALUE` (repeatable), `--bearer-token-env-var <NAME>` (sends `Authorization: Bearer ${NAME}`), `--oauth-client-id`, `--oauth-client-secret`, `--oauth-callback-port`, `--oauth-client-name`, and `--oauth-client-registration` (`auto`, `cimd`, or `dcr`) configure authentication |
+| `knolo-agent mcp remove <server>` | Remove a server from `mcp.json`; stored OAuth credentials are kept |
+| `knolo-agent mcp list [--json]` | Connect to every enabled server and print its state, tools, and errors; exit with `1` when a config entry is invalid or an enabled server is not connected |
+| `knolo-agent mcp login <server> [-l] [--timeout <seconds>]` | Sign in to an OAuth server: open the authorization page and wait for the browser; a terminal also accepts the pasted redirect URL. `--timeout` limits the whole sign-in, including requests to the authorization server (default 300 seconds). `-l` requires the server to be defined in the project's `.knolo-agent/mcp.json` |
+| `knolo-agent mcp logout <server> [-l]` | Delete the stored OAuth credentials of a server |
 
-`add` and `remove` change `~/.knolo/agent/mcp.json`, or `.knolo/mcp.json` in the current directory with `--local` (`-l`). `add` also takes `--exposure <mode>` (see [Exposure](mcp.md#control-tool-exposure)) and `--description <text>` and does not connect; run `knolo mcp list` to check the server.
+`add` and `remove` change `~/.knolo-agent/agent/mcp.json`, or `.knolo-agent/mcp.json` in the current directory with `--local` (`-l`). `add` also takes `--exposure <mode>` (see [Exposure](mcp.md#control-tool-exposure)) and `--description <text>` and does not connect; run `knolo-agent mcp list` to check the server.
 
-Project `.knolo/mcp.json` files are only read for projects that are already trusted.
+Project `.knolo-agent/mcp.json` files are only read for projects that are already trusted.

@@ -17,7 +17,7 @@ Knolo Agent normally invokes Bash with `bash -c`. On Unix systems, it uses `/bin
 
 ## Choose a Bash executable
 
-Set `shellPath` in `~/.knolo/agent/settings.json` when Knolo Agent should use a specific executable:
+Set `shellPath` in `~/.knolo-agent/agent/settings.json` when Knolo Agent should use a specific executable:
 
 ```json
 {

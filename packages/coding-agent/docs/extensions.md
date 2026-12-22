@@ -6,7 +6,7 @@ Extensions are TypeScript modules that extend Knolo's behavior. They can subscri
 
 An extension runs inside the Knolo process with the same operating-system permissions. It can inspect prompts, tool calls, files, credentials, and session history, so load extensions only from sources you trust.
 
-> **Placement for /reload:** Put extensions in `~/.knolo/agent/extensions/` (global) or `.knolo/extensions/` (project-local) for auto-discovery. Use `knolo -e ./path.ts` only for quick tests. Extensions in auto-discovered locations can be hot-reloaded with `/reload`.
+> **Placement for /reload:** Put extensions in `~/.knolo-agent/agent/extensions/` (global) or `.knolo-agent/extensions/` (project-local) for auto-discovery. Use `knolo-agent -e ./path.ts` only for quick tests. Extensions in auto-discovered locations can be hot-reloaded with `/reload`.
 
 **Key capabilities:**
 - **Custom tools** - Register tools the LLM can call via `knolo.registerTool()`
@@ -67,7 +67,7 @@ See [examples/extensions/](../examples/extensions/) for working implementations.
 
 ## Quick Start
 
-Create `~/.knolo/agent/extensions/my-extension.ts`:
+Create `~/.knolo-agent/agent/extensions/my-extension.ts`:
 
 ```typescript
 import { type ExtensionAPI, isToolCallEventType } from "@knolo/agent";
@@ -115,7 +115,7 @@ export default function (knolo: ExtensionAPI) {
 Test with `--extension` (or `-e`) flag:
 
 ```bash
-knolo -e ./my-extension.ts
+knolo-agent -e ./my-extension.ts
 ```
 
 <a id="choose-where-it-loads"></a>
@@ -124,14 +124,14 @@ knolo -e ./my-extension.ts
 
 > **Security:** Extensions run with your full system permissions and can execute arbitrary code. Only install from sources you trust.
 
-Extensions are auto-discovered from trusted locations. Project-local `.knolo/extensions` entries load only after the project is trusted.
+Extensions are auto-discovered from trusted locations. Project-local `.knolo-agent/extensions` entries load only after the project is trusted.
 
 | Location | Scope |
 |----------|-------|
-| `~/.knolo/agent/extensions/*.ts` or `*.js` | Global (all projects) |
-| `~/.knolo/agent/extensions/*/index.ts` or `index.js` | Global (subdirectory) |
-| `~/.knolo/agent/extensions/*/package.json` with a `knolo.extensions` field | Global (subdirectory with manifest) |
-| `.knolo/extensions/...` | Project-local, same layouts |
+| `~/.knolo-agent/agent/extensions/*.ts` or `*.js` | Global (all projects) |
+| `~/.knolo-agent/agent/extensions/*/index.ts` or `index.js` | Global (subdirectory) |
+| `~/.knolo-agent/agent/extensions/*/package.json` with a `knolo.extensions` field | Global (subdirectory with manifest) |
+| `.knolo-agent/extensions/...` | Project-local, same layouts |
 
 Discovery goes one level deep. Larger packages declare their entry points in a `package.json` manifest.
 
@@ -167,7 +167,7 @@ Knolo Agent maps these imports to its own copies, so extensions share Knolo's cl
 
 npm dependencies work too. Add a `package.json` next to your extension (or in a parent directory), run `npm install`, and imports from `node_modules/` are resolved automatically.
 
-For distributed Knolo Agent packages installed with `knolo install` (npm or git), runtime deps must be in `dependencies`; `devDependencies` are not installed. Do not list the host-provided packages above in `dependencies`. See [Declare dependencies](packages.md#declare-dependencies).
+For distributed Knolo Agent packages installed with `knolo-agent install` (npm or git), runtime deps must be in `dependencies`; `devDependencies` are not installed. Do not list the host-provided packages above in `dependencies`. See [Declare dependencies](packages.md#declare-dependencies).
 
 ### Tool parameter schemas and TypeBox
 
@@ -247,7 +247,7 @@ export default async function (knolo: ExtensionAPI) {
 }
 ```
 
-This pattern makes the fetched models available during normal startup and to `knolo --list-models`. For model lists that change while Knolo Agent runs, implement `refreshModels` instead; see [knolo.registerProvider()](#piregisterprovidername-config).
+This pattern makes the fetched models available during normal startup and to `knolo-agent --list-models`. For model lists that change while Knolo Agent runs, implement `refreshModels` instead; see [knolo.registerProvider()](#piregisterprovidername-config).
 
 ### Long-lived resources and shutdown
 
@@ -260,14 +260,14 @@ Defer background resource startup until `session_start` or the command/tool/even
 **Single file** - simplest, for small extensions:
 
 ```
-~/.knolo/agent/extensions/
+~/.knolo-agent/agent/extensions/
 └── my-extension.ts
 ```
 
 **Directory with index.ts** - for multi-file extensions:
 
 ```
-~/.knolo/agent/extensions/
+~/.knolo-agent/agent/extensions/
 └── my-extension/
     ├── index.ts        # Entry point (exports default function)
     ├── tools.ts        # Helper module
@@ -277,7 +277,7 @@ Defer background resource startup until `session_start` or the command/tool/even
 **Package with dependencies** - for extensions that need npm packages:
 
 ```
-~/.knolo/agent/extensions/
+~/.knolo-agent/agent/extensions/
 └── my-extension/
     ├── package.json    # Declares dependencies and entry points
     ├── package-lock.json
@@ -294,7 +294,7 @@ Defer background resource startup until `session_start` or the command/tool/even
     "zod": "^3.0.0",
     "chalk": "^5.0.0"
   },
-  "knolo": {
+  "knolo-agent": {
     "extensions": ["./src/index.ts"]
   }
 }
@@ -428,7 +428,7 @@ Notification handlers should not perform slow work on a streaming event. Transfo
 
 #### project_trust
 
-Fired before Knolo Agent decides whether to trust a project with dynamic configs (`.knolo` or `.agents/skills`). It runs during startup and when session replacement (for example `/resume`) enters a cwd whose trust has not been resolved in the current process. Only user/global extensions and CLI `-e` extensions participate; project-local extensions are not loaded until after trust is resolved.
+Fired before Knolo Agent decides whether to trust a project with dynamic configs (`.knolo-agent` or `.agents/skills`). It runs during startup and when session replacement (for example `/resume`) enters a cwd whose trust has not been resolved in the current process. Only user/global extensions and CLI `-e` extensions participate; project-local extensions are not loaded until after trust is resolved.
 
 ```typescript
 knolo.on("project_trust", async (event, ctx) => {
@@ -854,7 +854,7 @@ knolo.on("before_provider_headers", (event, ctx) => {
   // Add or override — e.g. a session id for gateway tracing/attribution
   event.headers["x-session-id"] = ctx.sessionManager.getSessionId();
 
-  // Drop a tracking header knolo adds for this call
+  // Drop a tracking header knolo-agent adds for this call
   event.headers["X-OpenRouter-Title"] = null;
 });
 ```
@@ -917,8 +917,8 @@ Fired before each prompt-cache refresh with Knolo's decision filled in. The even
 knolo.on("cache_warming_decision", (event, ctx) => {
   // event.warmCost: price of this refresh
   // event.missCost: extra price of the next request if the entry is lost
-  // event.continuationProbability: knolo's estimate that a request arrives in time
-  // event.action: "warm" | "stop", knolo's decision
+  // event.continuationProbability: knolo-agent's estimate that a request arrives in time
+  // event.action: "warm" | "stop", knolo-agent's decision
 
   if (ctx.model?.provider === "my-provider") {
     return { action: "stop" };
@@ -1090,7 +1090,7 @@ knolo.on("user_bash", (event, ctx) => {
   // Option 1: Provide custom operations (e.g., SSH)
   return { operations: remoteBashOps };
 
-  // Option 2: Wrap knolo's built-in local bash backend
+  // Option 2: Wrap knolo-agent's built-in local bash backend
   const local = createLocalBashOperations();
   return {
     operations: {
@@ -1180,7 +1180,7 @@ Current run mode: `"tui"`, `"rpc"`, `"json"`, or `"print"`. Use `ctx.mode === "t
 
 Current working directory.
 
-Use `CONFIG_DIR_NAME` instead of hardcoding `.knolo` when constructing project-local config paths. Rebranded distributions can use a different config directory name.
+Use `CONFIG_DIR_NAME` instead of hardcoding `.knolo-agent` when constructing project-local config paths. Rebranded distributions can use a different config directory name.
 
 ```typescript
 import { CONFIG_DIR_NAME, type ExtensionAPI } from "@knolo/agent";
@@ -1378,7 +1378,7 @@ if (result.cancelled) {
 Options:
 - `parentSession`: parent session file to record in the new session header
 - `setup`: mutate the new session's `SessionManager` before `withSession` runs
-- `withSession`: run post-switch work against a fresh replacement-session context. Do not use captured old `knolo` / command `ctx`; see [Session replacement lifecycle and footguns](#session-replacement-lifecycle-and-footguns).
+- `withSession`: run post-switch work against a fresh replacement-session context. Do not use captured old `knolo-agent` / command `ctx`; see [Session replacement lifecycle and footguns](#session-replacement-lifecycle-and-footguns).
 
 ### ctx.fork(entryId, options?)
 
@@ -1404,7 +1404,7 @@ if (cloneResult.cancelled) {
 Options:
 - `position`: `"before"` (default) forks before the selected user message, restoring that prompt into the editor
 - `position`: `"at"` duplicates the active path through the selected entry without restoring editor text
-- `withSession`: run post-switch work against a fresh replacement-session context. Do not use captured old `knolo` / command `ctx`; see [Session replacement lifecycle and footguns](#session-replacement-lifecycle-and-footguns).
+- `withSession`: run post-switch work against a fresh replacement-session context. Do not use captured old `knolo-agent` / command `ctx`; see [Session replacement lifecycle and footguns](#session-replacement-lifecycle-and-footguns).
 
 ### ctx.navigateTree(targetId, options?)
 
@@ -1441,7 +1441,7 @@ if (result.cancelled) {
 ```
 
 Options:
-- `withSession`: run post-switch work against a fresh replacement-session context. Do not use captured old `knolo` / command `ctx`; see [Session replacement lifecycle and footguns](#session-replacement-lifecycle-and-footguns).
+- `withSession`: run post-switch work against a fresh replacement-session context. Do not use captured old `knolo-agent` / command `ctx`; see [Session replacement lifecycle and footguns](#session-replacement-lifecycle-and-footguns).
 
 To discover available sessions, use the static `SessionManager.list()` or `SessionManager.listAll()` methods:
 
@@ -1475,7 +1475,7 @@ knolo.registerCommand("switch", {
 Lifecycle and footguns:
 - `withSession` runs only after the old session has emitted `session_shutdown`, the old runtime has been torn down, the replacement session has been rebound, and the new extension instance has already received `session_start`.
 - The callback still executes in the original closure, not inside the new extension instance. That means your old extension instance may already have run its shutdown cleanup before `withSession` starts.
-- Captured old `knolo` / old command `ctx` session-bound objects are stale after replacement and will throw if used. Use only the `ctx` passed to `withSession` for session-bound work.
+- Captured old `knolo-agent` / old command `ctx` session-bound objects are stale after replacement and will throw if used. Use only the `ctx` passed to `withSession` for session-bound work.
 - Previously extracted raw objects are still your responsibility. For example, if you capture `const sm = ctx.sessionManager` before replacement, `sm` is still the old `SessionManager` object. Do not reuse it after replacement.
 - Code in `withSession` should assume any state invalidated by your `session_shutdown` handler is already gone. Only capture plain data that survives shutdown cleanly, such as strings, ids, and serialized config.
 
@@ -1920,7 +1920,7 @@ const result = await knolo.exec("git", ["status"], { signal, timeout: 5000 });
 // result.stdout, result.stderr, result.code, result.killed, result.truncated
 ```
 
-Options: `signal` and `timeout` terminate the command, `cwd` sets the working directory, and `maxBuffer` limits stdout and stderr combined (default 256 MiB). When output exceeds `maxBuffer`, knolo terminates the command and returns the output up to the limit with `truncated: true`, `killed: true`, and a nonzero `code`. `killed` is true whenever knolo terminated the command: timeout, abort, or `maxBuffer`. A command that ignores SIGTERM gets SIGKILL after 5 seconds. A command terminated by a signal, by knolo or otherwise, reports 128 + the signal number as `code`, like a shell: 143 for SIGTERM, 137 for SIGKILL.
+Options: `signal` and `timeout` terminate the command, `cwd` sets the working directory, and `maxBuffer` limits stdout and stderr combined (default 256 MiB). When output exceeds `maxBuffer`, knolo-agent terminates the command and returns the output up to the limit with `truncated: true`, `killed: true`, and a nonzero `code`. `killed` is true whenever knolo-agent terminated the command: timeout, abort, or `maxBuffer`. A command that ignores SIGTERM gets SIGKILL after 5 seconds. A command terminated by a signal, by knolo-agent or otherwise, reports 128 + the signal number as `code`, like a shell: 143 for SIGTERM, 137 for SIGKILL.
 
 ### knolo.getActiveTools() / knolo.getAllTools() / knolo.setActiveTools(names)
 
@@ -2390,13 +2390,13 @@ Extensions can override built-in tools (`read`, `bash`, `powershell`, `edit`, `w
 
 ```bash
 # Extension's read tool replaces built-in read
-knolo -e ./tool-override.ts
+knolo-agent -e ./tool-override.ts
 ```
 
 Alternatively, use `--no-builtin-tools` to start without any built-in tools while keeping extension tools enabled:
 ```bash
 # No built-in tools, only extension tools
-knolo --no-builtin-tools -e ./my-extension.ts
+knolo-agent --no-builtin-tools -e ./my-extension.ts
 ```
 
 See [examples/extensions/tool-override.ts](../examples/extensions/tool-override.ts) for a complete example that overrides `read` with logging and access control.
@@ -2651,7 +2651,7 @@ The same functions are available as `options.keyHint()`/`options.keyText()` in m
 - `keyHint(keybinding, description)` - Formats a configured keybinding id such as `"app.tools.expand"` or `"tui.select.confirm"`, followed by the description
 - `keyText(keybinding)` - Returns the raw configured key text for a keybinding id, or `""` if the id has no keys
 
-In renderers, use these instead of importing `keyHint()` or `keyText()` from `@knolo/agent`. An extension can resolve its own copy of the package, for example from its own `node_modules`, and that copy does not see knolo's configured keybindings: `app.*` ids then format as `""`. `rawKeyHint(key, description)` formats a literal key string and is safe to import.
+In renderers, use these instead of importing `keyHint()` or `keyText()` from `@knolo/agent`. An extension can resolve its own copy of the package, for example from its own `node_modules`, and that copy does not see knolo-agent's configured keybindings: `app.*` ids then format as `""`. `rawKeyHint(key, description)` formats a literal key string and is safe to import.
 
 Use namespaced keybinding ids:
 - Coding-agent ids use the `app.*` namespace, for example `app.tools.expand`, `app.editor.external`, `app.session.rename`
@@ -2921,7 +2921,7 @@ See [examples/extensions/timed-confirm.ts](../examples/extensions/timed-confirm.
 
 #### Program Status Kind
 
-While a dialog waits, terminals that support [program status](terminal-setup.md#program-status) show knolo as blocked, with the first line of the title as the message. `confirm()` reports `"permission"`, `select()` and `input()` report `"question"`. Pass `blockedKind` when the dialog asks for something else, for example a select that approves an action:
+While a dialog waits, terminals that support [program status](terminal-setup.md#program-status) show knolo-agent as blocked, with the first line of the title as the message. `confirm()` reports `"permission"`, `select()` and `input()` report `"question"`. Pass `blockedKind` when the dialog asks for something else, for example a select that approves an action:
 
 ```typescript
 const choice = await ctx.ui.select("Deploy to production?", ["Deploy", "Deploy and tag", "Cancel"], {
@@ -2983,7 +2983,7 @@ ctx.ui.setHiddenThinkingLabel();  // Restore default
 const unsubscribe = ctx.ui.onTerminalInput((data) => undefined);
 
 // Terminal title
-ctx.ui.setTitle("knolo - my-project");
+ctx.ui.setTitle("knolo-agent - my-project");
 
 // Editor text
 ctx.ui.setEditorText("Prefill text");

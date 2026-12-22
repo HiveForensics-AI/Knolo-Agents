@@ -5,7 +5,7 @@
  * change agent behavior based on extension state.
  *
  * Usage:
- * 1. Copy this file to ~/.knolo/agent/extensions/ or your project's .knolo/extensions/
+ * 1. Copy this file to ~/.knolo-agent/agent/extensions/ or your project's .knolo-agent/extensions/
  * 2. Use /pirate to toggle pirate mode
  * 3. When enabled, the agent will respond like a pirate
  */

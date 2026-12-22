@@ -26,8 +26,9 @@ const SHOWN: ReadonlySet<string> = new Set([
 	".github",
 	".gitlab",
 	".gitlab-ci.yml",
-	// Knolo's own settings in a project.
+	// Knolo Core and Knolo Agent settings in a project.
 	".knolo",
+	".knolo-agent",
 	// Editors, formatters and linters.
 	".editorconfig",
 	".prettierignore",

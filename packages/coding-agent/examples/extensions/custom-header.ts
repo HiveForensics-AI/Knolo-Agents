@@ -2,14 +2,14 @@
  * Custom Header Extension
  *
  * Demonstrates ctx.ui.setHeader() for replacing the built-in header
- * (logo + keybinding hints) with a custom component showing the knolo mascot.
+ * (logo + keybinding hints) with a custom component showing the knolo-agent mascot.
  */
 
 import type { ExtensionAPI, Theme } from "@knolo/agent";
 import { VERSION } from "@knolo/agent";
 
 // --- KNOLO MASCOT ---
-// Based on pi_mascot.ts - the knolo agent character
+// Based on pi_mascot.ts - the knolo-agent agent character
 function getKnoloMascot(theme: Theme): string[] {
 	// --- COLORS ---
 	// 3b1b Blue: R=80, G=180, B=230

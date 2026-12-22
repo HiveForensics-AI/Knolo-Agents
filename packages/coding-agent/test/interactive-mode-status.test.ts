@@ -899,21 +899,21 @@ describe("InteractiveMode.showLoadedResources", () => {
 	function createExtensionFixtures(): ExtensionFixture[] {
 		return [
 			{
-				path: "/tmp/project/.knolo/extensions/answer.ts",
-				sourceInfo: createSourceInfo("/tmp/project/.knolo/extensions/answer.ts", {
+				path: "/tmp/project/.knolo-agent/extensions/answer.ts",
+				sourceInfo: createSourceInfo("/tmp/project/.knolo-agent/extensions/answer.ts", {
 					source: "local",
 					scope: "project",
 					origin: "top-level",
-					baseDir: "/tmp/project/.knolo/extensions",
+					baseDir: "/tmp/project/.knolo-agent/extensions",
 				}),
 			},
 			{
-				path: "/tmp/project/.knolo/extensions/local-index/index.ts",
-				sourceInfo: createSourceInfo("/tmp/project/.knolo/extensions/local-index/index.ts", {
+				path: "/tmp/project/.knolo-agent/extensions/local-index/index.ts",
+				sourceInfo: createSourceInfo("/tmp/project/.knolo-agent/extensions/local-index/index.ts", {
 					source: "local",
 					scope: "project",
 					origin: "top-level",
-					baseDir: "/tmp/project/.knolo/extensions",
+					baseDir: "/tmp/project/.knolo-agent/extensions",
 				}),
 			},
 			{
@@ -926,50 +926,50 @@ describe("InteractiveMode.showLoadedResources", () => {
 				}),
 			},
 			{
-				path: "/tmp/project/.knolo/npm/node_modules/knolo-markdown-preview/extensions/index.ts",
+				path: "/tmp/project/.knolo-agent/npm/node_modules/knolo-markdown-preview/extensions/index.ts",
 				sourceInfo: createSourceInfo(
-					"/tmp/project/.knolo/npm/node_modules/knolo-markdown-preview/extensions/index.ts",
+					"/tmp/project/.knolo-agent/npm/node_modules/knolo-markdown-preview/extensions/index.ts",
 					{
 						source: "npm:knolo-markdown-preview",
 						scope: "project",
 						origin: "package",
-						baseDir: "/tmp/project/.knolo/npm/node_modules/knolo-markdown-preview",
+						baseDir: "/tmp/project/.knolo-agent/npm/node_modules/knolo-markdown-preview",
 					},
 				),
 			},
 			{
-				path: "/tmp/project/.knolo/npm/node_modules/@scope/knolo-scoped/extensions/index.ts",
+				path: "/tmp/project/.knolo-agent/npm/node_modules/@scope/knolo-scoped/extensions/index.ts",
 				sourceInfo: createSourceInfo(
-					"/tmp/project/.knolo/npm/node_modules/@scope/knolo-scoped/extensions/index.ts",
+					"/tmp/project/.knolo-agent/npm/node_modules/@scope/knolo-scoped/extensions/index.ts",
 					{
 						source: "npm:@scope/knolo-scoped",
 						scope: "project",
 						origin: "package",
-						baseDir: "/tmp/project/.knolo/npm/node_modules/@scope/knolo-scoped",
+						baseDir: "/tmp/project/.knolo-agent/npm/node_modules/@scope/knolo-scoped",
 					},
 				),
 			},
 			{
-				path: "/tmp/project/.knolo/git/github.com/HazAT/knolo-interactive-subagents/extensions/index.ts",
+				path: "/tmp/project/.knolo-agent/git/github.com/HazAT/knolo-interactive-subagents/extensions/index.ts",
 				sourceInfo: createSourceInfo(
-					"/tmp/project/.knolo/git/github.com/HazAT/knolo-interactive-subagents/extensions/index.ts",
+					"/tmp/project/.knolo-agent/git/github.com/HazAT/knolo-interactive-subagents/extensions/index.ts",
 					{
 						source: "git:github.com/HazAT/knolo-interactive-subagents",
 						scope: "project",
 						origin: "package",
-						baseDir: "/tmp/project/.knolo/git/github.com/HazAT/knolo-interactive-subagents",
+						baseDir: "/tmp/project/.knolo-agent/git/github.com/HazAT/knolo-interactive-subagents",
 					},
 				),
 			},
 			{
-				path: "/tmp/project/.knolo/git/github.com/HazAT/knolo-interactive-subagents/extensions/subagents/index.ts",
+				path: "/tmp/project/.knolo-agent/git/github.com/HazAT/knolo-interactive-subagents/extensions/subagents/index.ts",
 				sourceInfo: createSourceInfo(
-					"/tmp/project/.knolo/git/github.com/HazAT/knolo-interactive-subagents/extensions/subagents/index.ts",
+					"/tmp/project/.knolo-agent/git/github.com/HazAT/knolo-interactive-subagents/extensions/subagents/index.ts",
 					{
 						source: "git:github.com/HazAT/knolo-interactive-subagents",
 						scope: "project",
 						origin: "package",
-						baseDir: "/tmp/project/.knolo/git/github.com/HazAT/knolo-interactive-subagents",
+						baseDir: "/tmp/project/.knolo-agent/git/github.com/HazAT/knolo-interactive-subagents",
 					},
 				),
 			},
@@ -1312,14 +1312,14 @@ describe("InteractiveMode.showLoadedResources", () => {
 	test("package extensions still strip index.ts correctly (regression guard)", () => {
 		const extensions: ExtensionFixture[] = [
 			{
-				path: "/tmp/project/.knolo/npm/node_modules/knolo-markdown-preview/extensions/index.ts",
+				path: "/tmp/project/.knolo-agent/npm/node_modules/knolo-markdown-preview/extensions/index.ts",
 				sourceInfo: createSourceInfo(
-					"/tmp/project/.knolo/npm/node_modules/knolo-markdown-preview/extensions/index.ts",
+					"/tmp/project/.knolo-agent/npm/node_modules/knolo-markdown-preview/extensions/index.ts",
 					{
 						source: "npm:knolo-markdown-preview",
 						scope: "project",
 						origin: "package",
-						baseDir: "/tmp/project/.knolo/npm/node_modules/knolo-markdown-preview",
+						baseDir: "/tmp/project/.knolo-agent/npm/node_modules/knolo-markdown-preview",
 					},
 				),
 			},
@@ -1343,21 +1343,21 @@ describe("InteractiveMode.showLoadedResources", () => {
 	test("labels npm sibling extensions relative to the declaring package", () => {
 		const extensions: ExtensionFixture[] = [
 			{
-				path: "/tmp/project/.knolo/npm/node_modules/primary-package/index.ts",
-				sourceInfo: createSourceInfo("/tmp/project/.knolo/npm/node_modules/primary-package/index.ts", {
+				path: "/tmp/project/.knolo-agent/npm/node_modules/primary-package/index.ts",
+				sourceInfo: createSourceInfo("/tmp/project/.knolo-agent/npm/node_modules/primary-package/index.ts", {
 					source: "npm:primary-package",
 					scope: "project",
 					origin: "package",
-					baseDir: "/tmp/project/.knolo/npm/node_modules/primary-package",
+					baseDir: "/tmp/project/.knolo-agent/npm/node_modules/primary-package",
 				}),
 			},
 			{
-				path: "/tmp/project/.knolo/npm/node_modules/sibling-package/index.ts",
-				sourceInfo: createSourceInfo("/tmp/project/.knolo/npm/node_modules/sibling-package/index.ts", {
+				path: "/tmp/project/.knolo-agent/npm/node_modules/sibling-package/index.ts",
+				sourceInfo: createSourceInfo("/tmp/project/.knolo-agent/npm/node_modules/sibling-package/index.ts", {
 					source: "npm:primary-package",
 					scope: "project",
 					origin: "package",
-					baseDir: "/tmp/project/.knolo/npm/node_modules/primary-package",
+					baseDir: "/tmp/project/.knolo-agent/npm/node_modules/primary-package",
 				}),
 			},
 		];
@@ -1378,9 +1378,9 @@ describe("InteractiveMode.showLoadedResources", () => {
 	});
 
 	test("labels Windows npm sibling extensions relative to the declaring package", () => {
-		const primaryPath = "C:\\Users\\me\\.knolo\\agent\\npm\\node_modules\\primary-package\\index.ts";
-		const siblingPath = "C:\\Users\\me\\.knolo\\agent\\npm\\node_modules\\sibling-package\\index.ts";
-		const baseDir = "C:\\Users\\me\\.knolo\\agent\\npm\\node_modules\\primary-package";
+		const primaryPath = "C:\\Users\\me\\.knolo-agent\\agent\\npm\\node_modules\\primary-package\\index.ts";
+		const siblingPath = "C:\\Users\\me\\.knolo-agent\\agent\\npm\\node_modules\\sibling-package\\index.ts";
+		const baseDir = "C:\\Users\\me\\.knolo-agent\\agent\\npm\\node_modules\\primary-package";
 		const extensions: ExtensionFixture[] = [
 			{
 				path: primaryPath,
@@ -1432,8 +1432,8 @@ describe("InteractiveMode.showLoadedResources", () => {
 		expect(normalizeRenderedOutput(fakeThis.loadedResourcesContainer)).toMatchInlineSnapshot(`
 "[Extensions]
   project
-    /tmp/project/.knolo/extensions/answer.ts
-    /tmp/project/.knolo/extensions/local-index
+    /tmp/project/.knolo-agent/extensions/answer.ts
+    /tmp/project/.knolo-agent/extensions/local-index
     git:github.com/HazAT/knolo-interactive-subagents
       extensions
       extensions/subagents
@@ -1454,7 +1454,7 @@ describe("InteractiveMode.showLoadedResources", () => {
 			quietStartup: false,
 			cwd,
 			contextFiles: [
-				{ path: path.join(home, ".knolo", "agent", "AGENTS.md") },
+				{ path: path.join(home, ".knolo-agent", "agent", "AGENTS.md") },
 				{ path: path.join(cwd, "AGENTS.md") },
 			],
 		});
@@ -1465,7 +1465,7 @@ describe("InteractiveMode.showLoadedResources", () => {
 
 		const output = renderAll(fakeThis.loadedResourcesContainer).replace(/\\/g, "/");
 		expect(output).toContain("[Context]");
-		expect(output).toContain("~/.knolo/agent/AGENTS.md, AGENTS.md");
+		expect(output).toContain("~/.knolo-agent/agent/AGENTS.md, AGENTS.md");
 		expect(output).not.toContain(`${cwd.replace(/\\/g, "/")}/AGENTS.md`);
 	});
 
@@ -1474,8 +1474,8 @@ describe("InteractiveMode.showLoadedResources", () => {
 		const fakeThis = createShowLoadedResourcesThis({
 			quietStartup: false,
 			cwd,
-			systemPromptSource: { path: path.join(cwd, ".knolo", "SYSTEM.md") },
-			appendSystemPromptSources: [{ path: path.join(cwd, ".knolo", "APPEND_SYSTEM.md") }],
+			systemPromptSource: { path: path.join(cwd, ".knolo-agent", "SYSTEM.md") },
+			appendSystemPromptSources: [{ path: path.join(cwd, ".knolo-agent", "APPEND_SYSTEM.md") }],
 			contextFiles: [{ path: path.join(cwd, "AGENTS.md") }],
 		});
 
@@ -1485,7 +1485,7 @@ describe("InteractiveMode.showLoadedResources", () => {
 
 		const output = renderAll(fakeThis.loadedResourcesContainer).replace(/\\/g, "/");
 		expect(output).toContain("[Context]");
-		expect(output).toContain(".knolo/SYSTEM.md, .knolo/APPEND_SYSTEM.md, AGENTS.md");
+		expect(output).toContain(".knolo-agent/SYSTEM.md, .knolo-agent/APPEND_SYSTEM.md, AGENTS.md");
 	});
 
 	test("shows full context paths when expanded", () => {
@@ -1496,7 +1496,7 @@ describe("InteractiveMode.showLoadedResources", () => {
 			toolOutputExpanded: true,
 			cwd,
 			contextFiles: [
-				{ path: path.join(home, ".knolo", "agent", "AGENTS.md") },
+				{ path: path.join(home, ".knolo-agent", "agent", "AGENTS.md") },
 				{ path: path.join(cwd, "AGENTS.md") },
 			],
 		});
@@ -1507,9 +1507,9 @@ describe("InteractiveMode.showLoadedResources", () => {
 
 		const output = renderAll(fakeThis.loadedResourcesContainer).replace(/\\/g, "/");
 		expect(output).toContain("[Context]");
-		expect(output).toContain("~/.knolo/agent/AGENTS.md");
+		expect(output).toContain("~/.knolo-agent/agent/AGENTS.md");
 		expect(output).toContain("~/Development/knolo-mono/AGENTS.md");
-		expect(output).not.toContain("~/.knolo/agent/AGENTS.md, AGENTS.md");
+		expect(output).not.toContain("~/.knolo-agent/agent/AGENTS.md, AGENTS.md");
 	});
 
 	test("does not show verbose listing on quiet startup during reload", () => {

@@ -4,7 +4,7 @@
  * Adjusts command, cwd, and env before execution.
  *
  * Usage:
- *   knolo -e ./bash-spawn-hook.ts
+ *   knolo-agent -e ./bash-spawn-hook.ts
  */
 
 import type { ExtensionAPI } from "@knolo/agent";

@@ -319,16 +319,16 @@ export function createEnvConformance(options: EnvConformanceOptions): readonly E
 		}),
 
 		watchCase("watch keeps watching a path whose parent is renamed and recreated", async (env) => {
-			getOrThrow(await env.writeFile("proj/.knolo/skills/x.md", "x", context));
-			await watching(env, [{ path: "proj/.knolo/skills", recursive: true }], async ({ expectChange }) => {
-				await expectChange("proj/.knolo/skills", async () => {
-					getOrThrow(await env.renameFile("proj/.knolo", "proj/old", context));
+			getOrThrow(await env.writeFile("proj/.knolo-agent/skills/x.md", "x", context));
+			await watching(env, [{ path: "proj/.knolo-agent/skills", recursive: true }], async ({ expectChange }) => {
+				await expectChange("proj/.knolo-agent/skills", async () => {
+					getOrThrow(await env.renameFile("proj/.knolo-agent", "proj/old", context));
 				});
-				await expectChange("proj/.knolo/skills/y.md", async () => {
-					getOrThrow(await env.writeFile("proj/.knolo/skills/y.md", "y", context));
+				await expectChange("proj/.knolo-agent/skills/y.md", async () => {
+					getOrThrow(await env.writeFile("proj/.knolo-agent/skills/y.md", "y", context));
 				});
-				await expectChange("proj/.knolo/skills/y.md", async () => {
-					getOrThrow(await env.writeFile("proj/.knolo/skills/y.md", "yy", context));
+				await expectChange("proj/.knolo-agent/skills/y.md", async () => {
+					getOrThrow(await env.writeFile("proj/.knolo-agent/skills/y.md", "yy", context));
 				});
 			});
 		}),

@@ -34,13 +34,13 @@ import { type TemplatesId, TemplatesKind } from "../contract.ts";
 import { matchingTemplates, offeredTemplates } from "../found-search.ts";
 import type { FoundTemplates, Template } from "../templates-list.ts";
 
-/** A template found in a project's `.knolo/prompts` (`project`) or a home's (`user`). */
+/** A template found in a project's `.knolo-agent/prompts` (`project`) or a home's (`user`). */
 const template = (name: string, description: string, argumentHint?: string, source: Template["source"] = "project") =>
 	({
 		name,
 		description,
 		...(argumentHint === undefined ? {} : { argumentHint }),
-		path: `/work/.knolo/prompts/${name}.md`,
+		path: `/work/.knolo-agent/prompts/${name}.md`,
 		source,
 	}) satisfies Template;
 
@@ -142,9 +142,9 @@ async function templateWorld(
 	field: string,
 ): Promise<TemplateWorld> {
 	const work = await realpath(await mkdtemp(join(tmpdir(), "knolo-roam-template-completion-")));
-	await mkdir(join(work, ".knolo/prompts"), { recursive: true });
+	await mkdir(join(work, ".knolo-agent/prompts"), { recursive: true });
 	await writeFile(
-		join(work, ".knolo/prompts/review.md"),
+		join(work, ".knolo-agent/prompts/review.md"),
 		'---\ndescription: Review the staged changes\nargument-hint: "[focus]"\n---\nReview the staged changes.\n',
 	);
 	const made = { path: [] as WorkspaceId[] };

@@ -68,7 +68,7 @@ export function requireEvalAuthFile(provider: string): string {
 	const path = join(
 		process.env.KNOLO_CODING_AGENT_DIR
 			? resolve(process.env.KNOLO_CODING_AGENT_DIR)
-			: join(homedir(), ".knolo", "agent"),
+			: join(homedir(), ".knolo-agent", "agent"),
 		"auth.json",
 	);
 	if (!existsSync(path) || !statSync(path).isFile())

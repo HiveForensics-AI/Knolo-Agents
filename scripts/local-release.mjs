@@ -55,16 +55,16 @@ function buildBunBinaryRelease(targetDirectory, archiveDirectory) {
 function createKnoloShim(installDirectory) {
 	const binDirectory = join(installDirectory, "node_modules", ".bin");
 	if (process.platform === "win32") {
-		if (existsSync(join(binDirectory, "knolo.cmd"))) {
-			writeFileSync(join(installDirectory, "knolo.cmd"), '@ECHO off\r\n"%~dp0node_modules\\.bin\\knolo.cmd" %*\r\n');
-			writeFileSync(join(installDirectory, "knolo.ps1"), '& "$PSScriptRoot/node_modules/.bin/knolo.ps1" @args\n');
+		if (existsSync(join(binDirectory, "knolo-agent.cmd"))) {
+			writeFileSync(join(installDirectory, "knolo-agent.cmd"), '@ECHO off\r\n"%~dp0node_modules\\.bin\\knolo-agent.cmd" %*\r\n');
+			writeFileSync(join(installDirectory, "knolo-agent.ps1"), '& "$PSScriptRoot/node_modules/.bin/knolo-agent.ps1" @args\n');
 			return;
 		}
-		writeFileSync(join(installDirectory, "knolo.cmd"), '@ECHO off\r\n"%~dp0node_modules\\.bin\\knolo.exe" %*\r\n');
-		writeFileSync(join(installDirectory, "knolo.ps1"), '& "$PSScriptRoot/node_modules/.bin/knolo.exe" @args\n');
+		writeFileSync(join(installDirectory, "knolo-agent.cmd"), '@ECHO off\r\n"%~dp0node_modules\\.bin\\knolo-agent.exe" %*\r\n');
+		writeFileSync(join(installDirectory, "knolo-agent.ps1"), '& "$PSScriptRoot/node_modules/.bin/knolo-agent.exe" @args\n');
 		return;
 	}
-	symlinkSync(join("node_modules", ".bin", "knolo"), join(installDirectory, "knolo"));
+	symlinkSync(join("node_modules", ".bin", "knolo-agent"), join(installDirectory, "knolo-agent"));
 }
 
 const { values } = parseArgs({
@@ -146,17 +146,17 @@ if (!options.skipInstall) {
 	console.log(`  ${binaryDirectory}`);
 	console.log(`  ${join(outDir, `knolo-${binaryPlatform}.${String(binaryPlatform).startsWith("windows-") ? "zip" : "tar.gz"}`)}`);
 	console.log("\nRun the local Bun binary release from outside the repository:");
-	console.log(`  ${join(binaryDirectory, String(binaryPlatform).startsWith("windows-") ? "knolo.exe" : "knolo")} --help`);
+	console.log(`  ${join(binaryDirectory, String(binaryPlatform).startsWith("windows-") ? "knolo-agent.exe" : "knolo-agent")} --help`);
 
 	console.log("\nIsolated npm install:");
 	console.log(`  ${nodeInstallDirectory}`);
 	console.log("\nRun the locally packed npm CLI from outside the repository:");
-	console.log(`  ${join(nodeInstallDirectory, process.platform === "win32" ? "knolo.cmd" : "knolo")} --help`);
+	console.log(`  ${join(nodeInstallDirectory, process.platform === "win32" ? "knolo-agent.cmd" : "knolo-agent")} --help`);
 
 	if (!options.skipBunInstall) {
 		console.log("\nIsolated Bun package install:");
 		console.log(`  ${bunInstallDirectory}`);
 		console.log("\nRun the locally packed Bun package CLI from outside the repository:");
-		console.log(`  ${join(bunInstallDirectory, process.platform === "win32" ? "knolo.cmd" : "knolo")} --help`);
+		console.log(`  ${join(bunInstallDirectory, process.platform === "win32" ? "knolo-agent.cmd" : "knolo-agent")} --help`);
 	}
 }

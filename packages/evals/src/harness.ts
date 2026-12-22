@@ -285,7 +285,7 @@ async function runKnoloCodingAgent<TOutput extends JsonValue>(
 	const root = await mkdtemp(join(tmpdir(), "knolo-eval-"));
 	const workspace = join(root, "workspace");
 	const isolatedHome = join(root, "home");
-	const agentDir = join(isolatedHome, ".knolo", "agent");
+	const agentDir = join(isolatedHome, ".knolo-agent", "agent");
 	const extensionFactories: InlineExtension[] = [...(options.extensions ?? [])];
 	let forcedSystemPrompt: string | undefined;
 	if (options.transformSystemPrompt) {

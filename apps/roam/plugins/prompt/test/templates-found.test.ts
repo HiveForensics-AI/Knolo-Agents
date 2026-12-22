@@ -57,18 +57,18 @@ describe("where prompt templates are found", () => {
 	it("finds the project's templates first, then the user's, each folder in name order", async () => {
 		await put("home/.config/knolo/prompts/b.md");
 		await put("home/.config/knolo/prompts/a.md");
-		await put("work/.knolo/prompts/review.md");
+		await put("work/.knolo-agent/prompts/review.md");
 		assert.deepEqual(await listed(), [
-			["review", "project", "work/.knolo/prompts/review.md"],
+			["review", "project", "work/.knolo-agent/prompts/review.md"],
 			["a", "user", "home/.config/knolo/prompts/a.md"],
 			["b", "user", "home/.config/knolo/prompts/b.md"],
 		]);
 	});
 
 	it("counts only a folder's direct .md files, nothing in folders below it", async () => {
-		await put("work/.knolo/prompts/top.md");
-		await put("work/.knolo/prompts/group/below.md");
-		await put("work/.knolo/prompts/notes.txt");
+		await put("work/.knolo-agent/prompts/top.md");
+		await put("work/.knolo-agent/prompts/group/below.md");
+		await put("work/.knolo-agent/prompts/notes.txt");
 		assert.deepEqual(
 			(await listed()).map(([name]) => name),
 			["top"],
@@ -77,14 +77,14 @@ describe("where prompt templates are found", () => {
 
 	it("follows a link to a file", async () => {
 		const real = await put("elsewhere/linked.md");
-		await mkdir(join(folder, "work/.knolo/prompts"), { recursive: true });
-		await symlink(real, join(folder, "work/.knolo/prompts/linked.md"));
-		assert.deepEqual(await listed(), [["linked", "project", "work/.knolo/prompts/linked.md"]]);
+		await mkdir(join(folder, "work/.knolo-agent/prompts"), { recursive: true });
+		await symlink(real, join(folder, "work/.knolo-agent/prompts/linked.md"));
+		assert.deepEqual(await listed(), [["linked", "project", "work/.knolo-agent/prompts/linked.md"]]);
 	});
 
 	it("doesn't read knolo's own prompts folder or the folders above the working folder", async () => {
-		await put("home/.knolo/agent/prompts/knolo.md");
-		await put(".knolo/prompts/above.md");
+		await put("home/.knolo-agent/agent/prompts/knolo.md");
+		await put(".knolo-agent/prompts/above.md");
 		assert.deepEqual(await listed(), []);
 	});
 });
@@ -92,10 +92,10 @@ describe("where prompt templates are found", () => {
 describe("what a prompt template says", () => {
 	it("is named after its file and described by it, with its argument hint", async () => {
 		await put(
-			"work/.knolo/prompts/review.md",
+			"work/.knolo-agent/prompts/review.md",
 			'---\ndescription: Reviews.\nargument-hint: "[focus]"\n---\nReview.\n',
 		);
-		await put("work/.knolo/prompts/plain.md", "Explain it.\n");
+		await put("work/.knolo-agent/prompts/plain.md", "Explain it.\n");
 		const found = await foundTemplates(where(), context);
 		assert.deepEqual(
 			found.templates.map(({ name, description, argumentHint }) => [name, description, argumentHint]),
@@ -107,7 +107,7 @@ describe("what a prompt template says", () => {
 	});
 
 	it("lists a project and a user template of one name both, the project's first", async () => {
-		const project = await put("work/.knolo/prompts/commit.md", "The project's.\n");
+		const project = await put("work/.knolo-agent/prompts/commit.md", "The project's.\n");
 		const user = await put("home/.config/knolo/prompts/commit.md", "The user's.\n");
 		const found = await foundTemplates(where(), context);
 		assert.deepEqual(
@@ -126,7 +126,7 @@ describe("a machine that can't answer", () => {
 	});
 
 	it("fails the whole look when a folder can't be listed for another reason than its absence", async () => {
-		await put("work/.knolo/prompts/a.md");
+		await put("work/.knolo-agent/prompts/a.md");
 		await assert.rejects(foundTemplates(where(new LostEnv({ cwd: "/" })), context), /connection lost/);
 	});
 });

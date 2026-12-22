@@ -4,7 +4,7 @@ Delegate tasks to specialized subagents with isolated context windows.
 
 ## Features
 
-- **Isolated context**: Each subagent runs in a separate `knolo` process
+- **Isolated context**: Each subagent runs in a separate `knolo-agent` process
 - **Streaming output**: See tool calls and progress as they happen
 - **Parallel streaming**: All parallel tasks stream updates simultaneously
 - **Markdown rendering**: Final output rendered with proper formatting (expanded view)
@@ -35,34 +35,34 @@ From the repository root, symlink the files:
 
 ```bash
 # Symlink the extension (must be in a subdirectory with index.ts)
-mkdir -p ~/.knolo/agent/extensions/subagent
-ln -sf "$(pwd)/packages/coding-agent/examples/extensions/subagent/index.ts" ~/.knolo/agent/extensions/subagent/index.ts
-ln -sf "$(pwd)/packages/coding-agent/examples/extensions/subagent/agents.ts" ~/.knolo/agent/extensions/subagent/agents.ts
+mkdir -p ~/.knolo-agent/agent/extensions/subagent
+ln -sf "$(pwd)/packages/coding-agent/examples/extensions/subagent/index.ts" ~/.knolo-agent/agent/extensions/subagent/index.ts
+ln -sf "$(pwd)/packages/coding-agent/examples/extensions/subagent/agents.ts" ~/.knolo-agent/agent/extensions/subagent/agents.ts
 
 # Symlink agents
-mkdir -p ~/.knolo/agent/agents
+mkdir -p ~/.knolo-agent/agent/agents
 for f in packages/coding-agent/examples/extensions/subagent/agents/*.md; do
-  ln -sf "$(pwd)/$f" ~/.knolo/agent/agents/$(basename "$f")
+  ln -sf "$(pwd)/$f" ~/.knolo-agent/agent/agents/$(basename "$f")
 done
 
 # Symlink workflow prompts
-mkdir -p ~/.knolo/agent/prompts
+mkdir -p ~/.knolo-agent/agent/prompts
 for f in packages/coding-agent/examples/extensions/subagent/prompts/*.md; do
-  ln -sf "$(pwd)/$f" ~/.knolo/agent/prompts/$(basename "$f")
+  ln -sf "$(pwd)/$f" ~/.knolo-agent/agent/prompts/$(basename "$f")
 done
 ```
 
 ## Security Model
 
-This tool executes a separate `knolo` subprocess with a delegated system prompt and tool/model configuration.
+This tool executes a separate `knolo-agent` subprocess with a delegated system prompt and tool/model configuration.
 
-**Project-local agents** (`.knolo/agents/*.md`) are repo-controlled prompts that can instruct the model to read files, run bash commands, etc.
+**Project-local agents** (`.knolo-agent/agents/*.md`) are repo-controlled prompts that can instruct the model to read files, run bash commands, etc.
 
-**Default behavior:** Only loads **user-level agents** from `~/.knolo/agent/agents`.
+**Default behavior:** Only loads **user-level agents** from `~/.knolo-agent/agent/agents`.
 
 To enable project-local agents, pass `agentScope: "both"` (or `"project"`). Only do this for repositories you trust.
 
-When running interactively, the tool prompts for confirmation before running project-local agents unless the session trust context reports trusted and the agents come from that session project's `.knolo/agents` directory. Agents loaded from another task `cwd` still require confirmation. Set `confirmProjectAgents: false` to disable confirmation.
+When running interactively, the tool prompts for confirmation before running project-local agents unless the session trust context reports trusted and the agents come from that session project's `.knolo-agent/agents` directory. Agents loaded from another task `cwd` still require confirmation. Set `confirmProjectAgents: false` to disable confirmation.
 
 ## Usage
 
@@ -140,8 +140,8 @@ System prompt for the agent goes here.
 When `model` is omitted, the subagent inherits the dispatching session's active model and thinking level.
 
 **Locations:**
-- `~/.knolo/agent/agents/*.md` - User-level (with `agentScope: "user"` or `"both"`)
-- `.knolo/agents/*.md` - Project-level (only with `agentScope: "project"` or `"both"`)
+- `~/.knolo-agent/agent/agents/*.md` - User-level (with `agentScope: "user"` or `"both"`)
+- `.knolo-agent/agents/*.md` - Project-level (only with `agentScope: "project"` or `"both"`)
 
 Project agents override user agents with the same name when `agentScope: "both"`.
 

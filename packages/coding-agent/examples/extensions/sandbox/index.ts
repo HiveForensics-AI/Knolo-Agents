@@ -1,7 +1,7 @@
 /**
  * Sandbox Tool Routing Example
  *
- * Runs knolo's built-in tools inside a local Sandbox micro-VM. The host working
+ * Runs knolo-agent's built-in tools inside a local Sandbox micro-VM. The host working
  * directory is mounted at /workspace in the guest. File changes under
  * /workspace write through to the host; other guest filesystem changes are
  * isolated to the VM.
@@ -12,7 +12,7 @@
  *
  * Usage:
  *   cd /path/to/project
- *   knolo -e /path/to/knolo/packages/coding-agent/examples/extensions/sandbox
+ *   knolo-agent -e /path/to/knolo/packages/coding-agent/examples/extensions/sandbox
  *
  * Requirements:
  *   - Node.js >= 23.6.0 for @knolo/sandbox
@@ -372,7 +372,7 @@ export default function (knolo: ExtensionAPI) {
 	async function startVm(ctx?: ExtensionContext): Promise<VM> {
 		ctx?.ui.setStatus("sandbox", ctx.ui.theme.fg("accent", `Sandbox: starting ${GUEST_WORKSPACE}`));
 		const created = await VM.create({
-			sessionLabel: `knolo ${path.basename(localCwd)}`,
+			sessionLabel: `knolo-agent ${path.basename(localCwd)}`,
 			vfs: {
 				mounts: {
 					[GUEST_WORKSPACE]: new RealFSProvider(localCwd),

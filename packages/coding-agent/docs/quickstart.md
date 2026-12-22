@@ -14,18 +14,18 @@ npm install -g --ignore-scripts @knolo/agent
 
 Knolo Agent does not require dependency lifecycle scripts for a normal npm installation.
 
-With Nix on macOS or Linux, install the `knolo` package from this repository's flake. Nix builds Knolo Agent from source:
+With Nix on macOS or Linux, install the `knolo-agent` package from this repository's flake. Nix builds Knolo Agent from source:
 
 ```bash
 nix profile add github:HiveForensics-AI/Knolo-Agents
 ```
 
-Older Nix versions use `nix profile install` instead. Update with `nix profile upgrade knolo`. To pin a release, use a tag such as `github:HiveForensics-AI/Knolo-Agents/v1.0.0` when that tag exists.
+Older Nix versions use `nix profile install` instead. Update with `nix profile upgrade knolo-agent`. To pin a release, use a tag such as `github:HiveForensics-AI/Knolo-Agents/v1.0.0` when that tag exists.
 
 Verify the installation:
 
 ```bash
-knolo --version
+knolo-agent --version
 ```
 
 ## 2. Start Knolo Agent
@@ -34,7 +34,7 @@ Change to the folder you want Knolo Agent to work with, then start it:
 
 ```bash
 cd /path/to/folder
-knolo
+knolo-agent
 ```
 
 The working folder helps Knolo Agent discover relevant files, instructions, and configuration. Knolo Agent also uses it to group saved sessions.
@@ -82,7 +82,7 @@ Type `@` in the editor to search for a file instead of entering its full path. W
 Knolo Agent saves sessions automatically. Exit Knolo Agent, then resume the most recent session for the same working folder with:
 
 ```bash
-knolo --continue
+knolo-agent --continue
 ```
 
 Use `/resume` to choose another saved session. See [Continue or branch a session](sessions.md) for session naming, branching, compaction, export, and sharing.
@@ -118,7 +118,7 @@ npm uninstall -g @knolo/agent
 If you installed Knolo Agent with Nix, run:
 
 ```bash
-nix profile remove knolo
+nix profile remove knolo-agent
 ```
 
-None of these methods removes configuration, credentials, sessions, or installed Knolo Agent packages from `~/.knolo/agent/`.
+None of these methods removes configuration, credentials, sessions, or installed Knolo Agent packages from `~/.knolo-agent/agent/`.

@@ -143,8 +143,8 @@ function run(
 	});
 }
 
-describe("knolo auth login", () => {
-	const usage = "Usage: knolo auth login <provider> [--api-key] [--no-browser]";
+describe("knolo-agent auth login", () => {
+	const usage = "Usage: knolo-agent auth login <provider> [--api-key] [--no-browser]";
 
 	test("requires exactly one provider and known options", async () => {
 		const { modelRuntime } = await setup(bothMethods);
@@ -175,7 +175,7 @@ describe("knolo auth login", () => {
 		const terminal = scriptedTerminal([], false);
 		expect(await run([PROVIDER_ID], modelRuntime, terminal)).toBe(1);
 		expect(terminal.errors).toEqual([
-			'"knolo auth login <provider> [--api-key] [--no-browser]" requires an interactive terminal',
+			'"knolo-agent auth login <provider> [--api-key] [--no-browser]" requires an interactive terminal',
 		]);
 	});
 
@@ -189,7 +189,7 @@ describe("knolo auth login", () => {
 		expect(terminal.lines).toContain("Finish in the browser");
 		expect(terminal.opened).toEqual(["https://example.test/authorize"]);
 		expect(terminal.lines).toContain(
-			'To use "Sign in with device code" instead, run "knolo auth login login-test --no-browser"',
+			'To use "Sign in with device code" instead, run "knolo-agent auth login login-test --no-browser"',
 		);
 		expect(await credentials.read(PROVIDER_ID)).toMatchObject({ type: "oauth", access: "access-the-code" });
 		expect(terminal.lines.some((line) => line.startsWith("Logged in to Login Test."))).toBe(true);
@@ -228,7 +228,7 @@ describe("knolo auth login", () => {
 		const terminal = scriptedTerminal([]);
 		expect(await run([PROVIDER_ID], modelRuntime, terminal)).toBe(0);
 		expect(terminal.lines).toContain(
-			'Other sign-in methods: "Device code", "Copy code". Run "knolo auth login login-test --no-browser" to choose one.',
+			'Other sign-in methods: "Device code", "Copy code". Run "knolo-agent auth login login-test --no-browser" to choose one.',
 		);
 	});
 
@@ -412,11 +412,11 @@ describe("knolo auth login", () => {
 		expect(terminal.errors).toEqual(["Login Test has no API key login. Omit --api-key to sign in."]);
 	});
 
-	test("reports providers configured outside knolo", async () => {
+	test("reports providers configured outside knolo-agent", async () => {
 		const { modelRuntime } = await setup({ apiKey: { name: "AWS profile", resolve: async () => undefined } });
 		const terminal = scriptedTerminal([]);
 		expect(await run([PROVIDER_ID], modelRuntime, terminal)).toBe(1);
-		expect(terminal.errors).toEqual(["Login Test is configured outside knolo (AWS profile)."]);
+		expect(terminal.errors).toEqual(["Login Test is configured outside knolo-agent (AWS profile)."]);
 	});
 
 	test("Ctrl+C during the catalog refresh skips it and keeps the login", async () => {
@@ -433,7 +433,7 @@ describe("knolo auth login", () => {
 		const terminal = scriptedTerminal(["sk-test"]);
 		expect(await run([PROVIDER_ID], modelRuntime, terminal, controller.signal)).toBe(0);
 		expect(terminal.lines).toContain(
-			"Skipped the Login Test model catalog refresh; knolo refreshes it on next start.",
+			"Skipped the Login Test model catalog refresh; knolo-agent refreshes it on next start.",
 		);
 		expect(await credentials.read(PROVIDER_ID)).toMatchObject({ type: "api_key", key: "sk-test" });
 	});

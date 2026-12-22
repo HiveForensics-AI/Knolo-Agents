@@ -18,7 +18,7 @@ export function smokeTestCodingAgent(directory, runtime = process.execPath) {
 		LOCALAPPDATA: home,
 		XDG_CONFIG_HOME: home,
 		XDG_CACHE_HOME: home,
-		KNOLO_CODING_AGENT_DIR: join(home, ".knolo", "agent"),
+		KNOLO_CODING_AGENT_DIR: join(home, ".knolo-agent", "agent"),
 		KNOLO_OFFLINE: "1",
 	};
 	for (const name of ["SystemRoot", "SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT"]) {
@@ -32,7 +32,7 @@ assert.equal(typeof SessionManager.inMemory, "function");
 assert.equal(typeof ModelRuntime.create, "function");
 `);
 		execFileSync(runtime, [entry], { cwd: directory, env, stdio: ["inherit", "pipe", "pipe"], timeout: 30_000 });
-		for (const cli of new Set([manifest.bin.knolo, "dist/cli.js"])) {
+		for (const cli of new Set([manifest.bin["knolo-agent"], "dist/cli.js"])) {
 			const output = execFileSync(runtime, [join(packageDir, cli), "--version"], {
 				cwd: directory,
 				encoding: "utf8",

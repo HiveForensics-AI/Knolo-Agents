@@ -25,7 +25,7 @@ export default function (knolo: ExtensionAPI) {
 	// -- setTitle, setWidget, setStatus on session lifecycle --
 
 	knolo.on("session_start", async (event, ctx) => {
-		ctx.ui.setTitle(event.reason === "new" ? "knolo RPC Demo (new session)" : "knolo RPC Demo");
+		ctx.ui.setTitle(event.reason === "new" ? "knolo-agent RPC Demo (new session)" : "knolo-agent RPC Demo");
 		ctx.ui.setWidget("rpc-demo", ["--- RPC Extension UI Demo ---", "Loaded and ready."]);
 		ctx.ui.setStatus("rpc-demo", `Turns: ${turnCount}`);
 	});

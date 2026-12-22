@@ -161,8 +161,8 @@ describe("the skills a place's Settings list, on the page", () => {
 });
 
 /** The skills a location gives in the place world: its working folder's project skill and file left out, the user's. */
-const REVIEW = `${WORK}/.knolo/skills/review/SKILL.md`;
-const BARE = `${WORK}/.knolo/skills/bare/SKILL.md`;
+const REVIEW = `${WORK}/.knolo-agent/skills/review/SKILL.md`;
+const BARE = `${WORK}/.knolo-agent/skills/bare/SKILL.md`;
 const COMMIT = "/home/anna/.config/knolo/skills/commit/SKILL.md";
 
 /** What the server finds at each location: the working folder's skills and the user's; at the home, the user's. */

@@ -1,8 +1,8 @@
 /**
- * Syncs knolo theme with macOS system appearance (dark/light mode).
+ * Syncs knolo-agent theme with macOS system appearance (dark/light mode).
  *
  * Usage:
- *   knolo -e examples/extensions/mac-system-theme.ts
+ *   knolo-agent -e examples/extensions/mac-system-theme.ts
  */
 
 import { exec } from "node:child_process";

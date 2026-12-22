@@ -184,7 +184,7 @@ Content`,
 			expect(result.skills.some((r) => r.path === skillFile && r.enabled)).toBe(true);
 		});
 
-		it("should auto-discover root markdown skills from .knolo skill dirs", async () => {
+		it("should auto-discover root markdown skills from .knolo-agent skill dirs", async () => {
 			const skillFile = join(agentDir, "skills", "single-file.md");
 			mkdirSync(join(agentDir, "skills"), { recursive: true });
 			writeFileSync(
@@ -200,8 +200,8 @@ Content`,
 			expect(result.skills.some((r) => r.path === skillFile && r.enabled)).toBe(true);
 		});
 
-		it("should resolve project paths relative to .knolo", async () => {
-			const extDir = join(tempDir, ".knolo", "extensions");
+		it("should resolve project paths relative to .knolo-agent", async () => {
+			const extDir = join(tempDir, ".knolo-agent", "extensions");
 			mkdirSync(extDir, { recursive: true });
 			const extPath = join(extDir, "project-ext.ts");
 			writeFileSync(extPath, "export default function() {}");
@@ -253,15 +253,15 @@ Content`,
 				writeFileSync(join(sharedThemesDir, "shared.json"), JSON.stringify({ name: "shared-theme" }));
 
 				mkdirSync(join(agentDir), { recursive: true });
-				mkdirSync(join(tempDir, ".knolo"), { recursive: true });
+				mkdirSync(join(tempDir, ".knolo-agent"), { recursive: true });
 				symlinkSync(sharedExtensionsDir, join(agentDir, "extensions"), "dir");
 				symlinkSync(sharedSkillsDir, join(agentDir, "skills"), "dir");
 				symlinkSync(sharedPromptsDir, join(agentDir, "prompts"), "dir");
 				symlinkSync(sharedThemesDir, join(agentDir, "themes"), "dir");
-				symlinkSync(sharedExtensionsDir, join(tempDir, ".knolo", "extensions"), "dir");
-				symlinkSync(sharedSkillsDir, join(tempDir, ".knolo", "skills"), "dir");
-				symlinkSync(sharedPromptsDir, join(tempDir, ".knolo", "prompts"), "dir");
-				symlinkSync(sharedThemesDir, join(tempDir, ".knolo", "themes"), "dir");
+				symlinkSync(sharedExtensionsDir, join(tempDir, ".knolo-agent", "extensions"), "dir");
+				symlinkSync(sharedSkillsDir, join(tempDir, ".knolo-agent", "skills"), "dir");
+				symlinkSync(sharedPromptsDir, join(tempDir, ".knolo-agent", "prompts"), "dir");
+				symlinkSync(sharedThemesDir, join(tempDir, ".knolo-agent", "themes"), "dir");
 
 				const result = await packageManager.resolve();
 
@@ -293,7 +293,7 @@ Content`,
 		});
 
 		it("should auto-discover project prompts with overrides", async () => {
-			const promptsDir = join(tempDir, ".knolo", "prompts");
+			const promptsDir = join(tempDir, ".knolo-agent", "prompts");
 			mkdirSync(promptsDir, { recursive: true });
 			const promptPath = join(promptsDir, "is.md");
 			writeFileSync(promptPath, "Is prompt");
@@ -340,7 +340,7 @@ Content`,
 	});
 
 	describe("auto-discovered skill metadata", () => {
-		it("should use the agent dir as baseDir for user .knolo/agent skills", async () => {
+		it("should use the agent dir as baseDir for user .knolo-agent/agent skills", async () => {
 			const skillPath = join(agentDir, "skills", "user-knolo", "SKILL.md");
 			mkdirSync(join(agentDir, "skills", "user-knolo"), { recursive: true });
 			writeFileSync(skillPath, "---\nname: user-knolo\ndescription: user knolo\n---\n");
@@ -353,8 +353,8 @@ Content`,
 			expect(skill?.metadata.baseDir).toBe(agentDir);
 		});
 
-		it("should use the project .knolo dir as baseDir for project .knolo skills", async () => {
-			const projectBaseDir = join(tempDir, ".knolo");
+		it("should use the project .knolo-agent dir as baseDir for project .knolo-agent skills", async () => {
+			const projectBaseDir = join(tempDir, ".knolo-agent");
 			const skillPath = join(projectBaseDir, "skills", "project-knolo", "SKILL.md");
 			mkdirSync(join(projectBaseDir, "skills", "project-knolo"), { recursive: true });
 			writeFileSync(skillPath, "---\nname: project-knolo\ndescription: project knolo\n---\n");
@@ -516,7 +516,7 @@ Content`,
 
 			try {
 				const cwd = join(tempDir, "scratch", "nested");
-				const localAgentDir = join(tempDir, ".knolo", "agent");
+				const localAgentDir = join(tempDir, ".knolo-agent", "agent");
 				const localSettingsManager = SettingsManager.inMemory();
 				mkdirSync(cwd, { recursive: true });
 				mkdirSync(localAgentDir, { recursive: true });
@@ -546,7 +546,7 @@ Content`,
 			}
 		});
 
-		it("should dedupe user skill entries when ~/.knolo/agent/skills is a symlink to ~/.agents/skills", async () => {
+		it("should dedupe user skill entries when ~/.knolo-agent/agent/skills is a symlink to ~/.agents/skills", async () => {
 			const previousHome = process.env.HOME;
 			process.env.HOME = tempDir;
 
@@ -597,10 +597,10 @@ Content`,
 			expect(result.skills.some((r) => r.path.includes("venv") && r.enabled)).toBe(false);
 		});
 
-		it("should not apply parent .gitignore to .knolo auto-discovery", async () => {
-			writeFileSync(join(tempDir, ".gitignore"), ".knolo\n");
+		it("should not apply parent .gitignore to .knolo-agent auto-discovery", async () => {
+			writeFileSync(join(tempDir, ".gitignore"), ".knolo-agent\n");
 
-			const skillDir = join(tempDir, ".knolo", "skills", "auto-skill");
+			const skillDir = join(tempDir, ".knolo-agent", "skills", "auto-skill");
 			mkdirSync(skillDir, { recursive: true });
 			const skillPath = join(skillDir, "SKILL.md");
 			writeFileSync(skillPath, "---\nname: auto-skill\ndescription: Auto\n---\nContent");
@@ -830,7 +830,7 @@ Content`,
 			const managerWithInternals = packageManager as unknown as {
 				runCommandSync(command: string, args: string[]): string;
 			};
-			const valueWithSpace = "C:\\Users\\A B\\.knolo\\npm";
+			const valueWithSpace = "C:\\Users\\A B\\.knolo-agent\\npm";
 			const output = managerWithInternals.runCommandSync(process.execPath, [
 				"-e",
 				"console.log(process.argv[1])",
@@ -1174,7 +1174,7 @@ Content`,
 
 		it("should update git package dependencies without auto-installing peers", async () => {
 			const source = "git:github.com/user/repo";
-			const targetDir = join(tempDir, ".knolo", "git", "github.com", "user", "repo");
+			const targetDir = join(tempDir, ".knolo-agent", "git", "github.com", "user", "repo");
 			mkdirSync(targetDir, { recursive: true });
 			writeFileSync(join(targetDir, "package.json"), JSON.stringify({ name: "repo", version: "1.0.0" }));
 			settingsManager.setProjectPackages([source]);
@@ -1286,7 +1286,7 @@ Content`,
 			});
 
 			const source = "git:github.com/user/repo";
-			const targetDir = join(tempDir, ".knolo", "git", "github.com", "user", "repo");
+			const targetDir = join(tempDir, ".knolo-agent", "git", "github.com", "user", "repo");
 			mkdirSync(targetDir, { recursive: true });
 			writeFileSync(join(targetDir, "package.json"), JSON.stringify({ name: "repo", version: "1.0.0" }));
 			settingsManager.setProjectPackages([source]);
@@ -1614,7 +1614,7 @@ Content`,
 			expect(settings.packages?.[0]).toBe(expected);
 		});
 
-		it("should store project local packages relative to .knolo settings base", () => {
+		it("should store project local packages relative to .knolo-agent settings base", () => {
 			const projectPkgDir = join(tempDir, "project-local-pkg");
 			mkdirSync(join(projectPkgDir, "extensions"), { recursive: true });
 			writeFileSync(join(projectPkgDir, "extensions", "index.ts"), "export default function() {}");
@@ -1623,7 +1623,7 @@ Content`,
 			expect(added).toBe(true);
 
 			const settings = settingsManager.getProjectSettings();
-			const rel = relative(join(tempDir, ".knolo"), projectPkgDir);
+			const rel = relative(join(tempDir, ".knolo-agent"), projectPkgDir);
 			const expected = rel.startsWith(".") ? rel : `./${rel}`;
 			expect(settings.packages?.[0]).toBe(expected);
 		});
@@ -2194,7 +2194,11 @@ Content`,
 			writeFileSync(join(pkgDir, "extensions", "bar.ts"), "export default function() {}");
 			writeFileSync(join(pkgDir, "skills", "foo", "SKILL.md"), "# Foo\n");
 			settingsManager.setProjectPackages([
-				{ source: relative(join(tempDir, ".knolo"), pkgDir), autoload: false, extensions: ["+extensions/foo.ts"] },
+				{
+					source: relative(join(tempDir, ".knolo-agent"), pkgDir),
+					autoload: false,
+					extensions: ["+extensions/foo.ts"],
+				},
 			]);
 
 			const result = await packageManager.resolve();
@@ -2702,7 +2706,7 @@ export default function(api) { api.registerTool({ name: "test", description: "te
 
 	describe("offline mode and network timeouts", () => {
 		it("should update npm range packages using the configured spec", async () => {
-			const installedPath = join(tempDir, ".knolo", "npm", "node_modules", "example");
+			const installedPath = join(tempDir, ".knolo-agent", "npm", "node_modules", "example");
 			mkdirSync(installedPath, { recursive: true });
 			writeFileSync(join(installedPath, "package.json"), JSON.stringify({ name: "example", version: "1.0.0" }));
 			settingsManager.setProjectPackages(["npm:example@^1.0.0"]);
@@ -2736,7 +2740,7 @@ export default function(api) { api.registerTool({ name: "test", description: "te
 					"install",
 					"example@^1.0.0",
 					"--prefix",
-					realpathSync(join(tempDir, ".knolo", "npm")),
+					realpathSync(join(tempDir, ".knolo-agent", "npm")),
 					"--legacy-peer-deps",
 					"--no-audit",
 					"--no-fund",
@@ -2746,7 +2750,7 @@ export default function(api) { api.registerTool({ name: "test", description: "te
 		});
 
 		it("should skip project npm update when installed version matches latest", async () => {
-			const installedPath = join(tempDir, ".knolo", "npm", "node_modules", "example");
+			const installedPath = join(tempDir, ".knolo-agent", "npm", "node_modules", "example");
 			mkdirSync(installedPath, { recursive: true });
 			writeFileSync(join(installedPath, "package.json"), JSON.stringify({ name: "example", version: "1.3.1" }));
 			settingsManager.setProjectPackages(["npm:example@^1.0.0"]);
@@ -2773,7 +2777,7 @@ export default function(api) { api.registerTool({ name: "test", description: "te
 		});
 
 		it("should skip npm updates when the installed version is newer than the registry version", async () => {
-			const installedPath = join(tempDir, ".knolo", "npm", "node_modules", "example");
+			const installedPath = join(tempDir, ".knolo-agent", "npm", "node_modules", "example");
 			mkdirSync(installedPath, { recursive: true });
 			writeFileSync(join(installedPath, "package.json"), JSON.stringify({ name: "example", version: "2.0.0" }));
 			settingsManager.setProjectPackages(["npm:example"]);
@@ -2835,8 +2839,8 @@ export default function(api) { api.registerTool({ name: "test", description: "te
 			const userOldPath = join(agentDir, "npm", "node_modules", "user-old");
 			const userCurrentPath = join(agentDir, "npm", "node_modules", "user-current");
 			const userUnknownPath = join(agentDir, "npm", "node_modules", "user-unknown");
-			const projectOldPath = join(tempDir, ".knolo", "npm", "node_modules", "project-old");
-			const projectCurrentPath = join(tempDir, ".knolo", "npm", "node_modules", "project-current");
+			const projectOldPath = join(tempDir, ".knolo-agent", "npm", "node_modules", "project-old");
+			const projectCurrentPath = join(tempDir, ".knolo-agent", "npm", "node_modules", "project-current");
 			const installPaths = [userOldPath, userCurrentPath, userUnknownPath, projectOldPath, projectCurrentPath];
 			for (const installPath of installPaths) {
 				mkdirSync(installPath, { recursive: true });
@@ -2944,7 +2948,7 @@ export default function(api) { api.registerTool({ name: "test", description: "te
 					"project-old@latest",
 					"project-missing@latest",
 					"--prefix",
-					realpathSync(join(tempDir, ".knolo", "npm")),
+					realpathSync(join(tempDir, ".knolo-agent", "npm")),
 					"--legacy-peer-deps",
 					"--no-audit",
 					"--no-fund",
@@ -2971,7 +2975,7 @@ export default function(api) { api.registerTool({ name: "test", description: "te
 			await packageManager.update("npm:knolo-tools");
 
 			// A stale project copy from earlier versions must not trigger an update notice.
-			const projectPath = join(tempDir, ".knolo", "npm", "node_modules", "knolo-tools");
+			const projectPath = join(tempDir, ".knolo-agent", "npm", "node_modules", "knolo-tools");
 			mkdirSync(projectPath, { recursive: true });
 			writeFileSync(join(projectPath, "package.json"), JSON.stringify({ name: "knolo-tools", version: "1.0.0" }));
 			expect(await packageManager.checkForAvailableUpdates()).toEqual([]);
@@ -2985,7 +2989,7 @@ export default function(api) { api.registerTool({ name: "test", description: "te
 
 			expect(runCommandSpy).toHaveBeenCalledWith(
 				"npm",
-				expect.arrayContaining(["knolo-tools@latest", realpathSync(join(tempDir, ".knolo", "npm"))]),
+				expect.arrayContaining(["knolo-tools@latest", realpathSync(join(tempDir, ".knolo-agent", "npm"))]),
 				undefined,
 			);
 		});
@@ -3167,7 +3171,7 @@ export default function(api) { api.registerTool({ name: "test", description: "te
 
 		it("should not run npm view during resolve for installed unpinned packages", async () => {
 			process.env.KNOLO_OFFLINE = "1";
-			const installedPath = join(tempDir, ".knolo", "npm", "node_modules", "example");
+			const installedPath = join(tempDir, ".knolo-agent", "npm", "node_modules", "example");
 			mkdirSync(join(installedPath, "extensions"), { recursive: true });
 			writeFileSync(join(installedPath, "package.json"), JSON.stringify({ name: "example", version: "1.0.0" }));
 			writeFileSync(join(installedPath, "extensions", "index.ts"), "export default function() {};");
@@ -3181,7 +3185,7 @@ export default function(api) { api.registerTool({ name: "test", description: "te
 		});
 
 		it("should reinstall pinned npm packages when installed version does not match", async () => {
-			const installedPath = join(tempDir, ".knolo", "npm", "node_modules", "example");
+			const installedPath = join(tempDir, ".knolo-agent", "npm", "node_modules", "example");
 			mkdirSync(installedPath, { recursive: true });
 			writeFileSync(join(installedPath, "package.json"), JSON.stringify({ name: "example", version: "1.0.0" }));
 			settingsManager.setProjectPackages(["npm:example@2.0.0"]);
@@ -3204,7 +3208,7 @@ export default function(api) { api.registerTool({ name: "test", description: "te
 		});
 
 		it("should report updates for installed unpinned npm packages", async () => {
-			const installedPath = join(tempDir, ".knolo", "npm", "node_modules", "example");
+			const installedPath = join(tempDir, ".knolo-agent", "npm", "node_modules", "example");
 			mkdirSync(installedPath, { recursive: true });
 			writeFileSync(join(installedPath, "package.json"), JSON.stringify({ name: "example", version: "1.0.0" }));
 			settingsManager.setProjectPackages(["npm:example"]);
@@ -3223,7 +3227,7 @@ export default function(api) { api.registerTool({ name: "test", description: "te
 		});
 
 		it("should not report npm updates when the installed version is newer than the registry version", async () => {
-			const installedPath = join(tempDir, ".knolo", "npm", "node_modules", "example");
+			const installedPath = join(tempDir, ".knolo-agent", "npm", "node_modules", "example");
 			mkdirSync(installedPath, { recursive: true });
 			writeFileSync(join(installedPath, "package.json"), JSON.stringify({ name: "example", version: "2.0.0" }));
 			settingsManager.setProjectPackages(["npm:example"]);
@@ -3261,7 +3265,7 @@ export default function(api) { api.registerTool({ name: "test", description: "te
 		);
 
 		it("should skip pinned packages when checking for updates", async () => {
-			const installedNpmPath = join(tempDir, ".knolo", "npm", "node_modules", "example");
+			const installedNpmPath = join(tempDir, ".knolo-agent", "npm", "node_modules", "example");
 			mkdirSync(installedNpmPath, { recursive: true });
 			writeFileSync(join(installedNpmPath, "package.json"), JSON.stringify({ name: "example", version: "1.0.0" }));
 			const parsedGitSource = (packageManager as any).parseSource("git:github.com/example/repo@v1");

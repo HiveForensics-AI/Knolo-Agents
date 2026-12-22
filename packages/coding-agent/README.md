@@ -25,7 +25,7 @@ npm install -g --ignore-scripts @knolo/agent
 
 Knolo Agent does not require dependency lifecycle scripts for a normal npm installation.
 
-On macOS and Linux, Nix users can install the `knolo` package from this repository's flake:
+On macOS and Linux, Nix users can install the `knolo-agent` package from this repository's flake:
 
 ```bash
 nix profile add github:HiveForensics-AI/Knolo-Agents
@@ -37,7 +37,7 @@ Start Knolo Agent in the directory where you want it to work:
 
 ```bash
 cd /path/to/project
-knolo
+knolo-agent
 ```
 
 For a built-in AI provider, run `/login` inside Knolo Agent to connect a subscription or API key. Then give Knolo Agent a task.

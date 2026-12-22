@@ -319,7 +319,7 @@ describe("Tool Call Without Result Tests", () => {
 	});
 
 	// =========================================================================
-	// OAuth-based providers (credentials from ~/.knolo/agent/oauth.json)
+	// OAuth-based providers (credentials from ~/.knolo-agent/agent/oauth.json)
 	// =========================================================================
 
 	describe("Anthropic OAuth Provider", () => {

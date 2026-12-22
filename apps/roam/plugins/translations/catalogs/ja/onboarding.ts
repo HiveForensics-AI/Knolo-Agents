@@ -62,7 +62,7 @@ export const catalog = {
 		skillsUser: "自分用",
 		skillsUserNote: "セッションが作業するマシン上の~/.config/knolo/skillsと~/.agents/skills。",
 		skillsProject: "プロジェクト用",
-		skillsProjectNote: "セッションのフォルダーの.knolo/skillsと、そこからGitのルートまでの.agents/skills。",
+		skillsProjectNote: "セッションのフォルダーの.knolo-agent/skillsと、そこからGitのルートまでの.agents/skills。",
 		thingsText:
 			"Knoloはアイテムでできています：モデルプロバイダー、マシン、指示、スキル。アイテムは場所に置かれ、最初の場所はグローバルです。",
 		placesText: "アイテムは場所に置かれます。最初の場所はグローバルです。",

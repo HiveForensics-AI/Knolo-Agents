@@ -1,6 +1,6 @@
 # Use Knolo Agent in the terminal
 
-Run `knolo` from the folder you want to work in. Knolo Agent uses that folder to discover files, instructions, and configuration, and to group saved sessions. If you have not installed Knolo Agent or chosen a model yet, follow the [Quickstart](quickstart.md).
+Run `knolo-agent` from the folder you want to work in. Knolo Agent uses that folder to discover files, instructions, and configuration, and to group saved sessions. If you have not installed Knolo Agent or chosen a model yet, follow the [Quickstart](quickstart.md).
 
 Knolo Agent may ask whether you trust the working folder before loading its project resources. See [Project trust](security.md#understand-project-trust).
 
@@ -63,7 +63,7 @@ Knolo Agent saves sessions automatically unless session persistence is disabled.
 
 Use `/tree`, `/fork`, or `/clone` when you want to explore another approach without losing existing work. Use `/compact` to reduce the conversation history sent to the model. See [Sessions and Context](sessions.md) for these workflows.
 
-After leaving Knolo Agent, run `knolo --continue` from the same folder to resume its most recent session.
+After leaving Knolo Agent, run `knolo-agent --continue` from the same folder to resume its most recent session.
 
 ## Run a terminal command
 

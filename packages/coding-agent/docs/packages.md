@@ -2,33 +2,33 @@
 
 Knolo Agent packages install and distribute extensions, skills, prompt templates, and themes as one unit. Use a package when a customization should be shared through npm or git, or when several resources belong together.
 
-A package is an ordinary directory or npm package. It can expose conventional resource directories, declare explicit paths under the `knolo` key in `package.json`, and carry its own runtime dependencies.
+A package is an ordinary directory or npm package. It can expose conventional resource directories, declare explicit paths under the `knolo-agent` key in `package.json`, and carry its own runtime dependencies.
 
 ## Install and manage packages
 
 Install from npm, git, or a local path:
 
 ```bash
-knolo install npm:@example/knolo-tools@1.0.0
-knolo install git:github.com/example/knolo-tools@v1
-knolo install ./local-package
+knolo-agent install npm:@example/knolo-tools@1.0.0
+knolo-agent install git:github.com/example/knolo-tools@v1
+knolo-agent install ./local-package
 ```
 
-`knolo list` shows configured packages. Use `knolo remove <source>` to remove one and `knolo update --extensions` to reconcile package installations. See [Command Line](cli.md#package-commands) for every package command and option.
+`knolo-agent list` shows configured packages. Use `knolo-agent remove <source>` to remove one and `knolo-agent update --extensions` to reconcile package installations. See [Command Line](cli.md#package-commands) for every package command and option.
 
-If a configured package fails to install at startup, for example because npm cannot reach the registry, Knolo Agent warns about it, skips that package's resources, and keeps running. Knolo Agent tries to install it again on the next start or `/reload`. `knolo install` and `knolo update --extensions` still report the failure and exit non-zero.
+If a configured package fails to install at startup, for example because npm cannot reach the registry, Knolo Agent warns about it, skips that package's resources, and keeps running. Knolo Agent tries to install it again on the next start or `/reload`. `knolo-agent install` and `knolo-agent update --extensions` still report the failure and exit non-zero.
 
-Personal installs are written to `~/.knolo/agent/settings.json`. Add `--local` or `-l` to write the package declaration to `.knolo/settings.json`. Knolo Agent reads declarations from that file only after project trust is granted.
+Personal installs are written to `~/.knolo-agent/agent/settings.json`. Add `--local` or `-l` to write the package declaration to `.knolo-agent/settings.json`. Knolo Agent reads declarations from that file only after project trust is granted.
 
 Project packages are installed and loaded only after project trust is resolved. Packages can execute extension code and can include skills that instruct the model to run programs. Review third-party package source before installing it. Review project package declarations before granting project trust.
 
 Use `--extension` or `-e` to try a package for one invocation without adding it to settings:
 
 ```bash
-knolo -e npm:@example/knolo-tools
+knolo-agent -e npm:@example/knolo-tools
 ```
 
-Knolo Agent caches `-e` packages under `~/.knolo/agent/tmp/extensions/` and checks them on every start and `/reload`. An npm package is reinstalled when the registry has a newer version that matches the specification. A version pinned to an exact number, such as `@1.2.3`, is not checked. A git package is fetched and reset to the remote branch or ref. A ref that is a commit hash already checked out is not fetched. If the check fails or offline mode is on, Knolo Agent loads the cached copy.
+Knolo Agent caches `-e` packages under `~/.knolo-agent/agent/tmp/extensions/` and checks them on every start and `/reload`. An npm package is reinstalled when the registry has a newer version that matches the specification. A version pinned to an exact number, such as `@1.2.3`, is not checked. A git package is fetched and reset to the remote branch or ref. A ref that is a commit hash already checked out is not fetched. If the check fails or offline mode is on, Knolo Agent loads the cached copy.
 
 ## Choose a source
 
@@ -56,7 +56,7 @@ my-knolo-package/
 └── themes/
 ```
 
-Without a `knolo` manifest, Knolo Agent discovers TypeScript and JavaScript extensions, skill directories, Markdown prompts, and JSON themes from those directories.
+Without a `knolo-agent` manifest, Knolo Agent discovers TypeScript and JavaScript extensions, skill directories, Markdown prompts, and JSON themes from those directories.
 
 Use an explicit manifest when resources live elsewhere or need filtering:
 
@@ -64,7 +64,7 @@ Use an explicit manifest when resources live elsewhere or need filtering:
 {
   "name": "my-knolo-package",
   "keywords": ["knolo-package"],
-  "knolo": {
+  "knolo-agent": {
     "extensions": ["./src/extension.ts"],
     "skills": ["./resources/skills"],
     "prompts": ["./resources/prompts/*.md"],
@@ -89,7 +89,7 @@ By default Knolo Agent reads `CHANGELOG.md` from the package root. Point `knolo.
 {
   "name": "my-knolo-package",
   "version": "1.2.0",
-  "knolo": {
+  "knolo-agent": {
     "changelogPath": "./docs/CHANGELOG.md"
   }
 }
@@ -142,7 +142,7 @@ For each resource type:
 
 Filters narrow the package manifest. They do not expose resources that the package itself did not declare.
 
-Run `knolo config` to enable or disable discovered resources and knolo's built-in extensions. It starts with personal configuration; press Tab to switch scope, or run `knolo config --local` to start with project overrides.
+Run `knolo-agent config` to enable or disable discovered resources and knolo-agent's built-in extensions. It starts with personal configuration; press Tab to switch scope, or run `knolo-agent config --local` to start with project overrides.
 
 ## Understand scope and identity
 

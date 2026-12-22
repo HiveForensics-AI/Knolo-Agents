@@ -41,11 +41,12 @@ const RESERVED = ["/opt/knolo-env", "/.p2-vfs"];
 
 /**
  * Host folders of programs and credentials no writable folder may hold or be inside, in their default places: ~/.knolo
- * (p2's launcher) and knolo-env's folders (its installed agent, credentials and deployed daemons, knolo-env's
- * docs/paths.md) on macOS and Linux.
+ * (p2's launcher), ~/.knolo-agent (Knolo Agent credentials) and knolo-env's folders (its installed agent, credentials
+ * and deployed daemons, knolo-env's docs/paths.md) on macOS and Linux.
  */
 const PROTECTED = [
 	"~/.knolo",
+	"~/.knolo-agent",
 	"~/Library/Application Support/Knolo",
 	"~/Library/Logs/Knolo/env",
 	"~/.local/share/knolo/env",

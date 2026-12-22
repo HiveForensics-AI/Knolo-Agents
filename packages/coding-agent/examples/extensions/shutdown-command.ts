@@ -2,16 +2,16 @@
  * Shutdown Command Extension
  *
  * Adds a /quit command that allows extensions to trigger clean shutdown.
- * Demonstrates how extensions can use ctx.shutdown() to exit knolo cleanly.
+ * Demonstrates how extensions can use ctx.shutdown() to exit knolo-agent cleanly.
  */
 
 import type { ExtensionAPI } from "@knolo/agent";
 import { Type } from "typebox";
 
 export default function (knolo: ExtensionAPI) {
-	// Register a /quit command that cleanly exits knolo
+	// Register a /quit command that cleanly exits knolo-agent
 	knolo.registerCommand("quit", {
-		description: "Exit knolo cleanly",
+		description: "Exit knolo-agent cleanly",
 		handler: async (_args, ctx) => {
 			ctx.shutdown();
 		},
@@ -21,7 +21,7 @@ export default function (knolo: ExtensionAPI) {
 	knolo.registerTool({
 		name: "finish_and_exit",
 		label: "Finish and Exit",
-		description: "Complete a task and exit knolo",
+		description: "Complete a task and exit knolo-agent",
 		parameters: Type.Object({}),
 		async execute(_toolCallId, _params, _signal, _onUpdate, ctx) {
 			// Do any final work here...
@@ -40,7 +40,7 @@ export default function (knolo: ExtensionAPI) {
 	knolo.registerTool({
 		name: "deploy_and_exit",
 		label: "Deploy and Exit",
-		description: "Deploy the application and exit knolo",
+		description: "Deploy the application and exit knolo-agent",
 		parameters: Type.Object({
 			environment: Type.String({ description: "Target environment (e.g., production, staging)" }),
 		}),

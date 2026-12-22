@@ -36,8 +36,8 @@ import { requestTerminalColors } from "../modes/interactive/theme/theme-controll
 import { flushStdout } from "../utils/flush-stdout.ts";
 
 const OFFICIAL_PACKAGE_NAME = "@knolo/agent";
-const OFFICIAL_APP_NAME = "knolo";
-const OFFICIAL_CONFIG_DIR_NAME = ".knolo";
+const OFFICIAL_APP_NAME = "knolo-agent";
+const OFFICIAL_CONFIG_DIR_NAME = ".knolo-agent";
 
 interface DistributionMetadata {
 	packageName: string;

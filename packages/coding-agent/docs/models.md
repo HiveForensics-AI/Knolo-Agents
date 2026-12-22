@@ -12,7 +12,7 @@ For a built-in provider, start with `/login`, then choose a model with `/model`.
 | An OpenAI-, Anthropic-, or Google-compatible endpoint | Add it to `models.json` |
 | A provider with a custom protocol or authentication flow | Build or install a provider extension |
 
-Browse the [model catalog](https://github.com/HiveForensics-AI/Knolo-Agents/models) for current providers, model IDs, capabilities, context limits, and pricing. Knolo Agent starts with its bundled catalog and can overlay newer catalog data from Knolo Agents. Cached catalog data remains available offline; run `knolo update --models` to force a refresh.
+Browse the [model catalog](https://github.com/HiveForensics-AI/Knolo-Agents/models) for current providers, model IDs, capabilities, context limits, and pricing. Knolo Agent starts with its bundled catalog and can overlay newer catalog data from Knolo Agents. Cached catalog data remains available offline; run `knolo-agent update --models` to force a refresh.
 
 ## Authenticate
 
@@ -175,7 +175,7 @@ Chat models on a [llama.cpp router](llama-cpp.md#classification) are also listed
 
 OpenAI's Decisions API needs an API key. Sign in with ChatGPT credentials do not work with it, so `gpt-6-luna` is not listed as available while `openai` is logged in through `/login`, even when `OPENAI_API_KEY` is set; log out of `openai` to use the key. The API rejects inputs above 922K tokens, but requests that run longer than about five seconds, currently above roughly 600K input tokens, fail with a gateway timeout.
 
-Which GitHub Copilot decision models an account can use depends on its plan: Microsoft-Decision-1 is limited to Business and Enterprise, and organizations can turn models off. With `/login`, knolo lists only the decision models in the account's Copilot model catalog. With `COPILOT_GITHUB_TOKEN` it lists both.
+Which GitHub Copilot decision models an account can use depends on its plan: Microsoft-Decision-1 is limited to Business and Enterprise, and organizations can turn models off. With `/login`, knolo-agent lists only the decision models in the account's Copilot model catalog. With `COPILOT_GITHUB_TOKEN` it lists both.
 
 Decision models do not appear in `/model`. The model reaches them through the [`codemode`](cli.md#enable-codemode) tool, which is off unless an MCP server turned it on. Enable it with `"defaultTools": ["+codemode"]` in [settings](settings.md#tools). Scripts then list decision models with `models.getAvailableOfType("classifier")` and call `models.classify(model, { state, questions })`:
 

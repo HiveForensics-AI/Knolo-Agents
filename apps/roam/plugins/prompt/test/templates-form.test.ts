@@ -56,7 +56,7 @@ async function put(path: string, text: string): Promise<string> {
 async function templatesWorld(viewport: Viewport): Promise<TemplatesWorld> {
 	const work = await realpath(await mkdtemp(join(tmpdir(), "knolo-roam-templates-form-")));
 	const review = await put(
-		join(work, ".knolo/prompts/review.md"),
+		join(work, ".knolo-agent/prompts/review.md"),
 		'---\ndescription: Reviews code.\nargument-hint: "[focus]"\n---\nReview.\n',
 	);
 	const made = { path: [] as WorkspaceId[] };

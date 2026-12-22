@@ -50,7 +50,7 @@ p2 gets MCP servers. The design, in short:
   (WP1, done).
 - **Instances.** Stdio servers run once per session and location by default; `"shared": true` in the owner's
   configuration makes one process for everybody. Streamable HTTP servers are shared by default.
-- **Configuration.** The owner's `<P2_DATA_DIR>/mcp.json` (trusted) plus a project's `<cwd>/.knolo/mcp.json`, which the
+- **Configuration.** The owner's `<P2_DATA_DIR>/mcp.json` (trusted) plus a project's `<cwd>/.knolo-agent/mcp.json`, which the
   worker reads at its location and sends to the manager (untrusted, restricted, see WP7).
 - **Tools.** Workers turn the servers' tools into Durable tools named `mcp__<server>__<tool>`, deferred (found through
   `tool_search`) or callable only from code mode.
@@ -62,7 +62,7 @@ p2 gets MCP servers. The design, in short:
   worker host (session s1)                      server host
  ┌──────────────────────────────────┐          ┌──────────────────────────────────────────────────────┐
  │ MCP worker object                │  hold as │ p2.mcp: remote view, one per principal               │
- │  · reads .knolo/mcp.json per        ├─────────►│  worker variant ──┐                                  │
+ │  · reads .knolo-agent/mcp.json per        ├─────────►│  worker variant ──┐                                  │
  │    location via its ExecutionEnv │  worker  │                   ▼                                  │
  │  · contributes Durable tools     │  {s1}    │ p2.mcp.manager: local, host lifetime                 │
  └──────────────────────────────────┘          │  instances, leases, OAuth, knolo-env connections        │
@@ -202,7 +202,7 @@ export class RemoteProcess {
   session's conversations work at; leases elsewhere end) and `call({ location, server, tool, args })`; the manager has
   `setLocations` and `releaseLeases` with the caller's session, generation and incarnation. Worker state: `servers`
   and `errors` (the session's leases' project refusals).
-- **Project files as text:** the worker sends `<cwd>/.knolo/mcp.json` as read (`{ location, text }`, at most 256 KiB, or
+- **Project files as text:** the worker sends `<cwd>/.knolo-agent/mcp.json` as read (`{ location, text }`, at most 256 KiB, or
   `{ location, error }` when unreadable; absent: none); the manager parses and checks it (`project.ts`) at each
   placement. A project override may also turn on an owner server that is `"enabled": false`.
 - **Where sessions work:** a lease gets servers only on an environment its session works on as the server records it
@@ -529,7 +529,7 @@ export const Mcp = remote("p2.mcp", {
 
 - A local, host-lifetime object in the worker holds `Mcp` (the server sees it as `worker{session}`).
 - At start and after every relocation of the session, and for every subagent with its own location: read
-  `<cwd>/.knolo/mcp.json` through that location's `ExecutionEnv` (`readTextFile`; absent file: `project: null`), call
+  `<cwd>/.knolo-agent/mcp.json` through that location's `ExecutionEnv` (`readTextFile`; absent file: `project: null`), call
   `load`. Call `unload` for locations nothing works at any more.
 - Contribute one Durable `Extension` through the harness extension registry as a `self.writable`; `self.on(view.servers,
   ...)` rebuilds it. Tools:
@@ -602,7 +602,7 @@ dir and port, per "No hand tests on real sessions" in `apps/p2/docs/handoff.md`)
 
 ### 10.2 Project configuration
 
-The worker sends `<cwd>/.knolo/mcp.json` with `load`; the manager validates it at that boundary. Project entries are
+The worker sends `<cwd>/.knolo-agent/mcp.json` with `load`; the manager validates it at that boundary. Project entries are
 untrusted (a repository wrote them, and the agent can edit them). Rules:
 
 | Rule | Why |

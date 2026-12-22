@@ -14,7 +14,7 @@ export type GitSource = {
 	path: string;
 	/** Git ref (branch, tag, commit) if specified */
 	ref?: string;
-	/** True if ref was specified. `knolo update` reconciles the checkout to the ref but does not move the ref. */
+	/** True if ref was specified. `knolo-agent update` reconciles the checkout to the ref but does not move the ref. */
 	pinned: boolean;
 };
 

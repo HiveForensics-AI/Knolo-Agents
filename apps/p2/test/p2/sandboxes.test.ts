@@ -187,13 +187,15 @@ test("sandbox secrets: stored 0600, listed without values, sent only to allowed 
 	}
 });
 
-// Writable folders must not hold or be inside the host's programs and credentials: ~/.knolo and knolo-env's folders. The
-// configuration refuses their default places at once; readable ones are fine.
+// Writable folders must not hold or be inside the host's programs and credentials: ~/.knolo, ~/.knolo-agent and
+// knolo-env's folders. The configuration refuses their default places at once; readable ones are fine.
 for (const host of [
 	"~",
 	"/",
 	"~/.knolo",
 	"~/.knolo/p2",
+	"~/.knolo-agent",
+	"~/.knolo-agent/agent",
 	"~/Library",
 	"~/Library/Application Support/Knolo/env",
 	"~/Library/Application Support/Knolo/tools/",

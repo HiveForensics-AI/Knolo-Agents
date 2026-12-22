@@ -8,8 +8,8 @@
  * file changes, giving the model immediate context. During steering the
  * exec call is skipped so the correction reaches the model without delay.
  *
- * Start knolo with this extension:
- *   knolo -e ./examples/extensions/input-transform-streaming.ts
+ * Start knolo-agent with this extension:
+ *   knolo-agent -e ./examples/extensions/input-transform-streaming.ts
  */
 import type { ExtensionAPI } from "@knolo/agent";
 

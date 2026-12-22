@@ -60,7 +60,8 @@ starts, stops and deletes sandboxes, in the Envs sheet; plugins pick an existing
 ```
 
 - **What the VM sees:** its own disk and the listed host folders; nothing else of the host. A writable folder must not
-  contain or be inside `~/.knolo` (p2's launcher runs from there on the host) or knolo-env's folders on the host (its
+  contain or be inside `~/.knolo` (p2's launcher runs from there on the host), `~/.knolo-agent` (Knolo Agent
+  credentials) or knolo-env's folders on the host (its
   installed agent, credentials and deployed daemons: `~/Library/Application Support/Knolo` and `~/Library/Logs/Knolo/env` on
   macOS, `~/.local/share/knolo/env`, `~/.local/share/knolo/tools` and `~/.local/state/knolo/env` elsewhere; knolo-env's
   `docs/paths.md`). `/opt/knolo-env` (the daemon) and `/.p2-vfs` (Sandbox's own mount point) are reserved in the VM.
@@ -208,7 +209,7 @@ Attachments are copied to remote `~/.knolo/p2/uploads/<session>/` on the machine
 prompt admission. The message lists remote paths; inline images still read the private local upload copy.
 `send_file`, workspace reads/uploads and coding tools use the conversation's environment. Global `<data>/AGENTS.md`
 remains local; project instructions are read from the conversation's cwd ancestors, and skills from its machine's
-`~/.knolo/p2/skills/` and `<cwd>/.knolo/skills/`. Prompt watches run through
+`~/.knolo/p2/skills/` and `<cwd>/.knolo-agent/skills/`. Prompt watches run through
 the same environment; remote prompt loading is background work so an offline host does not block worker startup.
 
 The terminals plugin opens a terminal at the viewed conversation's location (the server reads it from the catalog

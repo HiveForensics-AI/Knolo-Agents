@@ -1,8 +1,8 @@
 /**
  * Input Transform Example - demonstrates the `input` event for intercepting user input.
  *
- * Start knolo with this extension:
- *   knolo -e ./examples/extensions/input-transform.ts
+ * Start knolo-agent with this extension:
+ *   knolo-agent -e ./examples/extensions/input-transform.ts
  *
  * Then type these inside knolo:
  *   ?quick What is TypeScript?  → "Respond briefly: What is TypeScript?"

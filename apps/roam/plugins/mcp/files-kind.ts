@@ -16,7 +16,7 @@ import { mcpPlugin } from "./plugin.ts";
 export const SWITCHES = {
 	/** The machine's own file, `~/.config/knolo/mcp.json` on the session's machine. */
 	machineFile: bool(),
-	/** The project's file, `.knolo/mcp.json` in the working folder. */
+	/** The project's file, `.knolo-agent/mcp.json` in the working folder. */
 	projectFile: bool(),
 };
 

@@ -38,14 +38,14 @@ export function isAuthCommandHelp(args: string[]): boolean {
 
 export function printAuthCommandHelp(): void {
 	console.log(`Usage:
-  knolo auth login <provider> [--api-key] [--no-browser]
-  knolo auth logout <provider>
-  knolo auth print-api-key [--provider <provider>] [--model <model>]
-  knolo auth print-bearer-token [--provider <provider>] [--model <model>] [--min-expiry <duration>]
-  knolo auth check [--provider <provider>] [--model <model>] [--json] [--credentials] [--no-refresh]
+  knolo-agent auth login <provider> [--api-key] [--no-browser]
+  knolo-agent auth logout <provider>
+  knolo-agent auth print-api-key [--provider <provider>] [--model <model>]
+  knolo-agent auth print-bearer-token [--provider <provider>] [--model <model>] [--min-expiry <duration>]
+  knolo-agent auth check [--provider <provider>] [--model <model>] [--json] [--credentials] [--no-refresh]
 
 Log in to and out of model providers, print their credentials for external clients, or check that they are ready.
-Credentials are stored in ~/.knolo/agent/auth.json.
+Credentials are stored in ~/.knolo-agent/agent/auth.json.
 
 Commands:
   login <provider>        Sign in with an account in the browser, or save an API key, then exit

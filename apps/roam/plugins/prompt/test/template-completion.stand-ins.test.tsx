@@ -33,7 +33,7 @@ const TEMPLATES = byLocation<FoundTemplates>(
 				name: "review",
 				description: "Review the staged changes.",
 				argumentHint: "[focus]",
-				path: `${WORK}/.knolo/prompts/review.md`,
+				path: `${WORK}/.knolo-agent/prompts/review.md`,
 				source: "project",
 			},
 			REVISE,

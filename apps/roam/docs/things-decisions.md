@@ -2582,7 +2582,7 @@ builds it.
        through the request's environment (`absolutePath("~…")` resolves on that machine). The hands' file is read only
        when the hands are another machine: on This device it is the server's file, and `serverGlobal` alone decides.
      - **Global files at `~/.knolo/p4/AGENTS.md`, temporary:** no tool shares a global location (`~/.codex`,
-       `~/.config/opencode`, `~/.knolo/agent`, ...), so p4 has its own. To move when p4 moves to XDG
+       `~/.config/opencode`, `~/.knolo-agent/agent`, ...), so p4 has its own. To move when p4 moves to XDG
        ([KNOLO-1538](https://github.com/HiveForensics-AI/Knolo-Agents/issues/KNOLO-1538)), to what that issue decides.
      - **The walk and the names:** from `/` down to the working folder, as knolo; in each folder `AGENTS.override.md`, else
        `AGENTS.md` (the override is Codex's and knolo's, not the AGENTS.md spec's); no `CLAUDE.md`. A name that can't be
@@ -3165,8 +3165,8 @@ builds it.
        `AgentsFilesKind`), an `override` kind seeded in Knolo Agent, as AGENTS.md files: two switches, user skills and project
        skills, each on by default. It replaces the planned kind with one `folder` per thing.
      - **From the session's machine only** (Mario, 2026-12-07: skills come from the env): `~/.knolo/p4/skills` and
-       `~/.agents/skills` there; the working folder's `.knolo/skills` and `.agents/skills` from it up to the git root. knolo's
-       own `~/.knolo/agent/skills`, other agents' folders, settings' paths and packages are not read, and no trust is
+       `~/.agents/skills` there; the working folder's `.knolo-agent/skills` and `.agents/skills` from it up to the git root. knolo's
+       own `~/.knolo-agent/agent/skills`, other agents' folders, settings' paths and packages are not read, and no trust is
        asked. knolo's discovery and frontmatter rules; project skills win a name, as in knolo, but only among those the
        switches turn on: the server lists every skill either switch could give, several of one name too, and whoever
        holds the list (the page's `@` and Settings, the worker's section and mention) applies the switches first, then
@@ -3196,7 +3196,7 @@ builds it.
      - **The kind:** `knolo.prompt.templates` (`TemplatesKind`, `/v1/prompt`), an `override` kind seeded in Knolo Agent ("Prompt
        templates"), two switches (user, project), each on by default; its store and server are the skills' own code
        (`switches-store.ts`: one store per kind, both kinds served by the same function).
-     - **From the session's machine only:** `~/.knolo/p4/prompts` and the working folder's `.knolo/prompts`; knolo's rules
+     - **From the session's machine only:** `~/.knolo/p4/prompts` and the working folder's `.knolo-agent/prompts`; knolo's rules
        (direct `.md` children, the file's name, `description` else the first line, `argument-hint`); project templates
        win a name among those the switches turn on, settled by the holder after the switches, as for skills (257).
        Other agents' command folders are not read.

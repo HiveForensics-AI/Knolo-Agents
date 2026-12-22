@@ -1,8 +1,8 @@
 /**
  * Inline Bash Extension - expands inline bash commands in user prompts.
  *
- * Start knolo with this extension:
- *   knolo -e ./examples/extensions/inline-bash.ts
+ * Start knolo-agent with this extension:
+ *   knolo-agent -e ./examples/extensions/inline-bash.ts
  *
  * Then type prompts with inline bash:
  *   What's in !{pwd}?

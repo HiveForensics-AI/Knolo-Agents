@@ -201,7 +201,7 @@ Defaults:
 - Platform overrides at `CA/core/keybindings.ts:180-199`, using `useWindowsKeybindings` (`CA/core/keybindings.ts:16`).
 - Legacy name migration at `CA/core/keybindings.ts:201-261`.
 
-The config file is `~/.knolo/agent/keybindings.json` (`CA/core/keybindings.ts:338`, `packages/coding-agent/docs/keybindings.md`).
+The config file is `~/.knolo-agent/agent/keybindings.json` (`CA/core/keybindings.ts:338`, `packages/coding-agent/docs/keybindings.md`).
 Conflicts are only detected among user overrides (`TUI/keybindings.ts:243-262`).
 
 | knolo id | default | p2 |
@@ -686,8 +686,8 @@ what the agent does live with the server or session.
 
 | Preference | Owner of the data | Source |
 | --- | --- | --- |
-| Keybindings | Guest | `~/.knolo/agent/keybindings.json` (migrated with a copy of `CA/core/keybindings.ts:201-261`), then `~/.knolo/p2-tui/prefs.json` |
-| Theme, custom themes, light/dark pair | Guest | knolo `settings.json` `theme` + `~/.knolo/agent/themes/*.json`, then p2 prefs |
+| Keybindings | Guest | `~/.knolo-agent/agent/keybindings.json` (migrated with a copy of `CA/core/keybindings.ts:201-261`), then `~/.knolo/p2-tui/prefs.json` |
+| Theme, custom themes, light/dark pair | Guest | knolo `settings.json` `theme` + `~/.knolo-agent/agent/themes/*.json`, then p2 prefs |
 | Display/editor keys from section 1.14 marked **G** | Guest | knolo `settings.json` (nested keys as in 1.14), then p2 prefs |
 | External editor | Guest, launcher only | `externalEditor`, `$VISUAL`, `$EDITOR`; never sent |
 | Mouse policy, download folder | Guest, launcher only | p2 prefs |
@@ -710,7 +710,7 @@ env, paths or commands.
 
 ### 4.3 As implemented (P1)
 
-- **Launcher** (`P2/src/hosts/tui-local-preferences.ts`): reads `$KNOLO_CODING_AGENT_DIR` or `~/.knolo/agent`
+- **Launcher** (`P2/src/hosts/tui-local-preferences.ts`): reads `$KNOLO_CODING_AGENT_DIR` or `~/.knolo-agent/agent`
   (`keybindings.json`, `settings.json`, `themes/*.json`) and `~/.knolo/p2-tui/prefs.json` (`P2_TUI_CONFIG_DIR`) through
   bounded descriptor reads (regular files, 256 KiB each; at most 64 themes, 1 MiB in total). Keybindings pass the copied
   key-id pattern and legacy-name migration (`P2/src/tui/keybindings.ts`); settings pass the whitelist
@@ -1043,7 +1043,7 @@ providers may share a trigger character; they are consulted by priority.
 
 ### 8.1 How coding-agent does it
 
-- **Tool provisioning.** `ensureTool` (`CA/utils/tools-manager.ts:349`) finds fd/rg in `~/.knolo/agent/bin`
+- **Tool provisioning.** `ensureTool` (`CA/utils/tools-manager.ts:349`) finds fd/rg in `~/.knolo-agent/agent/bin`
   (`CA/config.ts:639`) or on `PATH` (`CA/utils/tools-manager.ts:83-102`). Otherwise it downloads them (asset table
   `CA/utils/tools-manager.ts:29-68`, download `:258`). It skips the download when offline
   (`CA/utils/tools-manager.ts:361-364`) and on Termux (`:366-371`). Called at `IM:1088-1092`.
@@ -1632,7 +1632,7 @@ Tests: `P2/test/p2/shell.test.ts` (a bare session host with real Durable and a r
   first, then the first template of that name; unknown names and unreadable skills stay as typed. Skills hidden from
   the model (`disable-model-invocation`) are still invocable, as in knolo.
 - **Locations** (the session's environment, like skills): `<data>/prompts` locally or `~/.knolo/p2/prompts` on a remote
-  environment (global, listed first, so it wins a name clash), then `<cwd>/.knolo/prompts` (project). Only files directly
+  environment (global, listed first, so it wins a name clash), then `<cwd>/.knolo-agent/prompts` (project). Only files directly
   in those directories; symbolic links are not followed; an unreadable or unparsable template is skipped. They are
   loaded with AGENTS.md and skills (`loadPromptResources`, `P2/plugins/prompt/context-files.ts`) and the prompt
   observer watches both directories, so changes reload live.

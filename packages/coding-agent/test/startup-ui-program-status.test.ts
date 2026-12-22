@@ -94,7 +94,7 @@ describe("startup dialog program status", () => {
 		]);
 		const terminal = await startedTerminal();
 		expect(terminal.reports).toEqual([
-			{ state: "blocked", app: "knolo", kind: "question", message: "Trust project folder?" },
+			{ state: "blocked", app: "knolo-agent", kind: "question", message: "Trust project folder?" },
 		]);
 
 		terminal.type("\r");
@@ -112,7 +112,7 @@ describe("startup dialog program status", () => {
 		const result = context.ui.confirm("Load project extensions?", "They run with your permissions.");
 		const terminal = await startedTerminal();
 		expect(terminal.reports).toEqual([
-			{ state: "blocked", app: "knolo", kind: "permission", message: "Load project extensions?" },
+			{ state: "blocked", app: "knolo-agent", kind: "permission", message: "Load project extensions?" },
 		]);
 
 		terminal.type("\r");
@@ -122,8 +122,8 @@ describe("startup dialog program status", () => {
 	// The spec defines permission as approval to do something; trusting a folder lets knolo run its extensions.
 	it("reports the project trust prompt as a permission request", async () => {
 		const projectDir = join(agentDir, "project");
-		mkdirSync(join(projectDir, ".knolo"), { recursive: true });
-		writeFileSync(join(projectDir, ".knolo", "settings.json"), "{}");
+		mkdirSync(join(projectDir, ".knolo-agent"), { recursive: true });
+		writeFileSync(join(projectDir, ".knolo-agent", "settings.json"), "{}");
 		const trusted = resolveProjectTrusted({
 			cwd: projectDir,
 			trustStore: new ProjectTrustStore(agentDir),
@@ -137,7 +137,7 @@ describe("startup dialog program status", () => {
 		});
 		const terminal = await startedTerminal();
 		expect(terminal.reports).toEqual([
-			{ state: "blocked", app: "knolo", kind: "permission", message: "Trust project folder?" },
+			{ state: "blocked", app: "knolo-agent", kind: "permission", message: "Trust project folder?" },
 		]);
 
 		terminal.type("\r");
@@ -154,7 +154,7 @@ describe("startup dialog program status", () => {
 		const result = context.ui.select("Run project hooks?", ["Run", "Skip"], { blockedKind: "permission" });
 		const terminal = await startedTerminal();
 		expect(terminal.reports).toEqual([
-			{ state: "blocked", app: "knolo", kind: "permission", message: "Run project hooks?" },
+			{ state: "blocked", app: "knolo-agent", kind: "permission", message: "Run project hooks?" },
 		]);
 
 		terminal.type("\r");
@@ -165,7 +165,12 @@ describe("startup dialog program status", () => {
 		const done = showFirstTimeSetup(SettingsManager.inMemory());
 		const terminal = await startedTerminal();
 		expect(terminal.reports).toEqual([
-			{ state: "blocked", app: "knolo", kind: "permission", message: "Opt-in to anonymous usage data sharing?" },
+			{
+				state: "blocked",
+				app: "knolo-agent",
+				kind: "permission",
+				message: "Opt-in to anonymous usage data sharing?",
+			},
 		]);
 
 		terminal.type("\x1b");
@@ -175,7 +180,9 @@ describe("startup dialog program status", () => {
 	it("reports an input as blocked on its title", async () => {
 		const result = showStartupInput(SettingsManager.inMemory(), "Project name");
 		const terminal = await startedTerminal();
-		expect(terminal.reports).toEqual([{ state: "blocked", app: "knolo", kind: "question", message: "Project name" }]);
+		expect(terminal.reports).toEqual([
+			{ state: "blocked", app: "knolo-agent", kind: "question", message: "Project name" },
+		]);
 
 		terminal.type("demo");
 		terminal.type("\r");

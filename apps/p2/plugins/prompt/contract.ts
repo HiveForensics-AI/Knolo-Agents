@@ -7,7 +7,7 @@ export const TemplateInfoSchema = obj({
 	name: str(),
 	description: str(),
 	argumentHint: opt(str()),
-	/** p2's data directory (`~/.knolo/p2/prompts` on a remote environment) or the project's `.knolo/prompts`. */
+	/** p2's data directory (`~/.knolo/p2/prompts` on a remote environment) or the project's `.knolo-agent/prompts`. */
 	source: union([literal("global"), literal("project")]),
 });
 export type TemplateInfo = Static<typeof TemplateInfoSchema>;

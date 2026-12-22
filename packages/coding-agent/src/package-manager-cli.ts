@@ -78,7 +78,7 @@ function getActiveManagedInstallRoot(): string | undefined {
 		throw new Error(`Managed install marker is missing or invalid: ${markerPath}`);
 	}
 
-	// install.ps1 records a Windows entrypoint (C:\...\knolo.cmd). WSL can run that install
+	// install.ps1 records a Windows entrypoint (C:\...\knolo-agent.cmd). WSL can run that install
 	// through its sh launcher on Linux Node, where an update would rebuild it with Linux npm.
 	const entrypointPath = marker.entrypoint?.path;
 	if (
@@ -325,7 +325,7 @@ function getPackageCommandUsage(command: PackageCommand): string {
 		case "remove":
 			return `${APP_NAME} remove <source> [-l] [--approve|--no-approve]`;
 		case "update":
-			return `${APP_NAME} update [source|self|knolo] [--self|--extensions|--models|--all] [--extension <source>] [--approve|--no-approve] [--force]`;
+			return `${APP_NAME} update [source|self|knolo-agent] [--self|--extensions|--models|--all] [--extension <source>] [--approve|--no-approve] [--force]`;
 		case "list":
 			return `${APP_NAME} list [--approve|--no-approve]`;
 	}
@@ -393,24 +393,24 @@ Examples:
 			console.log(`${chalk.bold("Usage:")}
   ${getPackageCommandUsage("update")}
 
-Update knolo, installed packages, or model catalogs.
+Update knolo-agent, installed packages, or model catalogs.
 
 Options:
-  --self                  Update knolo only (default when no target is given)
+  --self                  Update knolo-agent only (default when no target is given)
   --extensions            Update installed packages only
   --models                Refresh model catalogs only
-  --all                   Update knolo and installed packages
+  --all                   Update knolo-agent and installed packages
   --extension <source>    Update one package only
   -a, --approve           Trust project-local files for this command
   -na, --no-approve       Ignore project-local files for this command
-  --force                 Reinstall knolo even if the current version is latest
+  --force                 Reinstall knolo-agent even if the current version is latest
 
 Short forms:
-  ${APP_NAME} update                Update knolo only
-  ${APP_NAME} update --all          Update knolo and all extensions
+  ${APP_NAME} update                Update knolo-agent only
+  ${APP_NAME} update --all          Update knolo-agent and all extensions
   ${APP_NAME} update --models       Refresh model catalogs only
   ${APP_NAME} update <source>       Update one package
-  ${APP_NAME} update knolo          Update knolo only (self works as alias to knolo)
+  ${APP_NAME} update knolo-agent    Update knolo-agent only (self works as alias to knolo-agent)
 `);
 			return;
 
@@ -587,7 +587,7 @@ function parsePackageCommand(args: string[]): PackageCommandOptions | undefined 
 			}
 			updateTarget = { type: "extensions", source: extensionFlagSource };
 		} else if (source) {
-			const sourceIsSelf = source === "self" || source === "knolo";
+			const sourceIsSelf = source === "self" || source === "knolo-agent";
 			if (sourceIsSelf) {
 				updateTarget = extensionsFlag ? { type: "all" } : { type: "self" };
 			} else {
@@ -797,7 +797,7 @@ async function runConfiguredSelfUpdate(argv: string[], plan: SelfUpdatePlan): Pr
 		return;
 	}
 	// Exit code 0 does not prove an update. Wrappers such as mise or Nix install each version into a
-	// new directory and leave this installation untouched, so fall back to the knolo on PATH.
+	// new directory and leave this installation untouched, so fall back to the knolo-agent on PATH.
 	const change = detectInstallChange();
 	const installedVersion =
 		change?.kind === "updated" && change.version === plan.version ? change.version : readVersionOnPath();
@@ -812,9 +812,9 @@ async function runConfiguredSelfUpdate(argv: string[], plan: SelfUpdatePlan): Pr
 	);
 }
 
-/** Version printed by `knolo --version` as resolved from PATH, the knolo the user runs next. */
+/** Version printed by `knolo-agent --version` as resolved from PATH, the knolo-agent the user runs next. */
 function readVersionOnPath(): string | undefined {
-	// KNOLO_PACKAGE_DIR points at this installation and would make the new knolo report the old version.
+	// KNOLO_PACKAGE_DIR points at this installation and would make the new knolo-agent report the old version.
 	const { KNOLO_PACKAGE_DIR: _, ...env } = process.env;
 	const result = spawnProcessSync(APP_NAME, ["--version"], {
 		encoding: "utf-8",

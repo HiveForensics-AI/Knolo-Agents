@@ -66,7 +66,7 @@ const GIT_PROMPT_FAILURE =
 	/terminal prompts disabled|could not read (Username|Password)|Permission denied \(publickey|Host key verification failed|passphrase/i;
 
 const GIT_CREDENTIALS_HINT =
-	"git cannot ask for a password or passphrase while knolo runs. Set up a git credential helper or an ssh agent, or install the package once from the shell with `knolo install <source>`.";
+	"git cannot ask for a password or passphrase while knolo-agent runs. Set up a git credential helper or an ssh agent, or install the package once from the shell with `knolo-agent install <source>`.";
 
 /** Make git and ssh fail instead of prompting on the terminal, which a captured command cannot answer. */
 function getNonInteractiveGitEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
@@ -178,7 +178,7 @@ export interface PackageManager {
 /**
  * Where git and npm output goes while packages are installed, updated or refreshed.
  *
- * - `inherit`: the terminal, live (`knolo install`, `knolo update`).
+ * - `inherit`: the terminal, live (`knolo-agent install`, `knolo-agent update`).
  * - `capture`: nothing is written to the terminal and git and ssh never prompt, for hosts that draw on it
  *   (the interactive TUI). A failure carries the end of the output.
  */
@@ -1516,8 +1516,8 @@ export class DefaultPackageManager implements PackageManager {
 					!parsed.pinned &&
 					(await this.npmHasAvailableUpdate(parsed, installedPath))
 				) {
-					// Temporary (-e) sources have no `knolo update` path, so refresh unpinned ones on load like
-					// temporary git sources. Like `knolo update`, install `name@latest` for unversioned specs because a bare
+					// Temporary (-e) sources have no `knolo-agent update` path, so refresh unpinned ones on load like
+					// temporary git sources. Like `knolo-agent update`, install `name@latest` for unversioned specs because a bare
 					// `npm install name` keeps the range already saved in the temporary package.json.
 					const spec = parsed.version ? parsed.spec : `${parsed.name}@latest`;
 					try {
@@ -2718,7 +2718,7 @@ export class DefaultPackageManager implements PackageManager {
 		};
 
 		if (projectTrusted) {
-			// Project extensions from .knolo/
+			// Project extensions from .knolo-agent/
 			addResources(
 				"extensions",
 				collectAutoExtensionEntries(projectDirs.extensions),
@@ -2727,7 +2727,7 @@ export class DefaultPackageManager implements PackageManager {
 				projectBaseDir,
 			);
 
-			// Project skills from .knolo/
+			// Project skills from .knolo-agent/
 			addResources(
 				"skills",
 				collectAutoSkillEntries(projectDirs.skills, "knolo"),
@@ -2770,7 +2770,7 @@ export class DefaultPackageManager implements PackageManager {
 			);
 		}
 
-		// User extensions from ~/.knolo/agent/
+		// User extensions from ~/.knolo-agent/agent/
 		addResources(
 			"extensions",
 			collectAutoExtensionEntries(userDirs.extensions),
@@ -2779,7 +2779,7 @@ export class DefaultPackageManager implements PackageManager {
 			globalBaseDir,
 		);
 
-		// User skills from ~/.knolo/agent/
+		// User skills from ~/.knolo-agent/agent/
 		addResources(
 			"skills",
 			collectAutoSkillEntries(userDirs.skills, "knolo"),

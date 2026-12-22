@@ -12,10 +12,10 @@ For an in-process Node.js or Bun integration, prefer the [SDK](sdk.md). For a su
 ## Start RPC mode
 
 ```bash
-knolo --mode rpc --no-session
+knolo-agent --mode rpc --no-session
 ```
 
-Normal CLI options still select the working folder, model, tools, resources, and session behavior. Common choices include `--provider`, `--model`, `--name`, `--no-session`, and `--session-dir`. See [Command Line](cli.md) for the complete, version-specific interface; `knolo --help` is authoritative for the installed version.
+Normal CLI options still select the working folder, model, tools, resources, and session behavior. Common choices include `--provider`, `--model`, `--name`, `--no-session`, and `--session-dir`. See [Command Line](cli.md) for the complete, version-specific interface; `knolo-agent --help` is authoritative for the installed version.
 
 RPC mode rejects `@file` prompt arguments. Send prompts through the [`prompt`](rpc-commands.md#prompt) command instead.
 
@@ -105,7 +105,7 @@ import json
 import subprocess
 
 process = subprocess.Popen(
-    ["knolo", "--mode", "rpc", "--no-session"],
+    ["knolo-agent", "--mode", "rpc", "--no-session"],
     stdin=subprocess.PIPE,
     stdout=subprocess.PIPE,
 )

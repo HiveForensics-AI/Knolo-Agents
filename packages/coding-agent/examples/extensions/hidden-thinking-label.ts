@@ -5,7 +5,7 @@
  * when thinking blocks are hidden.
  *
  * Usage:
- *   knolo --extension examples/extensions/hidden-thinking-label.ts
+ *   knolo-agent --extension examples/extensions/hidden-thinking-label.ts
  *
  * Test:
  *   1. Load this extension

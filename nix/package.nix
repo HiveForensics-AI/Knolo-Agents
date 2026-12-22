@@ -93,7 +93,7 @@ let
   };
 in
 stdenv.mkDerivation {
-  pname = "knolo";
+  pname = "knolo-agent";
   inherit (packageJson) version;
   src = installLock;
   inherit npmDeps;
@@ -118,15 +118,15 @@ stdenv.mkDerivation {
   installPhase = ''
     runHook preInstall
 
-    mkdir -p "$out/lib/knolo" "$out/bin"
-    cp -R . "$out/lib/knolo"
+    mkdir -p "$out/lib/knolo-agent" "$out/bin"
+    cp -R . "$out/lib/knolo-agent"
 
     # The wrapper runs Knolo Agent with an absolute Node path. Node is only on PATH so
     # Knolo Agent can find npm for package installs; append it so that shells started by the
     # bash tool keep the user's node/npm (e.g. from mise or nvm). fd, ripgrep,
     # and the clipboard tools are Knolo Agent's own dependencies and take precedence.
-    makeWrapper ${nodejs}/bin/node "$out/bin/knolo" \
-      --add-flags "$out/lib/knolo/node_modules/@knolo/agent/dist/bundle/cli.js" \
+    makeWrapper ${nodejs}/bin/node "$out/bin/knolo-agent" \
+      --add-flags "$out/lib/knolo-agent/node_modules/@knolo/agent/dist/bundle/cli.js" \
       --suffix PATH : ${lib.makeBinPath [ nodejs ]} \
       --prefix PATH : ${
         lib.makeBinPath (
@@ -147,20 +147,20 @@ stdenv.mkDerivation {
   doInstallCheck = true;
   installCheckPhase = ''
     runHook preInstallCheck
-    test "$("$out/bin/knolo" --version)" = "${packageJson.version}"
+    test "$("$out/bin/knolo-agent" --version)" = "${packageJson.version}"
     # Load host-platform TUI helpers directly so missing native dependencies
     # fail the build rather than silently disabling clipboard support.
     ${nodejs}/bin/node -e \
       "const fs = require('node:fs');
        const path = require('node:path');
-       const dir = '$out/lib/knolo/node_modules/@knolo/tui/native/' + process.platform + '/prebuilds/' + process.platform + '-' + process.arch;
+       const dir = '$out/lib/knolo-agent/node_modules/@knolo/tui/native/' + process.platform + '/prebuilds/' + process.platform + '-' + process.arch;
        if (fs.existsSync(dir)) {
          for (const file of fs.readdirSync(dir)) {
            if (file.endsWith('.node')) require(path.join(dir, file));
          }
        }"
     ${nodejs}/bin/node -e \
-      "require('$out/lib/knolo/node_modules/@silvia-odwyer/photon-node')"
+      "require('$out/lib/knolo-agent/node_modules/@silvia-odwyer/photon-node')"
     runHook postInstallCheck
   '';
 
@@ -168,7 +168,7 @@ stdenv.mkDerivation {
     description = packageJson.description;
     homepage = "https://github.com/HiveForensics-AI/Knolo-Agents";
     license = lib.licenses.mit;
-    mainProgram = "knolo";
+    mainProgram = "knolo-agent";
     platforms = [
       "aarch64-darwin"
       "aarch64-linux"

@@ -207,7 +207,7 @@ appear in shell history/process listings. Only the cookie is saved per origin in
 (0600, directory 0700); the consumed invitation is never saved. Local configuration stores only cookies;
 `P2_TUI_CONFIG_DIR` isolates tests. No provider credentials are read by the launcher. Keybindings, theme and display
 settings are the visitor's (p2-tui-port.md 4.3): the launcher reads knolo's `keybindings.json`, `settings.json` and
-`themes/*.json` (`KNOLO_CODING_AGENT_DIR` or `~/.knolo/agent`, never written) and `prefs.json` beside `config.json`, keeps a
+`themes/*.json` (`KNOLO_CODING_AGENT_DIR` or `~/.knolo-agent/agent`, never written) and `prefs.json` beside `config.json`, keeps a
 validated whitelist and posts it as data; it watches them, so custom themes and bindings hot-reload. `--theme` and
 `--no-themes` work as in knolo. The launcher also queries the terminal's colors (OSC 10/11/4, mode 2031) and posts
 them with its color depth and platform. `<P2_DATA_DIR>/tui.json` (`TuiPreferences`) only holds server defaults, e.g.
@@ -1959,7 +1959,7 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
   `cmd.exe` with cross-spawn's quoting, the line passed in a variable (`windows-command.ts`); a daemon without the
   `process` operation fails for good with "update it"; an environment missing from `envs.json` shows `failed`. A lease
   gets servers only on an environment its session works on as the server records it (the catalog's session, the
-  subagent store's own locations; else "not where this session works"). Projects: the worker reads `<cwd>/.knolo/mcp.json`
+  subagent store's own locations; else "not where this session works"). Projects: the worker reads `<cwd>/.knolo-agent/mcp.json`
   at each location through that location's environment and sends the text with `setLocations` (256 KiB at most); the
   manager checks it (`project.ts`): stdio servers only, run at that location for that session alone (no `runOn`,
   `shared`, `auth`, `oauth`, no HTTP, `${VAR}` never expanded), an entry without `command`/`url`/`type` only sets

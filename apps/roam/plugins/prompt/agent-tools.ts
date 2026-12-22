@@ -215,7 +215,7 @@ function userProject(read: UserProjectRead) {
 const SKILLS_NOTE = USER_PROJECT(
 	"skills",
 	"~/.config/knolo/skills and ~/.agents/skills",
-	"the working folder's .knolo/skills and .agents/skills up to the git root",
+	"the working folder's .knolo-agent/skills and .agents/skills up to the git root",
 );
 
 /** `make`: skills at a place, from those in effect there. */
@@ -272,7 +272,7 @@ function setSkills() {
 const TEMPLATES_NOTE = USER_PROJECT(
 	"prompt templates",
 	"~/.config/knolo/prompts",
-	"the working folder's .knolo/prompts",
+	"the working folder's .knolo-agent/prompts",
 );
 
 /** `make`: prompt templates at a place, from those in effect there. */

@@ -7,29 +7,29 @@ Knolo Agent connects to [Model Context Protocol](https://modelcontextprotocol.io
 Add a local stdio server, check the connection, then start Knolo Agent:
 
 ```bash
-knolo mcp add filesystem -- npx -y @modelcontextprotocol/server-filesystem .
-knolo mcp list
-knolo
+knolo-agent mcp add filesystem -- npx -y @modelcontextprotocol/server-filesystem .
+knolo-agent mcp list
+knolo-agent
 ```
 
 For a remote server:
 
 ```bash
-knolo mcp add docs --url https://example.com/mcp --bearer-token-env-var DOCS_TOKEN
-knolo mcp list
+knolo-agent mcp add docs --url https://example.com/mcp --bearer-token-env-var DOCS_TOKEN
+knolo-agent mcp list
 ```
 
 These commands add user-level servers by default. Add `--local` or `-l` to write the project configuration instead:
 
 ```bash
-knolo mcp add -l tools --env API_KEY='${TOOLS_KEY}' -- uvx tools-mcp
+knolo-agent mcp add -l tools --env API_KEY='${TOOLS_KEY}' -- uvx tools-mcp
 ```
 
 Use `/mcp` inside an interactive session to inspect connections, sign in, reconnect, change exposure, or enable and disable servers. Run `/reload` after adding, removing, or changing a server outside the session.
 
 ## Configure servers
 
-Knolo Agent reads user-level servers from `~/.knolo/agent/mcp.json` and project servers from `.knolo/mcp.json`. Project configuration is read only after [project trust](security.md#understand-project-trust) is granted. A project entry replaces a user-level entry with the same name.
+Knolo Agent reads user-level servers from `~/.knolo-agent/agent/mcp.json` and project servers from `.knolo-agent/mcp.json`. Project configuration is read only after [project trust](security.md#understand-project-trust) is granted. A project entry replaces a user-level entry with the same name.
 
 A project entry without `command`, `url`, or `type` overrides only `enabled`, `exposure`, and `toolExposure` of the user-level server with the same name and keeps the rest, including `env`, `headers`, and `auth`. For example, this turns off a user-level server in one project:
 
@@ -84,7 +84,7 @@ Keep personal servers and servers with credentials in the user-level file. Use t
 - `env` and `headers` values can use environment variables such as `${GITHUB_TOKEN}`. They can also run a command with `!command`, but the command must make up the whole value, for example `"Authorization": "!echo Bearer $(gh auth token)"`.
 - Invalid entries are reported and skipped without preventing other servers from connecting.
 
-`knolo mcp add` and `knolo mcp remove` cover common changes from a shell. See [MCP commands](cli.md#mcp-commands) for their options.
+`knolo-agent mcp add` and `knolo-agent mcp remove` cover common changes from a shell. See [MCP commands](cli.md#mcp-commands) for their options.
 
 ### Inspect or change a server
 
@@ -92,13 +92,13 @@ Keep personal servers and servers with credentials in the user-level file. Use t
 
 Exposure and enabled-state changes are saved to the file that defines the server without replacing unrelated content. In a trusted project, "Enable in this project" and "Disable in this project" add a project override for a user-level server; later changes to that server are saved to the override. Disabled servers remain listed. Outside the interactive TUI, `/mcp` prints server status; `/mcp login <server>`, `/mcp logout <server>`, and `/mcp reconnect <server>` perform those actions directly.
 
-Shell commands work without a session: `knolo mcp add`, `knolo mcp remove`, `knolo mcp list`, `knolo mcp login`, and `knolo mcp logout`. Shell commands do not load extensions.
+Shell commands work without a session: `knolo-agent mcp add`, `knolo-agent mcp remove`, `knolo-agent mcp list`, `knolo-agent mcp login`, and `knolo-agent mcp logout`. Shell commands do not load extensions.
 
 ### Diagnose connection problems
 
-Run `knolo mcp list` to connect to every enabled server and print its state, tools, and errors. It exits with status 1 when an entry is invalid or an enabled server is not connected. `/mcp` shows the full connection error and the tail of stderr from a failed stdio server.
+Run `knolo-agent mcp list` to connect to every enabled server and print its state, tools, and errors. It exits with status 1 when an entry is invalid or an enabled server is not connected. `/mcp` shows the full connection error and the tail of stderr from a failed stdio server.
 
-Knolo Agent reports configuration errors, failed connections, and required sign-ins once after startup. Server logging notifications are appended to `~/.knolo/agent/mcp.log` as `<time> [<server>] <level> <logger>: <message>`. The file moves to `mcp.log.1` after it grows past 5 MB.
+Knolo Agent reports configuration errors, failed connections, and required sign-ins once after startup. Server logging notifications are appended to `~/.knolo-agent/agent/mcp.log` as `<time> [<server>] <level> <logger>: <message>`. The file moves to `mcp.log.1` after it grows past 5 MB.
 
 Knolo Agent connects every enabled server in the background when a session starts. A server's tools appear once it connects; the `codemode` tool's description does not change when servers connect. The first prompt waits up to 10 seconds only for servers with `direct` tools, which must be declared in its request. Other servers are waited for when they are needed. While a server with `codemode` or `deferred` tools connects without tools registered (its first connection, and a reconnect or sign-in after a failure), it is listed in the `codemode` section as connecting, and a script's call to one of its tools (`tools.mcp__<server>__<tool>`) waits for it, a minute at most; so do `api()` and the other lookups that name the server. A call to a server that failed says why. `tool_search` and the resource tools wait for all servers. HTTP network errors and transient statuses (408, 429, and 5xx) are retried twice. A dropped connection is shown as disconnected and reconnects on the next call. When a server announces a changed tool list, new tools are added and withdrawn tools become unreachable.
 
@@ -106,17 +106,17 @@ Stopping a stdio server closes its stdin, sends SIGTERM, then sends SIGKILL to i
 
 ### Protocol versions
 
-MCP `2026-07-28` is a stateless revision without the `initialize` handshake of earlier revisions. Knolo Agent starts every connection with `initialize`, as servers of earlier revisions expect, so they work as before. Servers that speak both revisions answer it and use the earlier one: older servers break on any request they do not know (Python servers before mcp 1.9.4 stop answering), so knolo does not ask them whether they speak `2026-07-28` too.
+MCP `2026-07-28` is a stateless revision without the `initialize` handshake of earlier revisions. Knolo Agent starts every connection with `initialize`, as servers of earlier revisions expect, so they work as before. Servers that speak both revisions answer it and use the earlier one: older servers break on any request they do not know (Python servers before mcp 1.9.4 stop answering), so knolo-agent does not ask them whether they speak `2026-07-28` too.
 
 A server that rejects `initialize` is asked with `server/discover` and spoken to with `2026-07-28`. A stdio server that exits after rejecting `initialize`, or refuses `server/discover` on that process, is started once more with `2026-07-28`.
 
 Set `"protocol": "2026-07-28"` to use the stateless revision with a server that speaks both.
 
-With `2026-07-28` servers, knolo answers their requests for the workspace roots, and fails tool calls that ask for other input (elicitation or sampling), which knolo does not support. Knolo Agent follows their tool list changes on a `subscriptions/listen` stream, which it reopens when it ends.
+With `2026-07-28` servers, knolo-agent answers their requests for the workspace roots, and fails tool calls that ask for other input (elicitation or sampling), which knolo-agent does not support. Knolo Agent follows their tool list changes on a `subscriptions/listen` stream, which it reopens when it ends.
 
 ## Migrate configuration from another client
 
-Move the converted entry under `mcpServers` in `mcp.json`, then run `knolo mcp list` to validate it.
+Move the converted entry under `mcpServers` in `mcp.json`, then run `knolo-agent mcp list` to validate it.
 
 | Client | Conversion |
 |---|---|
@@ -137,9 +137,9 @@ Remote servers that use OAuth, such as Sentry, need no credentials in `mcp.json`
 }
 ```
 
-When the server rejects an unauthenticated connection, `/mcp` shows that it needs sign-in. Select "Sign in", run `/mcp login sentry`, or run `knolo mcp login sentry`. Knolo Agent opens the authorization page and waits for approval. If the browser runs on another machine, such as over SSH, paste its redirected URL into the sign-in screen. A running session uses the new credentials on its next turn.
+When the server rejects an unauthenticated connection, `/mcp` shows that it needs sign-in. Select "Sign in", run `/mcp login sentry`, or run `knolo-agent mcp login sentry`. Knolo Agent opens the authorization page and waits for approval. If the browser runs on another machine, such as over SSH, paste its redirected URL into the sign-in screen. A running session uses the new credentials on its next turn.
 
-Knolo Agent identifies itself to the authorization server with its Client ID Metadata Document or by registering a client, stores tokens in `~/.knolo/agent/mcp-auth.json`, and refreshes access tokens when they expire or the server rejects them. If a server later requests additional scope, Knolo Agent asks for sign-in again. Signing out deletes the stored credentials.
+Knolo Agent identifies itself to the authorization server with its Client ID Metadata Document or by registering a client, stores tokens in `~/.knolo-agent/agent/mcp-auth.json`, and refreshes access tokens when they expire or the server rejects them. If a server later requests additional scope, Knolo Agent asks for sign-in again. Signing out deletes the stored credentials.
 
 Credentials belong to a server name and URL. Servers with the same URL under different names, such as one per account, sign in separately; servers with the same name and URL in different `mcp.json` files share one sign-in.
 
@@ -160,7 +160,7 @@ The redirect URI must match the registered URI. `callbackPort` uses `http://127.
 
 Set `scope` to a space-separated list for servers that do not advertise their required scopes. Otherwise, Knolo Agent requests the advertised scopes. Later scope requests are added to the configured value.
 
-Knolo Agent registers as `knolo`. Some servers only accept registrations from known clients. Set `clientName` to send another name:
+Knolo Agent registers as `knolo-agent`. Some servers only accept registrations from known clients. Set `clientName` to send another name:
 
 ```json
 {
@@ -184,7 +184,7 @@ Knolo Agent registers instead of using the document when `clientName` is set or 
 }
 ```
 
-`knolo mcp add --oauth-client-registration <mode>` sets it when adding a server. `cimd` cannot be combined with `clientId` or `clientName`, and a `callbackUrl` must use `localhost` or `127.0.0.1` with the path `/callback`.
+`knolo-agent mcp add --oauth-client-registration <mode>` sets it when adding a server. `cimd` cannot be combined with `clientId` or `clientName`, and a `callbackUrl` must use `localhost` or `127.0.0.1` with the path `/callback`.
 
 Knolo Agent finds the authorization server through the server's protected resource metadata (RFC 9728) and checks that the authorization server's metadata names the expected issuer (RFC 8414). Some servers advertise the wrong authorization server or none, so sign-in opens a page that does not exist. Set `authServerMetadataUrl` to the metadata document of the right authorization server:
 
@@ -250,11 +250,11 @@ Knolo Agent activates `codemode` when a server with `codemode` exposure connects
 }
 ```
 
-`knolo mcp list` marks tools whose exposure differs from their server. The Tools view in `/mcp` also shows the effective exposure.
+`knolo-agent mcp list` marks tools whose exposure differs from their server. The Tools view in `/mcp` also shows the effective exposure.
 
 Tools with `codemode` or `deferred` exposure can be reached through either indirect mechanism: codemode scripts can call them, and `tool_search` can load them. Codemode calls do not depend on the active tool set, so they remain available after `/tree`, resume, and fork. Tools loaded by `tool_search` are recorded in the transcript and remain declared on that branch.
 
-`--tools` does not remove MCP tools unless one of its entries starts with `mcp__`; `knolo --tools read,codemode,'mcp__radius__*'` keeps only the tools of `radius`. `--exclude-tools` accepts the same patterns, and `--no-mcp` disables MCP for one run (see [Tools](cli.md#mcp-tools)).
+`--tools` does not remove MCP tools unless one of its entries starts with `mcp__`; `knolo-agent --tools read,codemode,'mcp__radius__*'` keeps only the tools of `radius`. `--exclude-tools` accepts the same patterns, and `--no-mcp` disables MCP for one run (see [Tools](cli.md#mcp-tools)).
 
 To keep `codemode` active without MCP servers, add `"defaultTools": ["+codemode"]` to [settings](settings.md#tools). To prevent automatic codemode activation, set `"autoEnableCodemode": false` beside `mcpServers`. A project value overrides the user-level value. Knolo Agent warns once when neither `codemode` nor `tool_search` is active and non-direct tools cannot be called.
 
@@ -288,13 +288,13 @@ Every MCP call passes through Knolo's tool pipeline. Extension `tool_call` and `
 
 Extensions can add servers for the current session with `knolo.registerMcpServer(name, config)`, using the same shape as an `mcpServers` entry (see [MCP servers in extensions](extensions.md#mcp-servers)). Registered servers connect like configured servers and appear in `/mcp` with the extension as their source.
 
-Changes to enabled state or exposure apply only to the current session. A file-configured server with the same name takes precedence, and `/mcp` lists the overridden registration. `knolo mcp` shell commands do not load extensions and only see file-configured servers.
+Changes to enabled state or exposure apply only to the current session. A file-configured server with the same name takes precedence, and `/mcp` lists the overridden registration. `knolo-agent mcp` shell commands do not load extensions and only see file-configured servers.
 
 ### Replace the built-in MCP support
 
-An installed extension that registers `/mcp`, such as `knolo-mcp-adapter`, replaces the built-in MCP support for sessions. Knolo Agent then does not read `mcp.json` or connect its servers in a session, and `/mcp` belongs to the extension. Remove the extension to restore the built-in behavior. To disable built-in MCP support without a replacement, disable `mcp` under Built-in in `knolo config`, or set `"extensions": ["-builtin:mcp"]` in [settings](settings.md#resources). `--no-mcp` disables it for one run.
+An installed extension that registers `/mcp`, such as `knolo-mcp-adapter`, replaces the built-in MCP support for sessions. Knolo Agent then does not read `mcp.json` or connect its servers in a session, and `/mcp` belongs to the extension. Remove the extension to restore the built-in behavior. To disable built-in MCP support without a replacement, disable `mcp` under Built-in in `knolo-agent config`, or set `"extensions": ["-builtin:mcp"]` in [settings](settings.md#resources). `--no-mcp` disables it for one run.
 
-An extension that registers `codemode` or `tool_search` similarly replaces the built-in tool with that name. Knolo Agent activates the replacement for MCP servers and waits for the servers its calls need only when it declares [`reachesTools`](extensions.md#tool-exposure). Shell-level `knolo mcp` commands always use the built-in implementation.
+An extension that registers `codemode` or `tool_search` similarly replaces the built-in tool with that name. Knolo Agent activates the replacement for MCP servers and waits for the servers its calls need only when it declares [`reachesTools`](extensions.md#tool-exposure). Shell-level `knolo-agent mcp` commands always use the built-in implementation.
 
 ### Use MCP from the SDK
 

@@ -3,7 +3,7 @@
  *
  * Connections never start a browser flow on their own. They send the stored access token and, after
  * a 401, try the stored refresh token. When that is not possible they fail with
- * `McpOAuthAuthorizationRequiredError`, and the user signs in through `/mcp` or `knolo mcp login`, which
+ * `McpOAuthAuthorizationRequiredError`, and the user signs in through `/mcp` or `knolo-agent mcp login`, which
  * run knolo-mcp's sign-in (PKCE, knolo's Client ID Metadata Document or dynamic client registration) against
  * a loopback callback or a pasted redirect URL.
  *
@@ -168,7 +168,7 @@ const KNOLO_CLIENT = { clientName: APP_NAME, clientMetadataDocuments: KNOLO_CLIE
 /** `settings` for knolo-mcp: a rebranded build registers dynamically instead of using another app's documents. */
 function knoloSettings(settings: McpOAuthSettings): McpOAuthSettings {
 	const auto = (settings.clientRegistration ?? "auto") === "auto";
-	return auto && APP_NAME !== "knolo" ? { ...settings, clientRegistration: "dcr" } : settings;
+	return auto && APP_NAME !== "knolo-agent" ? { ...settings, clientRegistration: "dcr" } : settings;
 }
 
 /** knolo-mcp's `createMcpAuthProvider` with Knolo Agent client identity. */

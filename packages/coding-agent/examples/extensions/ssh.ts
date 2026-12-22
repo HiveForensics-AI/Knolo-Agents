@@ -5,8 +5,8 @@
  * When --ssh is provided, read/write/edit/bash run on the remote.
  *
  * Usage:
- *   knolo -e ./ssh.ts --ssh user@host
- *   knolo -e ./ssh.ts --ssh user@host:/remote/path
+ *   knolo-agent -e ./ssh.ts --ssh user@host
+ *   knolo-agent -e ./ssh.ts --ssh user@host:/remote/path
  *
  * Requirements:
  *   - SSH key-based auth (no password prompts)

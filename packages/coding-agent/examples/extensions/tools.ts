@@ -5,7 +5,7 @@
  * Tool selection persists across session reloads and respects branch navigation.
  *
  * Usage:
- * 1. Copy this file to ~/.knolo/agent/extensions/ or your project's .knolo/extensions/
+ * 1. Copy this file to ~/.knolo-agent/agent/extensions/ or your project's .knolo-agent/extensions/
  * 2. Use /tools to open the tool selector
  */
 

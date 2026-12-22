@@ -16,7 +16,7 @@ import { streamSimple as streamSimpleAnthropic } from "../../ai/src/api/anthropi
 import { resolveApiKey } from "../../ai/test/oauth.ts";
 import { context } from "./session-support.ts";
 
-// A live, paid call: only when asked (KNOLO_LIVE_E2E=1), never because credentials happen to be in ~/.knolo/agent/auth.json
+// A live, paid call: only when asked (KNOLO_LIVE_E2E=1), never because credentials happen to be in ~/.knolo-agent/agent/auth.json
 // (KNOLO-1412).
 const anthropicToken = process.env.KNOLO_LIVE_E2E === "1" ? await resolveApiKey("anthropic") : undefined;
 
@@ -124,7 +124,7 @@ async function cacheReadAfterToolChange(token: string, legacyOrder: boolean): Pr
 }
 
 describe("Durable system message order e2e", () => {
-	// Live regression coverage for #10542; runs with KNOLO_LIVE_E2E=1 and Anthropic credentials in ~/.knolo/agent/auth.json.
+	// Live regression coverage for #10542; runs with KNOLO_LIVE_E2E=1 and Anthropic credentials in ~/.knolo-agent/agent/auth.json.
 	it.skipIf(!anthropicToken)(
 		"keeps the prompt cache across a tool change only when the system message leads",
 		{ retry: 1, timeout: 180_000 },

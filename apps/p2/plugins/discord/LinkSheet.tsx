@@ -224,7 +224,7 @@ function ResourceFields({
 					checked={access.projectMcp}
 					onChange={(event) => update({ projectMcp: event.target.checked })}
 				/>
-				The project's MCP servers (.knolo/mcp.json)
+				The project's MCP servers (.knolo-agent/mcp.json)
 			</label>
 			<label className="check">
 				<input

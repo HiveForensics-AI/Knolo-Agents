@@ -19,7 +19,7 @@ function errorMessage(errorMessage: string): AssistantMessage {
 describe("InteractiveMode bug report hints", () => {
 	test("identifies extensions with frames in a crash stack", () => {
 		expect(formatCrashExtensionHint(["npm:knolo-observational-memory"])).toBe(
-			"A stack frame came from loaded extension `npm:knolo-observational-memory`, which may be involved. Try disabling it with `knolo config`, or run `knolo -ne` to confirm.",
+			"A stack frame came from loaded extension `npm:knolo-observational-memory`, which may be involved. Try disabling it with `knolo-agent config`, or run `knolo-agent -ne` to confirm.",
 		);
 		expect(formatCrashExtensionHint(undefined)).toBeUndefined();
 	});

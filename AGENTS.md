@@ -21,7 +21,7 @@ p2 lives in `apps/p2`. Keep the repository explicit and independently usable.
   are release assets, not git files. Do not recover or rewrite their TypeScript
   sources here.
 - Prefer explicit configuration and validation over hidden behavior.
-- The coding-agent CLI is `knolo`. User config lives in `.knolo`.
+- The coding-agent CLI is `knolo-agent`. User config lives in `.knolo-agent`.
 
 ## Development commands
 

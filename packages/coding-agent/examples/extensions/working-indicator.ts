@@ -2,10 +2,10 @@
  * Working Indicator Extension
  *
  * Demonstrates `ctx.ui.setWorkingIndicator()` for customizing the inline
- * working indicator shown while knolo is streaming a response.
+ * working indicator shown while knolo-agent is streaming a response.
  *
  * Usage:
- *   knolo --extension examples/extensions/working-indicator.ts
+ *   knolo-agent --extension examples/extensions/working-indicator.ts
  *
  * Commands:
  *   /working-indicator           Show current mode
@@ -13,7 +13,7 @@
  *   /working-indicator pulse     Use a custom animated indicator
  *   /working-indicator none      Hide the indicator entirely
  *   /working-indicator spinner   Restore an animated spinner
- *   /working-indicator reset     Restore knolo's default spinner
+ *   /working-indicator reset     Restore knolo-agent's default spinner
  */
 
 import type { ExtensionAPI, ExtensionContext, WorkingIndicatorOptions } from "@knolo/agent";
@@ -79,7 +79,7 @@ function describeMode(mode: WorkingIndicatorMode): string {
 		case "spinner":
 			return "custom spinner";
 		case "default":
-			return "knolo default spinner";
+			return "knolo-agent default spinner";
 	}
 }
 

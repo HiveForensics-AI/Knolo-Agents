@@ -5,7 +5,7 @@ Play DOOM as an overlay in knolo. Demonstrates that the overlay system can handl
 ## Usage
 
 ```bash
-knolo --extension ./examples/extensions/doom-overlay
+knolo-agent --extension ./examples/extensions/doom-overlay
 ```
 
 Then run:
@@ -43,4 +43,4 @@ Height is calculated from width to maintain DOOM's 3.2:1 aspect ratio (accountin
 
 - [id Software](https://github.com/id-Software/DOOM) for the original DOOM
 - [doomgeneric](https://github.com/ozkl/doomgeneric) for the portable DOOM implementation
-- [knolo-doom](https://github.com/HiveForensics-AI/Knolo-Agents) for the original knolo integration
+- [knolo-doom](https://github.com/HiveForensics-AI/Knolo-Agents) for the original knolo-agent integration

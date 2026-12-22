@@ -43,7 +43,7 @@ import { SignInRow } from "./sign-in-row.tsx";
 
 /** Source labels stay the same in the make form and in Settings. The paths are on the session's machine. */
 const SWITCHES = ["machineFile", "projectFile"] as const;
-const PATHS = { machineFile: "~/.config/knolo/mcp.json", projectFile: ".knolo/mcp.json" };
+const PATHS = { machineFile: "~/.config/knolo/mcp.json", projectFile: ".knolo-agent/mcp.json" };
 
 /** What the make form hands over. */
 type Props = MakeProps<McpFilesSwitches>;

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Build knolo binaries for all platforms locally.
+# Build knolo-agent binaries for all platforms locally.
 # Mirrors .github/workflows/build-binaries.yml
 #
 # Usage:
@@ -127,14 +127,14 @@ for platform in "${PLATFORMS[@]}"; do
     # for the worker specifiers in the runtime to resolve.
     #
     # Disable cwd bunfig.toml autoload so project preload scripts cannot crash the
-    # standalone binary before knolo starts (see #7684). Disable cwd .env autoload so
-    # project env files do not leak into knolo's environment (see #10473). Enable
+    # standalone binary before knolo-agent starts (see #7684). Disable cwd .env autoload so
+    # project env files do not leak into knolo-agent's environment (see #10473). Enable
     # package.json autoload so extension dependencies resolve through their
     # package.json main/exports entries instead of only a root index.* (see #12012).
     if [[ "$platform" == windows-* ]]; then
-        bun build --compile --no-compile-autoload-bunfig --no-compile-autoload-dotenv --compile-autoload-package-json --target="$bun_target" ./dist/bun/cli.js ./src/utils/image-resize-worker.ts ./src/extensions/codemode/worker.ts --outfile "$OUTPUT_DIR/$platform/knolo.exe"
+        bun build --compile --no-compile-autoload-bunfig --no-compile-autoload-dotenv --compile-autoload-package-json --target="$bun_target" ./dist/bun/cli.js ./src/utils/image-resize-worker.ts ./src/extensions/codemode/worker.ts --outfile "$OUTPUT_DIR/$platform/knolo-agent.exe"
     else
-        bun build --compile --no-compile-autoload-bunfig --no-compile-autoload-dotenv --compile-autoload-package-json --target="$bun_target" ./dist/bun/cli.js ./src/utils/image-resize-worker.ts ./src/extensions/codemode/worker.ts --outfile "$OUTPUT_DIR/$platform/knolo"
+        bun build --compile --no-compile-autoload-bunfig --no-compile-autoload-dotenv --compile-autoload-package-json --target="$bun_target" ./dist/bun/cli.js ./src/utils/image-resize-worker.ts ./src/extensions/codemode/worker.ts --outfile "$OUTPUT_DIR/$platform/knolo-agent"
     fi
 done
 
@@ -172,7 +172,7 @@ for platform in "${PLATFORMS[@]}"; do
     else
         # Unix platforms (tar.gz) - use wrapper directory for mise compatibility
         echo "Creating knolo-$platform.tar.gz..."
-        mv "$platform" knolo && tar -czf knolo-$platform.tar.gz knolo && mv knolo "$platform"
+        mv "$platform" knolo-agent && tar -czf knolo-$platform.tar.gz knolo-agent && mv knolo-agent "$platform"
     fi
 done
 
@@ -183,7 +183,7 @@ for platform in "${PLATFORMS[@]}"; do
     if [[ "$platform" == windows-* ]]; then
         mkdir -p "$platform" && (cd "$platform" && unzip -q ../knolo-$platform.zip)
     else
-        tar -xzf knolo-$platform.tar.gz && mv knolo "$platform"
+        tar -xzf knolo-$platform.tar.gz && mv knolo-agent "$platform"
     fi
 done
 
@@ -195,8 +195,8 @@ echo ""
 echo "Extracted directories for testing:"
 for platform in "${PLATFORMS[@]}"; do
     if [[ "$platform" == windows-* ]]; then
-        echo "  $OUTPUT_DIR/$platform/knolo.exe"
+        echo "  $OUTPUT_DIR/$platform/knolo-agent.exe"
     else
-        echo "  $OUTPUT_DIR/$platform/knolo"
+        echo "  $OUTPUT_DIR/$platform/knolo-agent"
     fi
 done

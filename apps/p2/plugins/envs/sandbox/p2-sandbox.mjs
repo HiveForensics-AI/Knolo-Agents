@@ -207,23 +207,30 @@ function hostPath(path, readonly) {
 }
 
 /**
- * The host's folders of programs and credentials: ~/.knolo, where p2 runs this launcher from, and knolo-env's folders where
- * the host's system puts them (knolo-env's docs/paths.md): its data (the installed agent and its credentials) and state,
- * and the Tools folder p2 deploys its daemons to. On macOS all of ~/Library/Application Support/Knolo, which holds them
- * and p4's Knolos.
+ * The host's folders of programs and credentials: ~/.knolo, where p2 runs this launcher from, ~/.knolo-agent, where
+ * Knolo Agent keeps credentials, and knolo-env's folders where the host's system puts them (knolo-env's docs/paths.md):
+ * its data (the installed agent and its credentials) and state, and the Tools folder p2 deploys its daemons to. On
+ * macOS all of ~/Library/Application Support/Knolo, which holds them and p4's Knolos.
  */
 function protectedFolders(home) {
 	if (process.platform === "darwin") {
 		const library = join(home, "Library");
 		return [
 			join(home, ".knolo"),
+			join(home, ".knolo-agent"),
 			join(library, "Application Support", "Knolo"),
 			join(library, "Logs", "Knolo", "env"),
 		];
 	}
 	// knolo-env follows no XDG variable: its folders are the defaults below the home.
 	const data = join(home, ".local", "share", "knolo");
-	return [join(home, ".knolo"), join(data, "env"), join(data, "tools"), join(home, ".local", "state", "knolo", "env")];
+	return [
+		join(home, ".knolo"),
+		join(home, ".knolo-agent"),
+		join(data, "env"),
+		join(data, "tools"),
+		join(home, ".local", "state", "knolo", "env"),
+	];
 }
 
 // --- Clients ---------------------------------------------------------------------------------------------------------

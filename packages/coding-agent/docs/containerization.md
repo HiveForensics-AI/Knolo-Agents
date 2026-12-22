@@ -20,7 +20,7 @@ The method changes where extensions run. When the complete Knolo Agent process r
 An isolated process can still affect resources you expose to it:
 
 - A read-write host mount lets Knolo Agent modify those host files.
-- Mounting `~/.knolo/agent` exposes your Knolo Agent credentials, settings, extensions, and sessions.
+- Mounting `~/.knolo-agent/agent` exposes your Knolo Agent credentials, settings, extensions, and sessions.
 - Environment variables passed into a container are available to processes inside it.
 - Network access may allow code or tool output to leave the environment.
 - Tool-only isolation does not constrain the host Knolo Agent process or extension tools that do not use the isolated backend.
@@ -44,7 +44,7 @@ RUN apt-get update \
 RUN npm install -g --ignore-scripts @knolo/agent
 
 WORKDIR /workspace
-ENTRYPOINT ["knolo"]
+ENTRYPOINT ["knolo-agent"]
 ```
 
 Build it from the directory containing the file:
@@ -61,13 +61,13 @@ From the working folder you want Knolo Agent to access, run:
 docker run --rm -it \
   -e ANTHROPIC_API_KEY \
   -v "$PWD:/workspace" \
-  -v knolo-agent-home:/root/.knolo/agent \
+  -v knolo-agent-home:/root/.knolo-agent/agent \
   knolo-sandbox
 ```
 
 Replace `ANTHROPIC_API_KEY` with the credential required by your provider. The named `knolo-agent-home` volume keeps container-local settings, credentials, and sessions between runs.
 
-Do not mount the host's `~/.knolo/agent` unless the container should have access to your host Knolo Agent configuration and credentials.
+Do not mount the host's `~/.knolo-agent/agent` unless the container should have access to your host Knolo Agent configuration and credentials.
 
 ### Verify the workspace
 
@@ -107,13 +107,13 @@ For an Anthropic API key, use `sbx secret set anthropic` instead.
 Run this from the working folder you want mounted:
 
 ```bash
-sbx run --kit "docker.io/sbx/knolo-kit:latest" knolo
+sbx run --kit "docker.io/sbx/knolo-kit:latest" knolo-agent
 ```
 
 For an existing sandbox, run Knolo Agent non-interactively with:
 
 ```bash
-sbx exec <sandbox-name> -- knolo -p "list the failing tests"
+sbx exec <sandbox-name> -- knolo-agent -p "list the failing tests"
 ```
 
 See the [Knolo Agent kit documentation](https://github.com/docker/sbx-kits-contrib/tree/main/knolo) for other providers, troubleshooting, and image pinning.
@@ -134,7 +134,7 @@ openshell gateway select <name>
 ### Create the sandbox
 
 ```bash
-openshell sandbox create --name knolo-sandbox --from knolo -- knolo
+openshell sandbox create --name knolo-sandbox --from knolo-agent -- knolo-agent
 ```
 
 Knolo Agent, its built-in tools, `!` commands, and extension tools run inside the OpenShell boundary.
@@ -163,9 +163,9 @@ Sandbox requires Node.js 23.6 or newer and QEMU installed through your operating
 From a Knolo Agent source checkout:
 
 ```bash
-mkdir -p ~/.knolo/agent/extensions
-cp -R packages/coding-agent/examples/extensions/sandbox ~/.knolo/agent/extensions/sandbox
-cd ~/.knolo/agent/extensions/sandbox
+mkdir -p ~/.knolo-agent/agent/extensions
+cp -R packages/coding-agent/examples/extensions/sandbox ~/.knolo-agent/agent/extensions/sandbox
+cd ~/.knolo-agent/agent/extensions/sandbox
 npm install --ignore-scripts
 ```
 
@@ -175,7 +175,7 @@ Run Knolo Agent from the working folder you want mounted:
 
 ```bash
 cd /path/to/working-folder
-knolo -e ~/.knolo/agent/extensions/sandbox
+knolo-agent -e ~/.knolo-agent/agent/extensions/sandbox
 ```
 
 The extension mounts the host working folder at `/workspace` in the VM and overrides `read`, `write`, `edit`, `bash`, `grep`, `find`, and `ls`. File changes under `/workspace` write through to the host.

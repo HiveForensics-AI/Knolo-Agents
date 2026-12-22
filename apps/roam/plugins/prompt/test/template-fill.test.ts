@@ -97,15 +97,15 @@ async function startSession(): Promise<void> {
 	);
 }
 
-/** Writes template `name` with `text` in `folder`: the working folder's `.knolo/prompts` unless given. */
-async function putTemplate(name: string, text: string, folder = join(work, ".knolo/prompts")): Promise<void> {
+/** Writes template `name` with `text` in `folder`: the working folder's `.knolo-agent/prompts` unless given. */
+async function putTemplate(name: string, text: string, folder = join(work, ".knolo-agent/prompts")): Promise<void> {
 	await mkdir(folder, { recursive: true });
 	await writeFile(join(folder, `${name}.md`), text);
 }
 
-/** Writes project skill `name` in the working folder's `.knolo/skills` with `body`. */
+/** Writes project skill `name` in the working folder's `.knolo-agent/skills` with `body`. */
 async function putSkill(name: string, body: string): Promise<void> {
-	const folder = join(work, ".knolo/skills", name);
+	const folder = join(work, ".knolo-agent/skills", name);
 	await mkdir(folder, { recursive: true });
 	await writeFile(join(folder, "SKILL.md"), `---\ndescription: Does ${name}.\n---\n${body}`);
 }

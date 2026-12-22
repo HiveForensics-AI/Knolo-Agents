@@ -93,8 +93,13 @@ afterEach(async () => {
 	}
 });
 
-/** Writes a skill `name` with `description` at `folder`'s skills folder `skills` (`.knolo/skills`), answering its path. */
-async function putSkill(folder: string, name: string, description = `The ${name} skill.`, skills = ".knolo/skills") {
+/** Writes a skill `name` with `description` at `folder`'s skills folder `skills` (`.knolo-agent/skills`), answering its path. */
+async function putSkill(
+	folder: string,
+	name: string,
+	description = `The ${name} skill.`,
+	skills = ".knolo-agent/skills",
+) {
 	const path = join(folder, skills, name, "SKILL.md");
 	await mkdir(dirname(path), { recursive: true });
 	await writeFile(path, `---\ndescription: ${description}\n---\nDo it.\n`);
@@ -150,7 +155,7 @@ describe("the skills a location gives", () => {
 	});
 
 	it("lists a skill file left out with why", async () => {
-		const bare = join(w!.work, ".knolo/skills/bare/SKILL.md");
+		const bare = join(w!.work, ".knolo-agent/skills/bare/SKILL.md");
 		await mkdir(dirname(bare), { recursive: true });
 		await writeFile(bare, "# No frontmatter\n");
 		const found = await listed(held(), (value) => value.skipped.length > 0, "the file left out");
@@ -169,7 +174,7 @@ describe("the skills a location gives", () => {
 		await putSkill(w!.work, "review");
 		const ref = held();
 		await listed(ref, (value) => names(value).includes("review"), "the first look");
-		await rm(join(w!.work, ".knolo/skills/review"), { recursive: true });
+		await rm(join(w!.work, ".knolo-agent/skills/review"), { recursive: true });
 		await listed(ref, (value) => value.skills.length === 0, "the skill gone");
 		assert.deepEqual(w!.t.errors, []);
 	});

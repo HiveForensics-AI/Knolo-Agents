@@ -24,7 +24,7 @@ import { isWSL } from "./tui-wsl.ts";
 const MAX_THEME_BYTES = 1024 * 1024;
 
 export type LocalPreferenceSources = {
-	/** knolo's agent directory (`KNOLO_CODING_AGENT_DIR` or `~/.knolo/agent`). */
+	/** knolo's agent directory (`KNOLO_CODING_AGENT_DIR` or `~/.knolo-agent/agent`). */
 	agentDir: string;
 	/** p2's launcher directory (`P2_TUI_CONFIG_DIR` or `~/.knolo/p2-tui`), holding `prefs.json`. */
 	configDir: string;
@@ -43,7 +43,7 @@ export function localPreferenceSources(
 		? configured === "~" || configured.startsWith("~/")
 			? join(homedir(), configured.slice(1))
 			: configured
-		: join(homedir(), ".knolo", "agent");
+		: join(homedir(), ".knolo-agent", "agent");
 	return { agentDir, configDir: configDirectory(), ...options };
 }
 

@@ -11,9 +11,9 @@ work.
 
 What is solid today:
 
-- **Knolo Agent is the complete harness.** The `knolo` CLI inspects files, runs
+- **Knolo Agent is the complete harness.** The `knolo-agent` CLI inspects files, runs
   commands, edits content, and works through multi-step tasks from a working
-  folder. Configuration lives in `.knolo`.
+  folder. Configuration lives in `.knolo-agent`.
 - **Rust is the authoritative runtime.** `knolo-agent-core` owns portable
   contracts (graphs, state schemas, events, packs, policy, HITL, handoffs,
   checkpoints, replay requests). `knolo-agent` owns the native scheduler, host

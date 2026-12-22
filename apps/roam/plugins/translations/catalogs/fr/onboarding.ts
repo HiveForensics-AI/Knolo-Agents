@@ -66,7 +66,7 @@ export const catalog = {
 		skillsUserNote: "~/.config/knolo/skills et ~/.agents/skills sur la machine où travaille une session.",
 		skillsProject: "Celles de vos projets",
 		skillsProjectNote:
-			".knolo/skills dans le dossier d’une session, et .agents/skills de ce dossier jusqu’à la racine Git.",
+			".knolo-agent/skills dans le dossier d’une session, et .agents/skills de ce dossier jusqu’à la racine Git.",
 		thingsText:
 			"Votre Knolo est fait d’éléments : un fournisseur de modèles, une machine, des instructions, des compétences. Les éléments se trouvent dans des emplacements, et Global est votre premier emplacement.",
 		placesText: "Les éléments se trouvent dans des emplacements. Global est votre premier emplacement.",

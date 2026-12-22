@@ -1,15 +1,15 @@
 # Extension Examples
 
-Example extensions for knolo-agent.
+Example extensions for knolo.
 
 ## Usage
 
 ```bash
 # Load an extension with --extension flag
-knolo --extension examples/extensions/permission-gate.ts
+knolo-agent --extension examples/extensions/permission-gate.ts
 
 # Or copy to extensions directory for auto-discovery
-cp permission-gate.ts ~/.knolo/agent/extensions/
+cp permission-gate.ts ~/.knolo-agent/agent/extensions/
 ```
 
 ## Examples
@@ -100,7 +100,7 @@ For isolation setup and limitations, see [Run Knolo in an isolated environment](
 
 | Extension | Description |
 |-----------|-------------|
-| `mac-system-theme.ts` | Syncs knolo theme with macOS dark/light mode |
+| `mac-system-theme.ts` | Syncs knolo-agent theme with macOS dark/light mode |
 
 ### Resources
 

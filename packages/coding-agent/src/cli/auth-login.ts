@@ -23,7 +23,7 @@ export interface AuthLoginOptions {
 
 const AUTH_LOGIN_USAGE = `${APP_NAME} auth login <provider> [--api-key] [--no-browser]`;
 
-/** Parsed `knolo auth login` arguments. */
+/** Parsed `knolo-agent auth login` arguments. */
 interface LoginRequest {
 	providerRef: string;
 	/** Log in with an API key instead of an account. */
@@ -32,7 +32,7 @@ interface LoginRequest {
 	browser: boolean;
 }
 
-/** Run `knolo auth login <provider>` in the terminal and return the process exit code. */
+/** Run `knolo-agent auth login <provider>` in the terminal and return the process exit code. */
 export async function runAuthLogin(args: string[], options: AuthLoginOptions): Promise<number> {
 	const { modelRuntime, terminal, signal } = options;
 	const parsed = parseLoginRequest(args);

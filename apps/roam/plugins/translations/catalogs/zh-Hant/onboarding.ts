@@ -61,7 +61,7 @@ export const catalog = {
 		skillsUser: "您的技能",
 		skillsUserNote: "工作階段所在機器上的 ~/.config/knolo/skills 和 ~/.agents/skills。",
 		skillsProject: "您專案中的技能",
-		skillsProjectNote: "工作階段資料夾中的 .knolo/skills，以及從該資料夾往上直到 Git 根目錄的 .agents/skills。",
+		skillsProjectNote: "工作階段資料夾中的 .knolo-agent/skills，以及從該資料夾往上直到 Git 根目錄的 .agents/skills。",
 		thingsText: "您的 Knolo 由項目組成：模型供應商、機器、指示、技能。項目存放在位置中，而全域是您的第一個位置。",
 		placesText: "項目存放在位置中。全域是您的第一個位置。",
 		sessionText: "工作階段也是一個位置，位於全域之中。",

@@ -15,7 +15,7 @@ export type TuiLocalPreferences = {
 	keybindings: KeybindingsConfig;
 	theme?: string;
 	settings: TuiSettings;
-	/** Validated custom themes by name (knolo's `~/.knolo/agent/themes/*.json`). */
+	/** Validated custom themes by name (knolo's `~/.knolo-agent/agent/themes/*.json`). */
 	themes: Record<string, ThemeJson>;
 	/** Display-only diagnostics: invalid entries and unreadable files, without paths or contents. */
 	problems: string[];

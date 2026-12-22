@@ -78,10 +78,10 @@ export function promptObserver(source: PromptSource): Observer {
 					return [
 						...agentsCandidates(paths, cwd).map((path) => ({ path })),
 						{ path: await source.skillsRoot(), recursive: true, exclude: SKILL_EXCLUDES },
-						{ path: paths.join(cwd, ".knolo", "skills"), recursive: true, exclude: SKILL_EXCLUDES },
+						{ path: paths.join(cwd, ".knolo-agent", "skills"), recursive: true, exclude: SKILL_EXCLUDES },
 						// Prompt templates: `.md` files directly in these directories.
 						{ path: await promptsRoot() },
-						{ path: paths.join(cwd, ".knolo", "prompts") },
+						{ path: paths.join(cwd, ".knolo-agent", "prompts") },
 						...(source.pluginSkills?.() ?? []).map((path) => ({
 							path,
 							recursive: true,

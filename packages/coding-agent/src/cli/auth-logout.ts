@@ -15,7 +15,7 @@ export interface AuthLogoutOptions {
 const AUTH_LOGOUT_USAGE = `${APP_NAME} auth logout <provider>`;
 
 /**
- * Run `knolo auth logout <provider>`: remove the credential `knolo auth login` or /login stored, and return the exit code.
+ * Run `knolo-agent auth logout <provider>`: remove the credential `knolo-agent auth login` or /login stored, and return the exit code.
  * Environment variables and models.json config stay, as with /logout.
  */
 export async function runAuthLogout(args: string[], options: AuthLogoutOptions): Promise<number> {

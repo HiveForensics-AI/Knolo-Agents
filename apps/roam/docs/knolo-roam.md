@@ -46,7 +46,7 @@ Knolo Roam (their Knolo Agent). Knolo Roam is the product and platform.
   code mode: `api("<namespace>")` describes a namespace's tools; `knolo__things__workspace__things` and `__workspaces`
   find things and places.
 - The agents' own files on a machine: `~/.config/knolo/AGENTS.md`, `~/.config/knolo/mcp.json`, `~/.config/knolo/skills/` and
-  `~/.config/knolo/prompts/` for every folder, and `AGENTS.md`, `.knolo/mcp.json`, `.knolo/skills/` and `.knolo/prompts/` in a
+  `~/.config/knolo/prompts/` for every folder, and `AGENTS.md`, `.knolo-agent/mcp.json`, `.knolo-agent/skills/` and `.knolo-agent/prompts/` in a
   project's folder.
 - People talk to the agents in the session's composer, name things, files and people with `@`, and watch files and
   terminals in panes beside the chat.

@@ -1,7 +1,7 @@
 /**
  * Subagent Tool - Delegate tasks to specialized agents
  *
- * Spawns a separate `knolo` process for each subagent invocation,
+ * Spawns a separate `knolo-agent` process for each subagent invocation,
  * giving it an isolated context window.
  *
  * Supports three modes:
@@ -306,7 +306,7 @@ function getKnoloInvocation(args: string[]): { command: string; args: string[] }
 		return { command: process.execPath, args };
 	}
 
-	return { command: "knolo", args };
+	return { command: "knolo-agent", args };
 }
 
 type OnUpdateCallback = (partial: AgentToolResult<SubagentDetails>) => void;

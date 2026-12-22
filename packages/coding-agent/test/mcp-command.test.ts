@@ -8,7 +8,7 @@ import { startOAuthMcpServer } from "./suite/mcp-oauth-server.ts";
 
 const FIXTURE = resolve(import.meta.dirname, "../../mcp/test/fixtures/stdio-server.mjs");
 
-describe("knolo mcp", () => {
+describe("knolo-agent mcp", () => {
 	const dirs: string[] = [];
 
 	afterEach(() => {
@@ -101,7 +101,7 @@ describe("knolo mcp", () => {
 			expect(signedIn).toMatchObject({ exitCode: 0, output: expect.stringContaining("radius: connected, 1 tool") });
 			expect(requested).toContain("radius");
 
-			// Without the provider's credentials the hint names the provider's /login, not `knolo mcp login`.
+			// Without the provider's credentials the hint names the provider's /login, not `knolo-agent mcp login`.
 			const signedOut = await run(["list"], radius, undefined, async () => undefined);
 			expect(signedOut.exitCode).toBe(1);
 			expect(signedOut.output).toContain("radius: needs sign-in (codemode, global)");
@@ -110,7 +110,7 @@ describe("knolo mcp", () => {
 			for (const command of ["login", "logout"]) {
 				expect(await run([command, "radius"], radius)).toMatchObject({
 					exitCode: 1,
-					output: `MCP server "radius" uses the credentials of provider "radius". Run "knolo auth ${command} radius".`,
+					output: `MCP server "radius" uses the credentials of provider "radius". Run "knolo-agent auth ${command} radius".`,
 				});
 			}
 		} finally {
@@ -204,7 +204,7 @@ describe("knolo mcp", () => {
 			undefined,
 			agentDir,
 		);
-		expect(oauth.output).toContain("If it requires sign-in: knolo mcp login sentry");
+		expect(oauth.output).toContain("If it requires sign-in: knolo-agent mcp login sentry");
 		expect(readConfig(join(agentDir, "mcp.json")).mcpServers).toMatchObject({
 			sentry: { url: "https://mcp.sentry.dev/mcp", oauth: { clientId: "knolo", clientName: "Claude Code" } },
 		});
@@ -241,7 +241,7 @@ describe("knolo mcp", () => {
 	it("adds and removes project servers", async () => {
 		const added = await run(["add", "-l", "local", "--", "node", "server.js"], undefined);
 		expect(added.output).toContain("The project is not trusted");
-		const projectConfig = join(added.agentDir, ".knolo", "mcp.json");
+		const projectConfig = join(added.agentDir, ".knolo-agent", "mcp.json");
 		expect(readConfig(projectConfig)).toEqual({ mcpServers: { local: { command: "node", args: ["server.js"] } } });
 
 		const wrongScope = await run(["remove", "local"], undefined, added.agentDir);

@@ -395,8 +395,11 @@ describe("a session following changes to Knolo's MCP files thing", () => {
 	beforeEach(async () => startSession(await startKnolo()));
 
 	it("runs the project's file's servers with Knolo's MCP files' project switch on", async () => {
-		await mkdir(join(location.folder, ".knolo"));
-		await writeFile(join(location.folder, ".knolo/mcp.json"), JSON.stringify({ mcpServers: { local: fake() } }));
+		await mkdir(join(location.folder, ".knolo-agent"));
+		await writeFile(
+			join(location.folder, ".knolo-agent/mcp.json"),
+			JSON.stringify({ mcpServers: { local: fake() } }),
+		);
 		await echo();
 		const one = await t.host.get(OneThing, { kind: McpFilesKind.name }, context);
 		// The seeded thing of the MCP files kind.

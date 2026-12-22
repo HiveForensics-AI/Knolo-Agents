@@ -4,8 +4,9 @@
 
 import chalk from "chalk";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "fs";
+import { homedir } from "os";
 import { dirname, join } from "path";
-import { CONFIG_DIR_NAME, getAgentDir, getBinDir } from "./config.ts";
+import { CONFIG_DIR_NAME, ENV_AGENT_DIR, getAgentDir, getBinDir } from "./config.ts";
 import { migrateKeybindingsConfig } from "./core/keybindings.ts";
 import { stripBom } from "./utils/text.ts";
 
@@ -298,6 +299,56 @@ export async function showDeprecationWarnings(warnings: string[]): Promise<void>
 	console.log();
 }
 
+const LEGACY_CONFIG_DIR_NAME = ".knolo";
+const CORE_PROJECT_ENTRIES = new Set(["workspace.knolo", "workspace.pin.json"]);
+
+/**
+ * Move Knolo Agent config off the `.knolo` paths used by Knolo Core.
+ * Home migration moves only `~/.knolo/agent`. Project migration leaves Core
+ * code-image files in `.knolo`.
+ */
+export function migrateLegacyConfigDirs(cwd: string): void {
+	if (CONFIG_DIR_NAME === LEGACY_CONFIG_DIR_NAME) return;
+	migrateLegacyHomeAgentDir();
+	migrateLegacyProjectConfigDir(cwd);
+}
+
+function migrateLegacyHomeAgentDir(): void {
+	if (process.env[ENV_AGENT_DIR]) return;
+	const legacyDir = join(homedir(), LEGACY_CONFIG_DIR_NAME, "agent");
+	const nextDir = join(homedir(), CONFIG_DIR_NAME, "agent");
+	if (!existsSync(legacyDir) || existsSync(nextDir)) return;
+	mkdirSync(dirname(nextDir), { recursive: true });
+	renameSync(legacyDir, nextDir);
+}
+
+function migrateLegacyProjectConfigDir(cwd: string): void {
+	const legacyDir = join(cwd, LEGACY_CONFIG_DIR_NAME);
+	const nextDir = join(cwd, CONFIG_DIR_NAME);
+	if (!existsSync(legacyDir) || existsSync(nextDir)) return;
+
+	let entries: string[];
+	try {
+		entries = readdirSync(legacyDir);
+	} catch {
+		return;
+	}
+
+	const agentEntries = entries.filter((entry) => !CORE_PROJECT_ENTRIES.has(entry));
+	if (agentEntries.length === 0) return;
+
+	mkdirSync(nextDir, { recursive: true });
+	for (const entry of agentEntries) {
+		renameSync(join(legacyDir, entry), join(nextDir, entry));
+	}
+
+	try {
+		if (readdirSync(legacyDir).length === 0) rmSync(legacyDir, { recursive: true });
+	} catch {
+		// Leave a leftover Core directory in place if it cannot be inspected.
+	}
+}
+
 /**
  * Run all migrations. Called once on startup.
  *
@@ -307,6 +358,7 @@ export function runMigrations(cwd: string): {
 	migratedAuthProviders: string[];
 	deprecationWarnings: string[];
 } {
+	migrateLegacyConfigDirs(cwd);
 	const migratedAuthProviders = migrateAuthToAuthJson();
 	migrateSessionsFromAgentRoot();
 	migrateToolsToBin();

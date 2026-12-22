@@ -1,5 +1,5 @@
 /**
- * TUI config selector for `knolo config` command
+ * TUI config selector for `knolo-agent config` command
  */
 
 import { ProcessTerminal, setKeybindings, type TUI, TuiMainScreen } from "@knolo/tui";

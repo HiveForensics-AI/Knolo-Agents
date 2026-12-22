@@ -36,19 +36,19 @@ Project trust does not limit what tool calls can access or affect. After Knolo A
 
 Knolo Agent requires a project-trust decision when it finds any of these resources from the current working directory:
 
-- `.knolo/settings.json`
-- `.knolo/mcp.json`
-- `.knolo/extensions`, `.knolo/skills`, `.knolo/prompts`, or `.knolo/themes`
-- `.knolo/SYSTEM.md` or `.knolo/APPEND_SYSTEM.md`
+- `.knolo-agent/settings.json`
+- `.knolo-agent/mcp.json`
+- `.knolo-agent/extensions`, `.knolo-agent/skills`, `.knolo-agent/prompts`, or `.knolo-agent/themes`
+- `.knolo-agent/SYSTEM.md` or `.knolo-agent/APPEND_SYSTEM.md`
 - project `.agents/skills` in the current directory or an ancestor directory
 
-A bare `.knolo` directory does not require project trust.
+A bare `.knolo-agent` directory does not require project trust.
 
 Granting project trust allows Knolo Agent to load:
 
 - project settings
-- project MCP servers from `.knolo/mcp.json`
-- extensions, skills, prompt templates, themes, and system-prompt files under `.knolo`
+- project MCP servers from `.knolo-agent/mcp.json`
+- extensions, skills, prompt templates, themes, and system-prompt files under `.knolo-agent`
 - missing packages configured through project settings
 - project-local and project-package extensions
 
@@ -67,7 +67,7 @@ A command-line `--approve` or `--no-approve` override applies first. When protec
 Saved decisions use canonical directory paths and live in:
 
 ```text
-~/.knolo/agent/trust.json
+~/.knolo-agent/agent/trust.json
 ```
 
 Use `/trust` to save a decision for future Knolo Agent processes.

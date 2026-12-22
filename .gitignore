@@ -105,6 +105,9 @@ packages/env/bin/
 .knolo/hf-sessions/
 .knolo/hf-sessions-backup/
 .knolo/settings.json
+.knolo-agent/hf-sessions/
+.knolo-agent/hf-sessions-backup/
+.knolo-agent/settings.json
 collect.sh
 
 # The roam test runner's recorded timings

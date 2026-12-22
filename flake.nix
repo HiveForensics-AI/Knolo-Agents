@@ -35,20 +35,20 @@
     {
       packages = forAllSystems (system: {
         default = packageFor system;
-        knolo = packageFor system;
+        knolo-agent = packageFor system;
       });
 
       apps = forAllSystems (system: {
         default = {
           type = "app";
-          program = "${self.packages.${system}.default}/bin/knolo";
+          program = "${self.packages.${system}.default}/bin/knolo-agent";
           meta.description = "Knolo Agent";
         };
-        knolo = self.apps.${system}.default;
+        knolo-agent = self.apps.${system}.default;
       });
 
       overlays.default = final: _previous: {
-        knolo = final.callPackage ./nix/package.nix { source = self; };
+        knolo-agent = final.callPackage ./nix/package.nix { source = self; };
       };
     };
 }

@@ -1364,7 +1364,7 @@ describe("Generate E2E Tests", () => {
 	});
 
 	// =========================================================================
-	// OAuth-based providers (credentials from ~/.knolo/agent/oauth.json)
+	// OAuth-based providers (credentials from ~/.knolo-agent/agent/oauth.json)
 	// Tokens are resolved at module level (see oauthTokens above)
 	// =========================================================================
 

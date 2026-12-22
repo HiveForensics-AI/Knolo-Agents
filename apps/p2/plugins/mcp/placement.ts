@@ -141,7 +141,7 @@ function projectOf(lease: Lease, config: OwnerConfig): ProjectConfig {
 	return {
 		servers: [],
 		enabled: new Map(),
-		errors: project.kind === "unreadable" ? [`.knolo/mcp.json: ${project.error}`] : [],
+		errors: project.kind === "unreadable" ? [`.knolo-agent/mcp.json: ${project.error}`] : [],
 	};
 }
 

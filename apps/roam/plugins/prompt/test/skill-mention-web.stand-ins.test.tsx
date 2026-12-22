@@ -17,7 +17,7 @@ import { byLocation, promptComposer, WORK } from "./composer-stand-ins.tsx";
 const REVIEW = {
 	name: "review",
 	description: "Reviews code.",
-	path: `${WORK}/.knolo/skills/review/SKILL.md`,
+	path: `${WORK}/.knolo-agent/skills/review/SKILL.md`,
 	source: "project",
 	disableModelInvocation: false,
 } as const;

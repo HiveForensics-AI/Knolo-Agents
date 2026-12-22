@@ -554,7 +554,7 @@ export function getCodemodeWorkerSpecifier(): string | URL | undefined {
 export type InstallChange = { kind: "updated"; version: string } | { kind: "removed" };
 
 /**
- * Detect that the package this process runs from changed on disk, for example after `knolo update`
+ * Detect that the package this process runs from changed on disk, for example after `knolo-agent update`
  * in another terminal. Code loaded on demand can then be missing or from another version.
  *
  * Checks the package.json read at startup. Resolving it again would walk up past a deleted install
@@ -601,14 +601,14 @@ try {
 
 const knoloConfigName: string | undefined = pkg.knoloConfig?.name;
 export const PACKAGE_NAME: string = pkg.name || "@knolo/agent";
-export const APP_NAME: string = knoloConfigName || "knolo";
-export const APP_TITLE: string = knoloConfigName ? APP_NAME : "Knolo";
-export const CONFIG_DIR_NAME: string = pkg.knoloConfig?.configDir || ".knolo";
+export const APP_NAME: string = knoloConfigName || "knolo-agent";
+export const APP_TITLE: string = knoloConfigName ? "Knolo Agent" : "Knolo";
+export const CONFIG_DIR_NAME: string = pkg.knoloConfig?.configDir || ".knolo-agent";
 export const VERSION: string = pkg.version || "0.0.0";
 
-// e.g., KNOLO_CODING_AGENT_DIR or TAU_CODING_AGENT_DIR
-export const ENV_AGENT_DIR = `${APP_NAME.toUpperCase()}_CODING_AGENT_DIR`;
-export const ENV_SESSION_DIR = `${APP_NAME.toUpperCase()}_CODING_AGENT_SESSION_DIR`;
+// Keep the historical KNOLO_ prefix. APP_NAME is the CLI command and may contain a hyphen.
+export const ENV_AGENT_DIR = "KNOLO_CODING_AGENT_DIR";
+export const ENV_SESSION_DIR = "KNOLO_CODING_AGENT_SESSION_DIR";
 
 export function expandTildePath(path: string): string {
 	return normalizePath(path);
@@ -623,15 +623,15 @@ export function getShareViewerUrl(gistId: string): string {
 }
 
 // =============================================================================
-// User Config Paths (~/.knolo/agent/*)
+// User Config Paths (~/.knolo-agent/agent/*)
 // Read these when needed, never into a module-level constant. main() applies --agent-dir by setting
-// KNOLO_CODING_AGENT_DIR after every module has loaded, so a value cached at load silently keeps ~/.knolo/agent with the
-// flag, and knolo mixes two profiles (for example credentials from the wrong auth.json). With the variable set before
-// knolo starts it works, so tests that only set the variable do not catch it.
+// KNOLO_CODING_AGENT_DIR after every module has loaded, so a value cached at load silently keeps ~/.knolo-agent/agent with the
+// flag, and knolo-agent mixes two profiles (for example credentials from the wrong auth.json). With the variable set before
+// knolo-agent starts it works, so tests that only set the variable do not catch it.
 // =============================================================================
 
 /**
- * Get the agent config directory (e.g., ~/.knolo/agent/). `--agent-dir` sets KNOLO_CODING_AGENT_DIR at startup, so this
+ * Get the agent config directory (e.g., ~/.knolo-agent/agent/). `--agent-dir` sets KNOLO_CODING_AGENT_DIR at startup, so this
  * reads both. Do not cache the result at module load (see above).
  */
 export function getAgentDir(): string {
@@ -642,7 +642,7 @@ export function getAgentDir(): string {
 	return getHomeAgentDir();
 }
 
-/** True unless `--agent-dir` or KNOLO_CODING_AGENT_DIR moved the agent config directory away from ~/.knolo/agent/ */
+/** True unless `--agent-dir` or KNOLO_CODING_AGENT_DIR moved the agent config directory away from ~/.knolo-agent/agent/ */
 export function usesDefaultAgentDir(): boolean {
 	return pathsEqual(getAgentDir(), getHomeAgentDir());
 }

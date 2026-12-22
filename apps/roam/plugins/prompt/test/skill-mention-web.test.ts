@@ -31,11 +31,11 @@ import { BY } from "../../../test/things/kind-server.ts";
 import { matchingSkills, offeredSkills } from "../found-search.ts";
 import type { FoundSkills, Skill } from "../skills-list.ts";
 
-/** A skill found in a project's `.knolo/skills` (`project`) or a home's (`user`). */
+/** A skill found in a project's `.knolo-agent/skills` (`project`) or a home's (`user`). */
 const skill = (name: string, description: string, source: Skill["source"] = "project"): Skill => ({
 	name,
 	description,
-	path: `/work/.knolo/skills/${name}/SKILL.md`,
+	path: `/work/.knolo-agent/skills/${name}/SKILL.md`,
 	source,
 	disableModelInvocation: false,
 });
@@ -121,9 +121,9 @@ async function mentionWorld(
 ): Promise<MentionWorld> {
 	const work = await realpath(await mkdtemp(join(tmpdir(), "knolo-roam-skill-mention-")));
 	// Its folder named apart from it: the files' source would find a folder named like the query, and might be first.
-	await mkdir(join(work, ".knolo/skills/rv"), { recursive: true });
+	await mkdir(join(work, ".knolo-agent/skills/rv"), { recursive: true });
 	await writeFile(
-		join(work, ".knolo/skills/rv/SKILL.md"),
+		join(work, ".knolo-agent/skills/rv/SKILL.md"),
 		"---\nname: review\ndescription: Reviews code for bugs.\n---\n",
 	);
 	const made = { path: [] as WorkspaceId[] };

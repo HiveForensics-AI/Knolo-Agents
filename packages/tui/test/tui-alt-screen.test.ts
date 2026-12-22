@@ -1752,7 +1752,7 @@ describe("TuiAltScreen", () => {
 		for (const { line, needle } of [
 			{ line: "extensions/starline/fixed-editor/compositor.ts", needle: "starline" },
 			{ line: "knolo/knolo-tui", needle: "works" },
-			{ line: "~/.knolo/agent/settings.json", needle: "agent" },
+			{ line: "~/.knolo-agent/agent/settings.json", needle: "agent" },
 			{ line: "~\\Documents\\knolo", needle: "Documents" },
 			{ line: "foo+bar", needle: "bar" },
 		]) {

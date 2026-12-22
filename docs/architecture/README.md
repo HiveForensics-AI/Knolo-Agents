@@ -1,8 +1,8 @@
 # Architecture
 
-Knolo Agent is the complete harness. The `knolo` CLI inspects files, runs
+Knolo Agent is the complete harness. The `knolo-agent` CLI inspects files, runs
 commands, edits content, and works through multi-step tasks from a working
-folder. Configuration lives in `.knolo`. The CLI package is `@knolo/agent`.
+folder. Configuration lives in `.knolo-agent`. The CLI package is `@knolo/agent`.
 
 Knolo Spawn is the parent-delegation contract. A parent agent calls `issueSpawn`
 and receives an inert envelope. The parent, or a worker it chooses, runs the

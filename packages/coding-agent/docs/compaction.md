@@ -2,7 +2,7 @@
 
 This reference describes automatic compaction, branch summarization, persisted entries, and extension hooks. For the user workflow, see [Sessions and Context](sessions.md#manage-conversation-context).
 
-**Source files** ([knolo](https://github.com/HiveForensics-AI/Knolo-Agents)):
+**Source files** ([knolo-agent](https://github.com/HiveForensics-AI/Knolo-Agents)):
 - [`packages/coding-agent/src/core/compaction/compaction.ts`](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/packages/coding-agent/src/core/compaction/compaction.ts) - Auto-compaction logic
 - [`packages/coding-agent/src/core/compaction/branch-summarization.ts`](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/packages/coding-agent/src/core/compaction/branch-summarization.ts) - Branch summarization
 - [`packages/coding-agent/src/core/compaction/utils.ts`](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/packages/coding-agent/src/core/compaction/utils.ts) - Shared utilities (file tracking, serialization)
@@ -32,7 +32,7 @@ Auto-compaction triggers when:
 contextTokens > contextWindow - reserveTokens
 ```
 
-By default, `reserveTokens` is 16384 tokens (configurable in `~/.knolo/agent/settings.json` or `<project-dir>/.knolo/settings.json`). It only decides when compaction starts. Summary requests use the model's output limit, reduced when needed so input and output fit the context window.
+By default, `reserveTokens` is 16384 tokens (configurable in `~/.knolo-agent/agent/settings.json` or `<project-dir>/.knolo-agent/settings.json`). It only decides when compaction starts. Summary requests use the model's output limit, reduced when needed so input and output fit the context window.
 
 During a multi-turn agent run, Knolo Agent checks the canonical projected context after tools finish and their results are appended, before starting the next assistant response. If the threshold is crossed, Knolo Agent compacts during `prepareNextTurn`, then performs the existing catch-up steering poll before `turn_start`. It skips this between-turn check when the completed tool batch terminates the run and no queued message requires another response. Knolo Agent also checks before a new user prompt and performs final-attempt overflow recovery after the low-level run ends.
 
@@ -42,7 +42,7 @@ You can also trigger manually with `/compact [instructions]`, where optional ins
 
 ### How It Works
 
-1. **Find cut point**: Walk backwards through the finalized session projection, accumulating token estimates until `keepRecentTokens` (default 20k, configurable in `~/.knolo/agent/settings.json` or `<project-dir>/.knolo/settings.json`) is reached
+1. **Find cut point**: Walk backwards through the finalized session projection, accumulating token estimates until `keepRecentTokens` (default 20k, configurable in `~/.knolo-agent/agent/settings.json` or `<project-dir>/.knolo-agent/settings.json`) is reached
 2. **Extract messages**: Collect projected messages from the previous kept boundary (or session start) up to the cut point
 3. **Generate summary**: Call LLM to summarize with structured format, passing the previous summary as iterative context when present
 4. **Append entry**: Save `CompactionEntry` with summary and `firstKeptEntryId`
@@ -416,7 +416,7 @@ See `SessionBeforeTreeEvent` and `TreePreparation` in the types file.
 
 ## Settings
 
-Configure compaction in `~/.knolo/agent/settings.json` or `<project-dir>/.knolo/settings.json`:
+Configure compaction in `~/.knolo-agent/agent/settings.json` or `<project-dir>/.knolo-agent/settings.json`:
 
 ```json
 {

@@ -7,8 +7,8 @@ Knolo Agent saves a conversation as a session. The active branch of that session
 Knolo Agent saves sessions automatically unless you start it with `--no-session`.
 
 ```bash
-knolo --continue
-knolo --resume
+knolo-agent --continue
+knolo-agent --resume
 ```
 
 `--continue` opens the most recent session for the current directory. `--resume` opens the session picker. In interactive mode, `/resume` opens the same picker and `/new` starts a new session.
@@ -63,7 +63,7 @@ See [Compaction Reference](compaction.md) for thresholds, retained boundaries, b
 
 ## Control session storage
 
-By default, Knolo Agent stores sessions under `~/.knolo/agent/sessions/`, grouped by working directory. Use `--session-dir`, `KNOLO_CODING_AGENT_SESSION_DIR`, or the `sessionDir` setting to choose another location. The CLI option has highest precedence.
+By default, Knolo Agent stores sessions under `~/.knolo-agent/agent/sessions/`, grouped by working directory. Use `--session-dir`, `KNOLO_CODING_AGENT_SESSION_DIR`, or the `sessionDir` setting to choose another location. The CLI option has highest precedence.
 
 Without one of these, a session opened by path or with another working directory still saves new sessions (`/new`, `/fork`, `/clone`) in the default folder of its working directory, not in the folder the opened file is in.
 

@@ -1,5 +1,5 @@
 // MCP tools in a session worker, end to end with the fake provider: the worker leases the owner's servers at the
-// session's location with the project `.knolo/mcp.json` it read there, the `codemode` section lists each server's namespace
+// session's location with the project `.knolo-agent/mcp.json` it read there, the `codemode` section lists each server's namespace
 // with its summary, `describeNamespace()` describes it, a code mode script's call returns the server's whole
 // `CallToolResult`, uncut past the harness's output bound (the model is not offered the tools, as in knolo), a relocation moves the lease, a subagent's own location is leased while it
 // is not archived (its project's servers stay out of the main conversation), and with code mode off `tool_search` loads
@@ -56,9 +56,9 @@ test("a session's code mode scripts call MCP tools, and tool_search loads them w
 		}),
 	);
 	// The project at the session's cwd adds a server there and refuses an HTTP one.
-	mkdirSync(join(fixture.workspace, ".knolo"));
+	mkdirSync(join(fixture.workspace, ".knolo-agent"));
 	writeFileSync(
-		join(fixture.workspace, ".knolo", "mcp.json"),
+		join(fixture.workspace, ".knolo-agent", "mcp.json"),
 		JSON.stringify({
 			mcpServers: {
 				lint: { command: process.execPath, args: [FIXTURE] },
@@ -87,7 +87,7 @@ test("a session's code mode scripts call MCP tools, and tool_search loads them w
 	);
 	const instance = started[0];
 	const [refused] = await until(mcp.errors, (errors) => errors.length > 0);
-	assert.match(refused!, /\.knolo\/mcp\.json: server "remote": HTTP servers are for the owner's mcp\.json/);
+	assert.match(refused!, /\.knolo-agent\/mcp\.json: server "remote": HTTP servers are for the owner's mcp\.json/);
 	let serial = 0;
 	const call = async (prompt: string) => {
 		const count = results(await until(chat.view, Boolean)).length;
@@ -141,9 +141,9 @@ test("a session's code mode scripts call MCP tools, and tool_search loads them w
 	// archived. Its project's server runs only there: the main conversation does not see it (its prompt does not
 	// change), and a script there cannot call it.
 	const own = join(moved, "own");
-	mkdirSync(join(own, ".knolo"), { recursive: true });
+	mkdirSync(join(own, ".knolo-agent"), { recursive: true });
 	writeFileSync(
-		join(own, ".knolo", "mcp.json"),
+		join(own, ".knolo-agent", "mcp.json"),
 		JSON.stringify({ mcpServers: { lint: { command: process.execPath, args: [FIXTURE] } } }),
 	);
 	await call(

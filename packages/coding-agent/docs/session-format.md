@@ -8,16 +8,16 @@ For programmatic creation, persistence, and tree navigation, see the [`SessionMa
 ## File Location
 
 ```
-~/.knolo/agent/sessions/--<path>--/<timestamp>_<session-id>.jsonl
+~/.knolo-agent/agent/sessions/--<path>--/<timestamp>_<session-id>.jsonl
 ```
 
 By default, `<session-id>` is a UUID. Callers can supply a custom ID through the SDK or `--session-id`. For `<path>`, Knolo Agent removes the leading path separator and replaces `/`, `\\`, and `:` with `-`.
 
 ## Deleting Sessions
 
-Sessions can be removed by deleting their `.jsonl` files under `~/.knolo/agent/sessions/`.
+Sessions can be removed by deleting their `.jsonl` files under `~/.knolo-agent/agent/sessions/`.
 
-Knolo Agent also supports deleting sessions interactively from `/resume` (select a session and press `Ctrl+D`, then confirm). When available, knolo uses the `trash` CLI to avoid permanent deletion.
+Knolo Agent also supports deleting sessions interactively from `/resume` (select a session and press `Ctrl+D`, then confirm). When available, knolo-agent uses the `trash` CLI to avoid permanent deletion.
 
 ## Session Version
 
@@ -31,7 +31,7 @@ Existing sessions are automatically migrated to the current version (v3) when lo
 
 ## Source Files
 
-Source on GitHub ([knolo](https://github.com/HiveForensics-AI/Knolo-Agents)):
+Source on GitHub ([knolo-agent](https://github.com/HiveForensics-AI/Knolo-Agents)):
 - [`packages/coding-agent/src/core/session-manager.ts`](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/packages/coding-agent/src/core/session-manager.ts) - Session entry types and SessionManager
 - [Message Types](message-types.md) - Shared message and content-block reference
 - [`packages/coding-agent/src/core/messages.ts`](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/packages/coding-agent/src/core/messages.ts) - Extended message types

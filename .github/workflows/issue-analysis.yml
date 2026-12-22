@@ -12,7 +12,7 @@
 # Setup required before this works:
 #   1. Create a `knolo-analyze` GitHub environment on the repo and add a
 #      `KNOLO_AUTH_JSON` secret containing the contents of a knolo auth.json
-#      (~/.knolo/agent/auth.json).
+#      (~/.knolo-agent/agent/auth.json).
 #   2. Create the `knolo-analyze` label.
 #   3. Add a repository secret `KNOLO_ORG_READ_TOKEN` with permission to
 #      read `knolo` org membership. The authorization job uses it to

@@ -48,9 +48,9 @@ describe("MCP config", () => {
 		const agentDir = join(root, "agent");
 		const cwd = join(root, "project");
 		mkdirSync(agentDir, { recursive: true });
-		mkdirSync(join(cwd, ".knolo"), { recursive: true });
+		mkdirSync(join(cwd, ".knolo-agent"), { recursive: true });
 		writeFileSync(join(agentDir, "mcp.json"), JSON.stringify(global));
-		writeFileSync(join(cwd, ".knolo", "mcp.json"), JSON.stringify(project));
+		writeFileSync(join(cwd, ".knolo-agent", "mcp.json"), JSON.stringify(project));
 		return { agentDir, cwd };
 	}
 
@@ -95,7 +95,7 @@ describe("MCP config", () => {
 			// An override cannot change the command, which would run with the global env.
 			{ mcpServers: { tools: { enabled: false, args: ["y"] }, missing: { enabled: false } } },
 		);
-		const project = join(paths.cwd, ".knolo", "mcp.json");
+		const project = join(paths.cwd, ".knolo-agent", "mcp.json");
 		const { servers, errors } = loadMcpConfig({ ...paths, projectTrusted: true });
 		expect(servers.map((server) => [server.name, server.override, server.config])).toEqual([
 			["tools", undefined, { command: "x", env: { TOKEN: "secret" } }],
@@ -121,7 +121,7 @@ describe("MCP config", () => {
 	it("reads and edits mcp.json files that start with a UTF-8 BOM", () => {
 		const paths = setup({}, {});
 		const global = join(paths.agentDir, "mcp.json");
-		const project = join(paths.cwd, ".knolo", "mcp.json");
+		const project = join(paths.cwd, ".knolo-agent", "mcp.json");
 		writeFileSync(global, '\uFEFF{"mcpServers":{"demo":{"command":"echo","enabled":false}}}\n');
 		writeFileSync(project, '\uFEFF{"mcpServers":{"local":{"command":"local-cmd"}}}\n');
 

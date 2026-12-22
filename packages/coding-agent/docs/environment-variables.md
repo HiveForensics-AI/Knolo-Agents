@@ -12,7 +12,7 @@ Provider API-key variables are documented separately in [Providers](providers.md
 
 The CLI and RPC entry points set two process markers:
 
-- `AI_AGENT=knolo` is a generic marker that lets tooling identify Knolo Agent as the agent that launched the process.
+- `AI_AGENT=knolo-agent` is a generic marker that lets tooling identify Knolo Agent as the agent that launched the process.
 - `KNOLO_CODING_AGENT=true` is Knolo Agent-specific and lets child processes detect that they run inside Knolo Agent.
 
 Child processes inherit both markers. They are not session-specific and are not set automatically when Knolo Agent is embedded through the SDK.
@@ -78,12 +78,12 @@ These variables are read by Knolo Agent itself:
 
 | Variable | Description |
 |----------|-------------|
-| `KNOLO_CODING_AGENT_DIR` | Override the config directory; default is `~/.knolo/agent`; overridden by `--agent-dir` |
+| `KNOLO_CODING_AGENT_DIR` | Override the config directory; default is `~/.knolo-agent/agent`; overridden by `--agent-dir` |
 | `KNOLO_CODING_AGENT_SESSION_DIR` | Override session storage; overridden by `--session-dir` |
 | `KNOLO_PACKAGE_DIR` | Override the package directory, useful for Nix/Guix store paths |
 | `KNOLO_OFFLINE` | Disable automatic startup network requests to `Knolo Agents`, including both latest-version checks and model catalog refreshes |
 | `KNOLO_SKIP_VERSION_CHECK` | Disable the `Knolo Agents` latest-version check on interactive start (does not stop model catalog refreshes) |
-| `KNOLO_SELF_UPDATE_COMMAND` | Command `knolo update` runs to update Knolo Agent itself, split on whitespace, with `{packageName}`, `{version}`, and `{installSpec}` placeholders. Takes precedence over the `selfUpdateCommand` setting. See [Custom update command](cli.md#custom-update-command) |
+| `KNOLO_SELF_UPDATE_COMMAND` | Command `knolo-agent update` runs to update Knolo Agent itself, split on whitespace, with `{packageName}`, `{version}`, and `{installSpec}` placeholders. Takes precedence over the `selfUpdateCommand` setting. See [Custom update command](cli.md#custom-update-command) |
 | `KNOLO_CODEMODE_MAX_WORKERS` | Maximum codemode workers alive at once across all sessions in the process; default `2`. Each worker's script may use up to 256 MB. Raise it when one process runs several sessions, such as in-process subagents. Further scripts wait for a free worker. See [Codemode](codemode.md) |
 | `KNOLO_CACHE_RETENTION` | Set to `long` for extended provider prompt caching where supported |
 | `KNOLO_SHARE_VIEWER_URL` | Override the base URL used by `/share` |

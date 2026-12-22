@@ -9,7 +9,7 @@ export type PromptTemplate = {
 	description: string;
 	argumentHint?: string;
 	content: string;
-	/** Where it came from: p2's data directory (`global`) or the project's `.knolo/prompts`. */
+	/** Where it came from: p2's data directory (`global`) or the project's `.knolo-agent/prompts`. */
 	source: "global" | "project";
 	path: string;
 };

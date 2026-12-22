@@ -3,14 +3,14 @@
  *
  * Demonstrates the project_trust event. Install globally or pass via -e:
  *
- *   mkdir -p ~/.knolo/agent/extensions
- *   cp packages/coding-agent/examples/extensions/project-trust.ts ~/.knolo/agent/extensions/
+ *   mkdir -p ~/.knolo-agent/agent/extensions
+ *   cp packages/coding-agent/examples/extensions/project-trust.ts ~/.knolo-agent/agent/extensions/
  *
  * Or:
  *
- *   knolo -e packages/coding-agent/examples/extensions/project-trust.ts
+ *   knolo-agent -e packages/coding-agent/examples/extensions/project-trust.ts
  *
- * Try it in a project containing .knolo, AGENTS.md/CLAUDE.md, or .agents/skills.
+ * Try it in a project containing .knolo-agent, AGENTS.md/CLAUDE.md, or .agents/skills.
  */
 
 import type { ExtensionAPI, ProjectTrustEventResult } from "@knolo/agent";

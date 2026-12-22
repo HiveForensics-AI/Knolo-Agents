@@ -152,7 +152,7 @@ Set the terminal window/tab title. Fire-and-forget.
   "type": "extension_ui_request",
   "id": "uuid-8",
   "method": "setTitle",
-  "title": "knolo - my project"
+  "title": "knolo-agent - my project"
 }
 ```
 

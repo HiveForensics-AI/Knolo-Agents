@@ -14,7 +14,7 @@ import { streamSimple as streamSimpleOpenAICodexResponses } from "../../ai/src/a
 import { resolveApiKey } from "../../ai/test/oauth.ts";
 import { context } from "./session-support.ts";
 
-// A live, paid call: only when asked (KNOLO_LIVE_E2E=1), never because credentials happen to be in ~/.knolo/agent/auth.json
+// A live, paid call: only when asked (KNOLO_LIVE_E2E=1), never because credentials happen to be in ~/.knolo-agent/agent/auth.json
 // (a suite run on a machine with them called the provider; KNOLO-1412).
 const codexToken = process.env.KNOLO_LIVE_E2E === "1" ? await resolveApiKey("openai-codex") : undefined;
 
@@ -46,7 +46,7 @@ function cacheHitRate(usage: AssistantMessage["usage"]): number {
 }
 
 describe("Durable provider session cache e2e", () => {
-	// Live regression coverage for #10424; runs with KNOLO_LIVE_E2E=1 and credentials in ~/.knolo/agent/auth.json.
+	// Live regression coverage for #10424; runs with KNOLO_LIVE_E2E=1 and credentials in ~/.knolo-agent/agent/auth.json.
 	it.skipIf(!codexToken)(
 		"reuses the Codex prompt cache across Durable turns",
 		{ retry: 2, timeout: 120_000 },

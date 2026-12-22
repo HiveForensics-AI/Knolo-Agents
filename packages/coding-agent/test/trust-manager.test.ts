@@ -40,20 +40,20 @@ describe("ProjectTrustStore", () => {
 		const originalHome = process.env.HOME;
 		process.env.HOME = tempDir;
 		try {
-			mkdirSync(join(tempDir, ".knolo", "agent"), { recursive: true });
+			mkdirSync(join(tempDir, ".knolo-agent", "agent"), { recursive: true });
 			mkdirSync(join(tempDir, ".agents", "skills"), { recursive: true });
 			expect(hasTrustRequiringProjectResources(tempDir)).toBe(false);
 			expect(hasTrustRequiringProjectResources(cwd)).toBe(false);
 
-			writeFileSync(join(tempDir, ".knolo", "settings.json"), "{}");
+			writeFileSync(join(tempDir, ".knolo-agent", "settings.json"), "{}");
 			expect(hasTrustRequiringProjectResources(tempDir)).toBe(true);
-			rmSync(join(tempDir, ".knolo", "settings.json"), { force: true });
+			rmSync(join(tempDir, ".knolo-agent", "settings.json"), { force: true });
 
-			mkdirSync(join(cwd, ".knolo"), { recursive: true });
-			writeFileSync(join(cwd, ".knolo", "settings.json"), "{}");
+			mkdirSync(join(cwd, ".knolo-agent"), { recursive: true });
+			writeFileSync(join(cwd, ".knolo-agent", "settings.json"), "{}");
 			expect(hasTrustRequiringProjectResources(cwd)).toBe(true);
 
-			rmSync(join(cwd, ".knolo"), { recursive: true, force: true });
+			rmSync(join(cwd, ".knolo-agent"), { recursive: true, force: true });
 			mkdirSync(join(cwd, ".agents", "skills"), { recursive: true });
 			expect(hasTrustRequiringProjectResources(cwd)).toBe(true);
 		} finally {

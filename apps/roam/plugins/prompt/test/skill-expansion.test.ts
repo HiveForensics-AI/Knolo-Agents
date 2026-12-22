@@ -65,14 +65,14 @@ afterEach(async () => {
 });
 
 /**
- * Writes skill `name` with `frontmatter`'s lines and `body` in `skills`, the working folder's `.knolo/skills` unless given;
+ * Writes skill `name` with `frontmatter`'s lines and `body` in `skills`, the working folder's `.knolo-agent/skills` unless given;
  * its file's path.
  */
 async function putSkill(
 	name: string,
 	frontmatter: string,
 	body = "Do it.\n",
-	skills = join(work, ".knolo/skills"),
+	skills = join(work, ".knolo-agent/skills"),
 ): Promise<string> {
 	const path = join(skills, name, "SKILL.md");
 	await mkdir(dirname(path), { recursive: true });

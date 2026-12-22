@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Developer wrapper that runs knolo from this checkout's latest `npm run build`.
+# Developer wrapper that runs knolo-agent from this checkout's latest `npm run build`.
 # Development invocations use KNOLO_EXPERIMENTAL=1 by default. Pass --stable to use
-# the next knolo executable on PATH; `knolo update` also uses stable so self-update
+# the next knolo-agent executable on PATH; `knolo-agent update` also uses stable so self-update
 # works.
 #
 # From the repository root, install with:
 #   mkdir -p "$HOME/.local/bin"
-#   ln -s "$PWD/scripts/auto-knolo.sh" "$HOME/.local/bin/knolo"
+#   ln -s "$PWD/scripts/auto-knolo.sh" "$HOME/.local/bin/knolo-agent"
 #
-# ~/.local/bin must appear before the stable knolo installation on PATH.
+# ~/.local/bin must appear before the stable knolo-agent installation on PATH.
 
 # Resolve this script through symlinks so repo_dir points at the development
-# checkout rather than the directory containing the `knolo` symlink.
+# checkout rather than the directory containing the `knolo-agent` symlink.
 script_path="${BASH_SOURCE[0]}"
 while [[ -L "$script_path" ]]; do
 	script_dir="$(cd -P "$(dirname "$script_path")" && pwd)"
@@ -33,7 +33,7 @@ find_stable_pi() {
 	IFS=: read -r -a path_entries <<< "${PATH:-}"
 	for path_entry in "${path_entries[@]}"; do
 		[[ -n "$path_entry" ]] || path_entry=.
-		candidate="$path_entry/knolo"
+		candidate="$path_entry/knolo-agent"
 		[[ -x "$candidate" && ! -d "$candidate" ]] || continue
 		[[ "$candidate" -ef "$script_path" ]] && continue
 		candidate_dir="$(cd -P "$(dirname "$candidate")" && pwd)" || continue
@@ -59,7 +59,7 @@ fi
 
 if [[ "$use_stable" == true ]]; then
 	if ! stable_pi="$(find_stable_pi)"; then
-		echo "error: could not find a stable knolo executable after the auto-knolo wrapper on PATH" >&2
+		echo "error: could not find a stable knolo-agent executable after the auto-knolo wrapper on PATH" >&2
 		exit 1
 	fi
 	exec "$stable_pi" ${args[@]+"${args[@]}"}
@@ -67,7 +67,7 @@ fi
 
 dev_pi="$repo_dir/packages/coding-agent/dist/bundle/cli.js"
 if [[ ! -x "$dev_pi" ]]; then
-	echo "error: development knolo build not found; run \`npm run build\` in $repo_dir" >&2
+	echo "error: development knolo-agent build not found; run \`npm run build\` in $repo_dir" >&2
 	exit 1
 fi
 

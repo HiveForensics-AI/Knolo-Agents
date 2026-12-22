@@ -294,9 +294,9 @@ describe("the agent's plugins", () => {
 			writeFileSync(join(root, "notes", path), content);
 		}
 		// The project's skill of the same name wins over the plugin's.
-		mkdirSync(join(fixture.workspace, ".knolo/skills/clashing"), { recursive: true });
+		mkdirSync(join(fixture.workspace, ".knolo-agent/skills/clashing"), { recursive: true });
 		writeFileSync(
-			join(fixture.workspace, ".knolo/skills/clashing/SKILL.md"),
+			join(fixture.workspace, ".knolo-agent/skills/clashing/SKILL.md"),
 			"---\nname: clashing\ndescription: The project's clashing skill.\n---\n",
 		);
 		assert.match(textOf(await call(chat, "reload_plugins", {})), /^notes: applied$/m);

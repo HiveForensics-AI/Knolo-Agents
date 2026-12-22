@@ -2,8 +2,8 @@
  * Print mode (single-shot): Send prompts, output result, exit.
  *
  * Used for:
- * - `knolo -p "prompt"` - text output
- * - `knolo --mode json "prompt"` - JSON event stream
+ * - `knolo-agent -p "prompt"` - text output
+ * - `knolo-agent --mode json "prompt"` - JSON event stream
  */
 
 import type { AssistantMessage, ImageContent } from "@knolo/ai";

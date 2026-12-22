@@ -86,7 +86,7 @@ lower case on every system (`knolos`, `server`, `env`, `tools`, `uploads`, Windo
   files, its workspace's id), and every Knolo working on the machine shares the uploads folder.
 - **The console host** a Windows daemon runs terminals with (`conpty.dll` and `OpenConsole.exe`, embedded in the
   daemon) is written on first use to `conpty-<content hash>` in the Tools folder, the daemon's own or a deployed one's.
-- **Not in the layout yet:** the coding agent's `~/.knolo/agent`.
+- **Not in the layout yet:** the coding agent's `~/.knolo-agent/agent`.
 - On macOS everything but the settings, logs and caches is one tree, `~/Library/Application Support/Knolo/`. Time
   Machine skips `~/Library/Logs` and `~/Library/Caches`.
 

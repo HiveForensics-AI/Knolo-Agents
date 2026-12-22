@@ -62,7 +62,7 @@ export const catalog = {
 		skillsUser: "내 스킬",
 		skillsUserNote: "세션이 작업하는 머신의 ~/.config/knolo/skills와 ~/.agents/skills.",
 		skillsProject: "프로젝트별 스킬",
-		skillsProjectNote: "세션 폴더의 .knolo/skills, 그리고 그 폴더부터 Git 루트까지의 .agents/skills.",
+		skillsProjectNote: "세션 폴더의 .knolo-agent/skills, 그리고 그 폴더부터 Git 루트까지의 .agents/skills.",
 		thingsText:
 			"내 Knolo는 모델 제공자, 머신, 지침, 스킬 같은 항목으로 이루어집니다. 항목은 위치에 있으며, 전역이 첫 번째 위치입니다.",
 		placesText: "항목은 위치에 있습니다. 전역이 첫 번째 위치입니다.",

@@ -128,10 +128,10 @@ jobs:
 
       - name: Smoke-test
         run: |
-          ./result/bin/knolo --version
-          ./result/bin/knolo --help > /dev/null
+          ./result/bin/knolo-agent --version
+          ./result/bin/knolo-agent --help > /dev/null
           if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
-            test "$(./result/bin/knolo --version)" = "${GITHUB_REF_NAME#v}"
+            test "$(./result/bin/knolo-agent --version)" = "${GITHUB_REF_NAME#v}"
           fi
 
   update-stable:

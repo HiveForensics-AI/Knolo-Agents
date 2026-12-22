@@ -28,11 +28,11 @@ const templates = ids.thing("templates", TemplatesKind);
 const NO_ROUTE = { value: undefined, inner: [], go: () => {}, replace: () => {} };
 
 /** The templates' files: the working folder's review, the user's commit and their review of the same name. */
-const REVIEW = `${WORK}/.knolo/prompts/review.md`;
+const REVIEW = `${WORK}/.knolo-agent/prompts/review.md`;
 const COMMIT = "/home/anna/.config/knolo/prompts/commit.md";
 const TAKEN = "/home/anna/.config/knolo/prompts/review.md";
 /** A project template the composer's own `/compact` takes the name of. */
-const COMPACT = `${WORK}/.knolo/prompts/compact.md`;
+const COMPACT = `${WORK}/.knolo-agent/prompts/compact.md`;
 
 /** The user's templates, found at every location. */
 const USERS: FoundTemplates["templates"] = [

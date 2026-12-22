@@ -312,7 +312,7 @@ export const SettingsSchema = Type.Object(
 			Type.Array(Type.String(), {
 				minItems: 1,
 				description:
-					'Command `knolo update` runs to update Knolo itself, in argv form such as ["mise", "use", "-g", "npm:{packageName}@{version}"]. Placeholders: {packageName}, {version}, {installSpec}. KNOLO_SELF_UPDATE_COMMAND takes precedence. Global setting only.',
+					'Command `knolo-agent update` runs to update Knolo itself, in argv form such as ["mise", "use", "-g", "npm:{packageName}@{version}"]. Placeholders: {packageName}, {version}, {installSpec}. KNOLO_SELF_UPDATE_COMMAND takes precedence. Global setting only.',
 			}),
 		),
 		collapseChangelog: Type.Optional(

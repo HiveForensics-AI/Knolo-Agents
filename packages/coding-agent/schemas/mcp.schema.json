@@ -275,7 +275,7 @@
         "clientName": {
           "type": "string",
           "pattern": "\\S",
-          "description": "client_name sent with dynamic client registration, for servers that only accept known clients. Default: knolo."
+          "description": "client_name sent with dynamic client registration, for servers that only accept known clients. Default: knolo-agent."
         },
         "clientRegistration": {
           "anyOf": [
@@ -292,7 +292,7 @@
               "description": "Always the Client ID Metadata Document; sign-in fails without support. Cannot be combined with clientId or clientName."
             }
           ],
-          "description": "How knolo identifies itself without clientId. auto (default): knolo's Client ID Metadata Document on Knolo Agents when the authorization server supports it, otherwise dynamic client registration; with clientName or a callbackUrl other than /callback on localhost or 127.0.0.1, always dynamic client registration. dcr: always dynamic client registration. cimd: always the document; cannot be combined with clientId or clientName, and callbackUrl must be /callback on localhost or 127.0.0.1."
+          "description": "How knolo-agent identifies itself without clientId. auto (default): knolo-agent's Client ID Metadata Document on Knolo Agents when the authorization server supports it, otherwise dynamic client registration; with clientName or a callbackUrl other than /callback on localhost or 127.0.0.1, always dynamic client registration. dcr: always dynamic client registration. cimd: always the document; cannot be combined with clientId or clientName, and callbackUrl must be /callback on localhost or 127.0.0.1."
         },
         "authServerMetadataUrl": {
           "type": "string",

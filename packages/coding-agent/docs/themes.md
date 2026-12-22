@@ -50,8 +50,8 @@ Knolo Agent decides whether the terminal is light or dark from its reported back
 Use `--use-theme` to choose the initial theme for one invocation without changing the saved setting:
 
 ```bash
-knolo --use-theme light
-knolo --use-theme light/dark
+knolo-agent --use-theme light
+knolo-agent --use-theme light/dark
 ```
 
 See [CLI resources](cli.md#resources) for the command-line option.
@@ -60,7 +60,7 @@ See [CLI resources](cli.md#resources) for the command-line option.
 
 Copy one of the [built-in themes](https://github.com/HiveForensics-AI/Knolo-Agents/tree/main/packages/coding-agent/src/modes/interactive/theme) or create a new JSON file conforming to the [schema](https://github.com/HiveForensics-AI/Knolo-Agents/schemas/theme.schema.json). The built-in themes use OKHSL colors, with variables for colors that several roles share, so you can adjust a hue, saturation, or lightness directly.
 
-1. Save the file as `<agent-dir>/themes/my-theme.json`. The agent directory defaults to `~/.knolo/agent`.
+1. Save the file as `<agent-dir>/themes/my-theme.json`. The agent directory defaults to `~/.knolo-agent/agent`.
 2. Set its `name` to `my-theme`.
 3. Change values in `vars` and `colors`.
 4. Select `my-theme` through `/settings`.
@@ -131,7 +131,7 @@ If `export` colors are omitted, Knolo Agent derives HTML page and panel backgrou
 
 ## Load a theme from a project or package
 
-Place a project theme in `.knolo/themes/`. Project themes load only after [project trust](security.md#understand-project-trust) is granted.
+Place a project theme in `.knolo-agent/themes/`. Project themes load only after [project trust](security.md#understand-project-trust) is granted.
 
 You can also load theme files and directories through the `themes` setting or distribute them in a Knolo Agent package. See [Configuration](configuration.md), [Settings](settings.md#resources), and [Knolo Agent Packages](packages.md).
 

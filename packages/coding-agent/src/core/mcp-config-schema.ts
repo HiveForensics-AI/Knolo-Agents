@@ -118,13 +118,13 @@ const mcpOAuthJson = obj(
 			annotated(mcpOAuthProperties.clientName.schema, {
 				description:
 					"client_name sent with dynamic client registration, for servers that only accept known clients. " +
-					"Default: knolo.",
+					"Default: knolo-agent.",
 			}),
 		),
 		clientRegistration: opt(
 			annotated(mcpOAuthProperties.clientRegistration.schema, {
 				description:
-					"How knolo identifies itself without clientId. auto (default): knolo's Client ID Metadata Document on " +
+					"How knolo-agent identifies itself without clientId. auto (default): knolo-agent's Client ID Metadata Document on " +
 					"Knolo Agents when the authorization server supports it, otherwise dynamic client registration; with " +
 					"clientName or a callbackUrl other than /callback on localhost or 127.0.0.1, always dynamic " +
 					"client registration. dcr: always dynamic client registration. cimd: always the document; " +

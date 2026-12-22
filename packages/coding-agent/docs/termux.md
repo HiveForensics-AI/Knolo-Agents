@@ -31,14 +31,14 @@ Install Termux from [GitHub or F-Droid](https://github.com/termux/termux-app#ins
 4. Verify the installation:
 
    ```bash
-   knolo --version
+   knolo-agent --version
    ```
 
 5. Open the folder you want to work in and start Knolo Agent:
 
    ```bash
    cd /path/to/working-folder
-   knolo
+   knolo-agent
    ```
 
 Continue with the main [Quickstart](quickstart.md#3-choose-a-model) to connect a model and run your first task.
@@ -76,7 +76,7 @@ The Termux clipboard API supports text only. Knolo's clipboard-paste shortcut in
 
 ## Add Termux-specific instructions
 
-Knolo Agent detects that it is running in Termux, but it cannot infer how you want it to interact with Android. Add only the environment details relevant to your work to `~/.knolo/agent/AGENTS.md`:
+Knolo Agent detects that it is running in Termux, but it cannot infer how you want it to interact with Android. Add only the environment details relevant to your work to `~/.knolo-agent/agent/AGENTS.md`:
 
 ````markdown
 # Termux environment
@@ -111,7 +111,7 @@ Open a new Termux shell and run:
 
 ```bash
 npm prefix -g
-command -v knolo
+command -v knolo-agent
 ```
 
 Confirm that the global npm binary directory is on `PATH`, then reinstall Knolo Agent if the package is missing.
