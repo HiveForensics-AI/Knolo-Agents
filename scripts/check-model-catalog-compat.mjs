@@ -23,7 +23,7 @@
 //                     written by `npm run generate:model-catalog`)
 
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -142,6 +142,16 @@ function main() {
 		const archive = join(temporaryDir, "release.tar");
 		run("git", ["archive", "--prefix=release/", "--output", archive, resolveReleaseSource(release, root)], root);
 		run("tar", ["xf", archive, "-C", temporaryDir], root);
+
+		// Published 1.10.0 still lists platform-specific krun runners as workspace
+		// packages. npm ci fails on hosts those runners do not support.
+		const skipKrun = join(root, "nix/skip-incompatible-krun.mjs");
+		if (existsSync(join(releaseDir, "packages/sandbox/package.json"))) {
+			if (!existsSync(skipKrun)) {
+				throw new Error(`Missing ${skipKrun}; cannot install the release tree on this host.`);
+			}
+			run(process.execPath, [skipKrun], releaseDir);
+		}
 
 		// The built-in models users have: the data shipped in the published package.
 		const [{ filename }] = JSON.parse(

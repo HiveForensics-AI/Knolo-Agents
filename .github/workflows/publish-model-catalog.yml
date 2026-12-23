@@ -13,6 +13,7 @@ on:
       - 'package.json'
       - 'packages/ai/**'
       - 'scripts/check-model-catalog-compat.mjs'
+      - 'nix/skip-incompatible-krun.mjs'
       - 'scripts/model-catalog-minimum-version.mjs'
       - 'scripts/model-catalog-protocol.ts'
       - 'scripts/publish-model-catalog.mjs'
