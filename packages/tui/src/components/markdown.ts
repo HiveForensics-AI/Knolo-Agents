@@ -1,4 +1,13 @@
-import { Lexer, Marked, type Token, Tokenizer, type TokenizerExtension, type Tokens, type TokensList } from "marked";
+import {
+	Lexer,
+	Marked,
+	type Token,
+	Tokenizer,
+	type TokenizerExtension,
+	type TokenizerObject,
+	type Tokens,
+	type TokensList,
+} from "marked";
 import markedCjkFriendly from "marked-cjk-friendly";
 import { renderLatex } from "../latex.ts";
 import { getCapabilities, hyperlink, isImageLine } from "../terminal-image.ts";
@@ -240,8 +249,12 @@ const markdownParser = new Marked();
 markdownParser.setOptions({
 	tokenizer: new MarkdownTokenizer(),
 });
+// marked-cjk-friendly resolves marked from its own install location. npm can
+// hoist a different marked copy than @knolo/tui, and those Tokenizer types are
+// not assignable across copies.
+const cjkEmStrong = markedCjkFriendly().tokenizer?.emStrong as TokenizerObject["emStrong"];
 markdownParser.use({
-	tokenizer: { emStrong: markedCjkFriendly().tokenizer?.emStrong },
+	tokenizer: { emStrong: cjkEmStrong },
 	extensions: [...LATEX_MARKDOWN_EXTENSIONS],
 });
 
