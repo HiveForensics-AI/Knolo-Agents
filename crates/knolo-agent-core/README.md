@@ -8,9 +8,9 @@ policy, tools, retrieval, checkpoints, replay, HITL, handoffs, redaction, and
 the WASM protocol. It does not call a model, open a network connection, or
 store credentials.
 
-Knolo Agent, the terminal coding agent, lives in `@knolo/agent` and is invoked
-as `knolo-agent`. This crate is the Rust contract layer for Spawn and the
-optional deterministic workers.
+Knolo Agent, the autonomous agent with coding capabilities, lives in
+`@knolo/agent` and is invoked as `knolo-agent`. This crate is the Rust contract
+layer for Spawn and the optional deterministic workers.
 
 ## Use
 

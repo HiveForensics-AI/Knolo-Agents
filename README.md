@@ -1,20 +1,21 @@
 # Knolo Agents
 
-This repository contains Knolo Agent, the terminal coding agent invoked as
-`knolo-agent`; Knolo Roam, the per-person agent server invoked as `knolo-roam`;
-and Knolo Spawn, the contract a parent agent uses to delegate one bounded task.
+Knolo Agents is an autonomous agent harness. An agent takes a goal, uses tools,
+keeps state, and works through multi-step tasks. Coding is one capability of
+that agent: it can inspect files, run commands, and edit content from a working
+folder. The same harness also covers research, writing, data work, and other
+tool-using tasks.
 
-The TypeScript coding stack keeps the original split. `@knolo/agent-core` is the
-reusable agent harness: the loop, tools, events, and state. `@knolo/agent` is
-the coding adapter and CLI. It constructs that harness, adds the working-folder
-tools, sessions, and `knolo-agent`, and is the package existing programs install.
+`@knolo/agent-core` is the reusable harness: the loop, tools, events, and state.
+`@knolo/agent` is Knolo Agent, the autonomous agent built on that harness. It
+adds sessions, working-folder tools, the SDK, and the `knolo-agent` CLI.
 `@knolo/ai` supplies the model providers. Knolo Roam hosts one Knolo Agent per
-person.
+person. Knolo Spawn is the contract a parent agent uses to delegate one bounded
+task.
 
-Knolo Agent inspects files, runs commands, edits content, and works through
-multi-step tasks from a working folder. Configuration lives in `.knolo-agent`.
-The default session is a single agent. Managed read-only subagents stay off
-unless `--subagents` or a global setting enables them.
+Configuration lives in `.knolo-agent`. The default session is a single agent.
+Managed read-only subagents stay off unless `--subagents` or a global setting
+enables them.
 
 Knolo Roam needs Node.js 26.15.1 or newer.
 
@@ -32,8 +33,8 @@ workspace.
 
 | Artifact | Role | Published |
 | --- | --- | --- |
-| `@knolo/agent-core` | TypeScript agent harness: loop, tools, events, and state | npm (`1.10.0`); this tree `1.11.0` |
-| `@knolo/agent` / `knolo-agent` | Coding adapter, SDK, and terminal CLI | npm (`1.10.0`); this tree `1.11.0` |
+| `@knolo/agent-core` | Autonomous agent harness: loop, tools, events, and state | npm (`1.10.0`); this tree `1.11.0` |
+| `@knolo/agent` / `knolo-agent` | Knolo Agent: sessions, tools, SDK, and CLI, with coding capabilities | npm (`1.10.0`); this tree `1.11.0` |
 | `@knolo/ai` | Model providers for the harness and Knolo Agent | npm (`1.10.0`); this tree `1.11.0` |
 | `@knolo/roam` | Knolo Roam server, command `knolo-roam` | npm (`1.10.0`); this tree `1.11.0` |
 | `@knolo/spawn` | Spawn envelope, receipt, and pack types | npm (`0.1.0`) |
@@ -46,8 +47,8 @@ workspace.
 | `@knolo/sandbox` | Micro-VM sandbox | npm |
 
 npm currently serves harness **1.10.0**. This tree prepares **1.11.0**.
-`@knolo/agent` is the coding CLI. `@knolo/agents` is the Spawn runtime. They
-are different packages. The npm harness is `@knolo/agent-core`. The crate
+`@knolo/agent` is the Knolo Agent CLI. `@knolo/agents` is the Spawn runtime.
+They are different packages. The npm harness is `@knolo/agent-core`. The crate
 `knolo-agent-core` is the Spawn contract library. APIs may evolve before 1.0.
 Artifacts version independently. `knolo-agent-wasm` and `knolo-agent-icp` stay
 unpublished.
@@ -91,11 +92,11 @@ unpublished.
 @knolo/ai                 model providers
         │
         ▼
-@knolo/agent-core         agent harness: loop, tools, events, state
+@knolo/agent-core         autonomous agent harness: loop, tools, events, state
         │
         ▼
-@knolo/agent              coding adapter: sessions, working-folder tools,
-                          SDK, and the knolo-agent CLI
+@knolo/agent              Knolo Agent: sessions, tools, SDK, and CLI
+                          coding is one capability of that agent
         │
         ▼
 @knolo/roam               one Knolo Agent per person
@@ -108,7 +109,7 @@ Programs that embed Knolo Agent keep using `createAgentSession()` from
 `@knolo/agent`.
 
 `@knolo/agents` and crate `knolo-agent-core` are the Spawn stack. They do not
-replace the coding harness.
+replace the agent harness.
 
 ## Upgrade from 1.10.0
 
@@ -147,8 +148,10 @@ knolo-agent
 ```
 
 Knolo Agent needs Node.js 22.19 or newer. User configuration lives in `.knolo-agent`.
-The package is `@knolo/agent`. That package is the coding adapter on top of
-`@knolo/agent-core`. `@knolo/agents` is the Spawn runtime, not the CLI.
+The package is `@knolo/agent`. That package is Knolo Agent on top of the
+`@knolo/agent-core` harness. Coding is one capability: files, commands, and
+edits from the working folder. `@knolo/agents` is the Spawn runtime, not the
+CLI.
 
 Use Knolo Agent interactively, in print or JSON mode, over RPC, or through the
 TypeScript SDK. Sessions persist, compact when context grows, and resume later.
@@ -269,16 +272,16 @@ Claim limits, the envelope fields, and the receipt rule are in
 
 ## Why it is different
 
-Knolo Agent is the coding product. `@knolo/agent-core` owns the agent loop.
-`@knolo/agent` owns the session, working-folder tools, and CLI, and it can use
-any configured model provider. Knolo Roam hosts that agent as a per-person
-server. Knolo Spawn is the separate parent-delegation contract. Compared with
-LangChain-style frameworks, more of the Spawn execution contract lives in
-**explicit data structures** and less in dynamically assembled application
-code:
+Knolo Agents is an autonomous agent harness. `@knolo/agent-core` owns the agent
+loop. `@knolo/agent` owns the session, tools, and CLI, and it can use any
+configured model provider. Coding is one capability of that agent. Knolo Roam
+hosts that agent as a per-person server. Knolo Spawn is the separate
+parent-delegation contract. Compared with LangChain-style frameworks, more of
+the Spawn execution contract lives in **explicit data structures** and less in
+dynamically assembled application code:
 
-- The coding adapter keeps sessions and working-folder tools on top of the
-  `@knolo/agent-core` harness.
+- Knolo Agent keeps sessions and tools on top of the `@knolo/agent-core`
+  harness.
 - Graph transitions, state schemas, budgets, and effect boundaries are
   **validated before run**.
 - `.knolo` packs are **least-authority policy inputs**, not executable code.
@@ -288,10 +291,10 @@ code:
 - TypeScript provides ergonomic graph construction and a **deliberately limited**
   portable engine, with **no silent fallback** between engines.
 
-This fits interactive coding, governed workflows, durable automation,
-replayable control planes, and applications that must inspect or constrain
-agent authority. Knolo Agent uses a model provider and leaves vector stores,
-job queues, and application data layers to the host.
+This fits autonomous multi-step work, including coding, governed workflows,
+durable automation, replayable control planes, and applications that must
+inspect or constrain agent authority. Knolo Agent uses a model provider and
+leaves vector stores, job queues, and application data layers to the host.
 
 ---
 
@@ -302,10 +305,10 @@ job queues, and application data layers to the host.
 │  @knolo/agent-core                                               │
 │  harness: loop · tools · events · state                          │
 └────────────────────────────┬─────────────────────────────────────┘
-                             │ coding adapter
+                             │ Knolo Agent
 ┌────────────────────────────▼─────────────────────────────────────┐
 │  Knolo Agent (`@knolo/agent`, `knolo-agent`)                     │
-│  session · working-folder tools · configured model provider      │
+│  session · tools · coding capabilities · model provider          │
 └────────────────────────────┬─────────────────────────────────────┘
                              │ optional parent delegation
 ┌────────────────────────────▼─────────────────────────────────────┐
@@ -321,9 +324,9 @@ job queues, and application data layers to the host.
 
 | Layer | Responsibility |
 | --- | --- |
-| `@knolo/agent-core` | TypeScript agent harness: loop, tools, events, state, optional run limits. |
+| `@knolo/agent-core` | Autonomous agent harness: loop, tools, events, state, optional run limits. |
 | `@knolo/ai` | Model providers used by the harness and Knolo Agent. |
-| `knolo-agent` / `@knolo/agent` | Coding adapter and CLI: session, working-folder tools, compaction, and resume. |
+| `knolo-agent` / `@knolo/agent` | Knolo Agent and CLI: session, tools, coding capabilities, compaction, and resume. |
 | `knolo-agent-core` | Spawn portable contracts, including spawn envelopes and receipts, graph/state validation, policy types, events, replay, checkpoints, pack declarations, handoffs, HITL. |
 | `knolo-agent` crate | Native Rust scheduler, host effect boundaries, policy enforcement, pack loading, Cortex/ClaimGraph injection, durable runtime integrations. |
 | `knolo-agent-wasm` | Small versioned JSON/WASM protocol adapter for embedding portable contracts. Not a full host. |
@@ -347,14 +350,14 @@ provider SDKs. See [docs/architecture/README.md](docs/architecture/README.md) an
 
 ## Core concepts
 
-These Spawn concepts describe optional workers. The coding harness uses a
+These Spawn concepts describe optional workers. The agent harness uses a
 different vocabulary: `@knolo/agent-core` runs the agent loop, and
-`@knolo/agent` owns the coding session.
+`@knolo/agent` owns the Knolo Agent session.
 
 | Concept | What it is |
 | --- | --- |
-| **Harness** | `@knolo/agent-core`: the reusable TypeScript agent loop, tools, events, and state. |
-| **Coding adapter** | `@knolo/agent`: sessions, working-folder tools, SDK, and the `knolo-agent` CLI. |
+| **Harness** | `@knolo/agent-core`: the reusable autonomous agent loop, tools, events, and state. |
+| **Knolo Agent** | `@knolo/agent`: sessions, tools, SDK, and the `knolo-agent` CLI. Coding is one capability. |
 | **Spawn agent** | A compiled graph + state schema + (optional) pack authority, bound to an engine or host runtime. |
 | **Graph** | Versioned nodes, transitions, entry, cycles, and execution limits. |
 | **Node** | A unit of work with declared reads/writes and an outcome (`continue`, `route`, `suspend`, `terminate`, `fail`). |
@@ -1005,8 +1008,8 @@ currently serves **1.10.0**. Spawn stays `@knolo/agents` **0.4.0** and crates
 
 **Solid today**
 
-- Agent harness (`@knolo/agent-core`) and coding adapter (`@knolo/agent`, CLI `knolo-agent`) for interactive, print, JSON, RPC, and SDK use
-- Opt-in managed read-only subagents, run limits, and interrupted-turn recovery on the coding adapter
+- Autonomous agent harness (`@knolo/agent-core`) and Knolo Agent (`@knolo/agent`, CLI `knolo-agent`) for interactive, print, JSON, RPC, and SDK use
+- Opt-in managed read-only subagents, run limits, and interrupted-turn recovery on Knolo Agent
 - Knolo Roam (`@knolo/roam`, command `knolo-roam`)
 - Knolo Spawn envelopes and receipts (`issueSpawn`, `closeSpawn`, Rust validation, `knolo.spawn` / `knolo.close`)
 - Rust authoritative runtime with pack-constrained policy

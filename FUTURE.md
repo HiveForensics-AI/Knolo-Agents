@@ -1,19 +1,20 @@
 # Future Work — Knolo Agents
 
-Knolo Agents is the workspace for Knolo Agent, the terminal coding harness, and
-Knolo Spawn, the parent-delegation contract. The items below are intentional
-next steps grounded in the current repository, documented limitations, and
-remaining contract gaps. They are not a redesign wishlist, and they are not
-evidence of unfinished chaos: the harness and the control-plane core already
-work.
+Knolo Agents is the autonomous agent harness. Knolo Agent is the agent built on
+that harness, with coding as one capability. Knolo Spawn is the
+parent-delegation contract. The items below are intentional next steps grounded
+in the current repository, documented limitations, and remaining contract gaps.
+They are not a redesign wishlist, and they are not evidence of unfinished
+chaos: the harness and the control-plane core already work.
 
 ## Current status summary
 
 What is solid today:
 
-- **Knolo Agent is the complete harness.** The `knolo-agent` CLI inspects files, runs
-  commands, edits content, and works through multi-step tasks from a working
-  folder. Configuration lives in `.knolo-agent`.
+- **`@knolo/agent-core` is the autonomous agent harness.** Knolo Agent, invoked
+  as `knolo-agent`, is built on that harness. Coding is one capability: the CLI
+  can inspect files, run commands, edit content, and work through multi-step
+  tasks from a working folder. Configuration lives in `.knolo-agent`.
 - **Rust is the authoritative runtime.** `knolo-agent-core` owns portable
   contracts (graphs, state schemas, events, packs, policy, HITL, handoffs,
   checkpoints, replay requests). `knolo-agent` owns the native scheduler, host

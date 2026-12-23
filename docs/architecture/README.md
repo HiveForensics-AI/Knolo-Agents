@@ -1,10 +1,10 @@
 # Architecture
 
-`@knolo/agent-core` is the TypeScript agent harness. `@knolo/agent` is the
-coding adapter: it constructs that harness, owns the session and working-folder
-tools, and ships the `knolo-agent` CLI. The CLI inspects files, runs commands,
-edits content, and works through multi-step tasks from a working folder.
-Configuration lives in `.knolo-agent`.
+`@knolo/agent-core` is the autonomous agent harness. `@knolo/agent` is Knolo
+Agent: it constructs that harness, owns the session and tools, and ships the
+`knolo-agent` CLI. Coding is one capability. The CLI can inspect files, run
+commands, edit content, and work through multi-step tasks from a working
+folder. Configuration lives in `.knolo-agent`.
 
 Knolo Spawn is the parent-delegation contract. A parent agent calls `issueSpawn`
 and receives an inert envelope. The parent, or a worker it chooses, runs the

@@ -3,8 +3,8 @@
 Native scheduler, policy enforcement, pack loading, and host-effect boundaries
 for Knolo Spawn workers.
 
-This crate is the Rust Spawn runtime. The terminal coding agent CLI is also
-invoked as `knolo-agent` and ships as `@knolo/agent`.
+This crate is the Rust Spawn runtime. Knolo Agent, the autonomous agent with
+coding capabilities, is also invoked as `knolo-agent` and ships as `@knolo/agent`.
 
 The host supplies node execution, event emission, clocks, checkpoint storage,
 and tool implementations. Credentials stay on the host. A missing pack grant

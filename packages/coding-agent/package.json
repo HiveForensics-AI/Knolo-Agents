@@ -1,7 +1,7 @@
 {
 	"name": "@knolo/agent",
 	"version": "1.11.0",
-	"description": "Knolo Agent, a terminal coding agent with read, bash, edit, and write tools and session management",
+	"description": "Knolo Agent, an autonomous agent with coding capabilities, session management, and the knolo-agent CLI",
 	"type": "module",
 	"knoloConfig": {
 		"name": "knolo-agent",

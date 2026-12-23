@@ -61,7 +61,7 @@ Graphs, the Rust scheduler, WASM, and the ICP canister can execute an envelope. 
 
 ## Claim limits
 
-- `@knolo/agent-core` is the TypeScript agent harness. `@knolo/agent` is the coding adapter. Spawn is the parent-delegation contract.
+- `@knolo/agent-core` is the autonomous agent harness. `@knolo/agent` is Knolo Agent. Spawn is the parent-delegation contract.
 - A spawn does not discover tools.
 - A spawn does not route between models.
 - This is not a swarm, a marketplace, or a hosted queue.
