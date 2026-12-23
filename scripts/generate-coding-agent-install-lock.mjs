@@ -218,6 +218,39 @@ function addInternalWorkspace(installLockPackages, addedPaths, queue, name, work
 	}
 }
 
+function hoistUnconflictedPackages(packages) {
+	const pathsByName = new Map();
+	for (const lockPath of Object.keys(packages)) {
+		if (!lockPath) continue;
+		const packageName = packageNameFromLockPath(lockPath);
+		if (!packageName) continue;
+		const paths = pathsByName.get(packageName) ?? [];
+		paths.push(lockPath);
+		pathsByName.set(packageName, paths);
+	}
+
+	for (const [packageName, paths] of pathsByName) {
+		const hoistedPath = `node_modules/${packageName}`;
+		if (paths.includes(hoistedPath)) {
+			const hoistedVersion = packages[hoistedPath].version;
+			for (const lockPath of paths) {
+				if (lockPath !== hoistedPath && packages[lockPath].version === hoistedVersion) {
+					delete packages[lockPath];
+				}
+			}
+			continue;
+		}
+
+		const versions = new Set(paths.map((lockPath) => packages[lockPath].version));
+		if (versions.size !== 1) continue;
+
+		packages[hoistedPath] = packages[paths[0]];
+		for (const lockPath of paths) {
+			delete packages[lockPath];
+		}
+	}
+}
+
 function addExternalPackage(lockPackages, installLockPackages, addedPaths, queue, item) {
 	const sourceLockPath = resolveExternalDependency(lockPackages, item.name, item.sourceFrom);
 	const outputLockPath =
@@ -360,6 +393,15 @@ function validateGeneratedFiles(installerPackageJson, installLock, internalNames
 				);
 			}
 		}
+
+		for (const [peerName, peerSpec] of Object.entries(entry.peerDependencies ?? {})) {
+			if (entry.peerDependenciesMeta?.[peerName]?.optional) continue;
+			try {
+				resolveExternalDependency(installLock.packages, peerName, lockPath);
+			} catch {
+				errors.push(`${lockPath || "root"} peer dependency ${peerName}@${peerSpec} is missing`);
+			}
+		}
 	}
 
 	if (errors.length > 0) {
@@ -405,6 +447,12 @@ function generateInstallLock() {
 
 		addExternalPackage(lockPackages, installLockPackages, addedPaths, queue, item);
 	}
+
+	// The workspace lock nests packages such as marked under @knolo/tui when the
+	// repository root already holds a different version. The installer tree has
+	// no such conflict, so hoist those copies. Otherwise a hoisted peer like
+	// marked-cjk-friendly cannot resolve marked, and Nix tries to fetch it.
+	hoistUnconflictedPackages(installLockPackages);
 
 	const installLock = {
 		name: installerPackageJson.name,
