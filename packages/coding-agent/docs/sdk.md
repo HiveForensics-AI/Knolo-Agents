@@ -97,6 +97,8 @@ Use `agent_settled` when the host needs to know that Knolo Agent will not contin
 
 `createAgentSession()` accepts optional `runLimits`, `interruptedTurnRecovery`, and `subagents`. Missing limit fields stay unrestricted. Numeric `runLimits` merge to the strictest supplied ceiling. `interruptedTurnRecovery` stays off unless the host or a global setting enables it; project settings cannot turn recovery writes on. These limits are not a security sandbox. Managed subagents stay off unless the host or a global setting enables them.
 
+Compatibility caveats that stay on by default: `EventStream.result()` rejects an incomplete `end()` that never received a result, and `Agent.prompt()` / `continue()` reject when a subscriber throws.
+
 ```typescript
 const { session } = await createAgentSession({
   runLimits: {

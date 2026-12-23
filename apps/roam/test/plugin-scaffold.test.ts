@@ -101,7 +101,11 @@ describe("the files", () => {
 		assert.deepEqual(pluginTsName(files.get("plugin.ts")!), { kind: "name", name: "acme.reading-list" });
 		assert.ok(!files.get("plugin.ts")!.includes("/*"), "plugin.ts holds line comments only");
 		assert.match(files.get("plugin.ts")!, /export const readingListPlugin = plugin\("acme\.reading-list"\);/);
-		assert.equal(files.get("README.md")!.split("\n").slice(0, 3).join("\n"), "# Reading list\n\nLinks.");
+		assert.equal(
+			files.get("README.md")!.split("\n").slice(0, 3).join("\n"),
+			"# Reading list\n\nLinks. Copy this folder, or start from",
+		);
+		assert.match(files.get("README.md")!, /## License\n\nApache-2\.0\./);
 		assert.match(files.get("messages.ts")!, /de: \{/);
 	});
 

@@ -40,22 +40,22 @@ importers:
         specifier: 1.9.0
         version: 1.9.0(@types/react@19.2.14)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@knolo/ai':
-        specifier: 1.10.0
+        specifier: 1.11.0
         version: link:../../packages/ai
       '@knolo/chord':
-        specifier: 1.10.0
+        specifier: 1.11.0
         version: link:../../packages/chord
       '@knolo/codemode':
-        specifier: 1.10.0
+        specifier: 1.11.0
         version: link:../../packages/codemode
       '@knolo/design-tokens':
         specifier: 0.2.3
         version: link:../../packages/design-tokens
       '@knolo/durable':
-        specifier: 1.10.0
+        specifier: 1.11.0
         version: link:../../packages/durable
       '@knolo/env':
-        specifier: 1.10.0
+        specifier: 1.11.0
         version: link:../../packages/env
       '@knolo/fonts':
         specifier: 0.3.0
@@ -64,16 +64,16 @@ importers:
         specifier: 0.1.0
         version: link:../../packages/icons
       '@knolo/mcp-client':
-        specifier: 1.10.0
+        specifier: 1.11.0
         version: link:../../packages/mcp
       '@knolo/schema':
-        specifier: 1.10.0
+        specifier: 1.11.0
         version: link:../../packages/schema
       '@knolo/telemetry':
-        specifier: 1.10.0
+        specifier: 1.11.0
         version: link:../../packages/telemetry
       '@knolo/tui':
-        specifier: 1.10.0
+        specifier: 1.11.0
         version: link:../../packages/tui
       '@knolo/ui':
         specifier: 0.3.0
@@ -158,25 +158,25 @@ importers:
         specifier: 6.44.3
         version: 6.44.3
       '@knolo/ai':
-        specifier: 1.10.0
+        specifier: 1.11.0
         version: link:../../packages/ai
       '@knolo/chord':
-        specifier: 1.10.0
+        specifier: 1.11.0
         version: link:../../packages/chord
       '@knolo/code-themes':
         specifier: 0.1.1
         version: link:../../packages/code-themes
       '@knolo/codemode':
-        specifier: 1.10.0
+        specifier: 1.11.0
         version: link:../../packages/codemode
       '@knolo/design-tokens':
         specifier: 0.2.3
         version: link:../../packages/design-tokens
       '@knolo/durable':
-        specifier: 1.10.0
+        specifier: 1.11.0
         version: link:../../packages/durable
       '@knolo/env':
-        specifier: 1.10.0
+        specifier: 1.11.0
         version: link:../../packages/env
       '@knolo/fonts':
         specifier: 0.3.0
@@ -191,10 +191,10 @@ importers:
         specifier: 0.3.0
         version: link:../../packages/markdown
       '@knolo/mcp-client':
-        specifier: 1.10.0
+        specifier: 1.11.0
         version: link:../../packages/mcp
       '@knolo/schema':
-        specifier: 1.10.0
+        specifier: 1.11.0
         version: link:../../packages/schema
       '@knolo/ui':
         specifier: 0.3.0
@@ -243,10 +243,10 @@ importers:
         version: 8.23.2
     devDependencies:
       '@knolo/roam':
-        specifier: 1.10.0
+        specifier: 1.11.0
         version: 'link:'
       '@knolo/telemetry':
-        specifier: 1.10.0
+        specifier: 1.11.0
         version: link:../../packages/telemetry
       '@testing-library/dom':
         specifier: 10.4.2
@@ -273,10 +273,10 @@ importers:
   packages/agent:
     dependencies:
       '@knolo/ai':
-        specifier: 1.10.0
+        specifier: 1.11.0
         version: link:../ai
       '@knolo/schema':
-        specifier: 1.10.0
+        specifier: 1.11.0
         version: link:../schema
     devDependencies:
       '@types/node':
@@ -310,10 +310,10 @@ importers:
         specifier: 3.6.1
         version: 3.6.1
       '@knolo/schema':
-        specifier: 1.10.0
+        specifier: 1.11.0
         version: link:../schema
       '@knolo/telemetry':
-        specifier: 1.10.0
+        specifier: 1.11.0
         version: link:../telemetry
       '@smithy/node-http-handler':
         specifier: 4.12.1
@@ -350,10 +350,10 @@ importers:
   packages/chord:
     dependencies:
       '@knolo/schema':
-        specifier: 1.10.0
+        specifier: 1.11.0
         version: link:../schema
       '@knolo/telemetry':
-        specifier: 1.10.0
+        specifier: 1.11.0
         version: link:../telemetry
       esbuild:
         specifier: ^0.28.2
@@ -410,22 +410,22 @@ importers:
   packages/coding-agent:
     dependencies:
       '@knolo/agent-core':
-        specifier: 1.10.0
+        specifier: 1.11.0
         version: link:../agent
       '@knolo/ai':
-        specifier: 1.10.0
+        specifier: 1.11.0
         version: link:../ai
       '@knolo/codemode':
-        specifier: 1.10.0
+        specifier: 1.11.0
         version: link:../codemode
       '@knolo/mcp-client':
-        specifier: 1.10.0
+        specifier: 1.11.0
         version: link:../mcp
       '@knolo/schema':
-        specifier: 1.10.0
+        specifier: 1.11.0
         version: link:../schema
       '@knolo/tui':
-        specifier: 1.10.0
+        specifier: 1.11.0
         version: link:../tui
       '@silvia-odwyer/photon-node':
         specifier: 0.3.4
@@ -528,22 +528,22 @@ importers:
   packages/durable:
     dependencies:
       '@knolo/ai':
-        specifier: 1.10.0
+        specifier: 1.11.0
         version: link:../ai
       '@knolo/chord':
-        specifier: 1.10.0
+        specifier: 1.11.0
         version: link:../chord
       '@knolo/codemode':
-        specifier: 1.10.0
+        specifier: 1.11.0
         version: link:../codemode
       '@knolo/images':
         specifier: 0.1.1
         version: link:../images
       '@knolo/schema':
-        specifier: 1.10.0
+        specifier: 1.11.0
         version: link:../schema
       '@knolo/telemetry':
-        specifier: 1.10.0
+        specifier: 1.11.0
         version: link:../telemetry
       '@silvia-odwyer/photon':
         specifier: 0.3.3
@@ -565,10 +565,10 @@ importers:
   packages/env:
     dependencies:
       '@knolo/chord':
-        specifier: 1.10.0
+        specifier: 1.11.0
         version: link:../chord
       '@knolo/durable':
-        specifier: 1.10.0
+        specifier: 1.11.0
         version: link:../durable
     devDependencies:
       vitest:
@@ -578,10 +578,10 @@ importers:
   packages/evals:
     devDependencies:
       '@knolo/agent':
-        specifier: 1.10.0
+        specifier: 1.11.0
         version: link:../coding-agent
       '@knolo/ai':
-        specifier: 1.10.0
+        specifier: 1.11.0
         version: link:../ai
       '@types/node':
         specifier: 22.19.19
@@ -635,7 +635,7 @@ importers:
   packages/mcp:
     dependencies:
       '@knolo/schema':
-        specifier: 1.10.0
+        specifier: 1.11.0
         version: link:../schema
       cross-spawn:
         specifier: 7.1.2

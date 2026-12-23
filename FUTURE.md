@@ -27,6 +27,10 @@ What is solid today:
   and suspension, with explicit engine selection and no silent fallback.
 - **Boundaries are explicit.** Tools, retrieval, Cortex, ClaimGraph, clocks, and
   storage are host-injected. `@knolo/core` is a peer dependency, never vendored.
+- **Knolo Spawn envelopes and receipts are shipped.** Parent agents issue an
+  inert `SpawnEnvelopeV1` and close it into a `SpawnReceiptV1`. TypeScript
+  `issueSpawn` / `closeSpawn` and Rust `SpawnEnvelopeV1::parse` agree on
+  `contracts/fixtures/harness/spawn-envelope-v1.json`.
 
 What is deliberately incomplete: full state-level TypeScript replay, standalone
 WASM execution, deeper native pack identity for agent graphs, shared ownership of
@@ -36,21 +40,6 @@ examples, evaluation harnesses, and pre-1.0 API freeze work.
 ## Priority roadmap
 
 ### P0 — Highest leverage
-
-#### Knolo Spawn envelope and receipt
-
-- **What:** Parent agents issue an inert `SpawnEnvelopeV1` and close it into a
-  `SpawnReceiptV1`. The envelope narrows authority, pins the context hash, and
-  does not call a model. `knolo.spawn` and `knolo.close` are the MCP surface.
-  Graphs, WASM, and ICP remain optional workers.
-- **Why it matters:** A parent that already owns its model loop can delegate
-  one bounded task and close a receipt. Knolo Agent remains the harness.
-- **Rough acceptance criteria:**
-  - TypeScript `issueSpawn` / `closeSpawn` and Rust `SpawnEnvelopeV1::parse`
-    agree on `contracts/fixtures/harness/spawn-envelope-v1.json`.
-  - Extra capability, namespace, tool, step budget, or cost budget fails closed.
-  - A prohibited tool call refuses the close.
-  - The recorded Grok Build parent fixture runs offline.
 
 #### Stronger TypeScript deterministic replay (full state snapshots)
 

@@ -49,7 +49,7 @@ jobs:
         with:
           ref: ${{ env.SOURCE_REF }}
           persist-credentials: false
-          # The compatibility check reads the latest release's source from its git tag.
+          # The compatibility check reads the latest release's source from its git tag or published gitHead.
           fetch-depth: 0
 
       - name: Setup Node.js

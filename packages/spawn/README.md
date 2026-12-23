@@ -35,4 +35,4 @@ See [`docs/spawn.md`](../../docs/spawn.md) for the full contract.
 
 ## License
 
-Apache-2.0. See [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).
+Apache-2.0. See [LICENSE](LICENSE).

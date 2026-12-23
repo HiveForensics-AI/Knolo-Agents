@@ -143,7 +143,7 @@ run through Git Bash as `NodeExecutionEnv` runs them there; argv commands run di
 
 `npm run build:daemon` builds the daemon with Cargo. Build it before running apps from a source checkout: `bin/` holds
 the released daemons only in the published package, so `localDaemon()` falls back to the newest build in
-`daemon/target` (p2's `@` file completion needs it). The tests talk to `daemon/target/debug/knolo-env` over a pipe, or to
+`daemon/target` (p2's `@` file completion needs it). Publish refuses a tarball that is missing those release daemons. The tests talk to `daemon/target/debug/knolo-env` over a pipe, or to
 the binary named by `KNOLO_ENV_DAEMON` (CI tests the release builds this way). They run Durable's env conformance suite
 against `RemoteExecutionEnv` and compare random operation sequences and Durable's tools against `NodeExecutionEnv` on
 the same machine. `test/ssh-external.test.ts` runs the suite over a real SSH server when `KNOLO_ENV_SSH_HOST` is set.
@@ -155,4 +155,4 @@ is in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## License
 
-Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE). Third-party notices, including the Windows console host, are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Apache-2.0. See [LICENSE](LICENSE). Third-party notices, including the Windows console host, are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

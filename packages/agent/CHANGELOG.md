@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-23
+
 ### Added
 
 - Optional `maxParallelTools` caps concurrent tool bodies. Omitting it keeps the previous unbounded parallel behavior.

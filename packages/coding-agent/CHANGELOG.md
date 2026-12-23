@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-23
+
 ### Added
 
 - Added opt-in run limits, interrupted-turn inspection, and managed read-only subagents. Omitting the new settings, CLI flags, and SDK options keeps the previous single-agent path. Session files stay version 3; older readers ignore the new `knolo.goal.v1`, `knolo.subagent.v1`, and `knolo.criterion.v1` custom records. Managed completion now requires parent checks or an explicit waiver, and host denial still wins.

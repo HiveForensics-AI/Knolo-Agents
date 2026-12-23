@@ -51,6 +51,12 @@ let
       importNpmLock.npmConfigHook
     ];
 
+    # npm workspaces install every local package, including krun runners whose
+    # os/cpu fields do not match this host. Drop those runners before npm ci.
+    postPatch = ''
+      node nix/skip-incompatible-krun.mjs
+    '';
+
     buildPhase = ''
       runHook preBuild
       node packages/ai/scripts/hydrate-model-catalog.ts ${modelCatalog}

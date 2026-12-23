@@ -263,4 +263,4 @@ start --knolo <name>` runs a Knolo Agent from source under its supervisor (`serv
 
 ## License
 
-Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).
+Apache-2.0. See [LICENSE](LICENSE).

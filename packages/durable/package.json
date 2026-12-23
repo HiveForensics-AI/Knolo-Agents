@@ -1,6 +1,6 @@
 {
 	"name": "@knolo/durable",
-	"version": "1.10.0",
+	"version": "1.11.0",
 	"description": "Durable conversation, task, and document runtime for Knolo",
 	"type": "module",
 	"main": "./dist/index.js",
@@ -144,7 +144,8 @@
 	"files": [
 		"dist",
 		"README.md",
-		"CHANGELOG.md"
+		"CHANGELOG.md",
+		"LICENSE"
 	],
 	"scripts": {
 		"clean": "node ../../scripts/package-files.mjs clean dist",
@@ -183,12 +184,12 @@
 		"node": ">=22.19.0"
 	},
 	"dependencies": {
-		"@knolo/chord": "1.10.0",
-		"@knolo/ai": "1.10.0",
-		"@knolo/codemode": "1.10.0",
+		"@knolo/chord": "1.11.0",
+		"@knolo/ai": "1.11.0",
+		"@knolo/codemode": "1.11.0",
 		"@knolo/images": "0.1.1",
-		"@knolo/schema": "1.10.0",
-		"@knolo/telemetry": "1.10.0",
+		"@knolo/schema": "1.11.0",
+		"@knolo/telemetry": "1.11.0",
 		"@silvia-odwyer/photon": "0.3.3",
 		"diff": "8.0.4"
 	},

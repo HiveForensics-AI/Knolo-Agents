@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-23
+
 ### Added
 
 - Added `EventStream.fail(error)` and `EventStreamMissingResultError`. A terminal `push()` now wakes every waiter, matching `end()`. Existing `end()` after a terminal event stays valid.

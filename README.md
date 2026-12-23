@@ -26,20 +26,20 @@ workspace.
 
 | Artifact | Role | Published |
 | --- | --- | --- |
-| `knolo-agent` / `@knolo/agent` | Terminal coding agent CLI | workspace (`1.10.0`) |
+| `knolo-agent` / `@knolo/agent` | Terminal coding agent CLI | workspace (`1.11.0`) |
 | `@knolo/agent-core` | TypeScript agent loop | workspace |
-| `@knolo/ai` | Model providers for Knolo Agent | workspace (`1.10.0`) |
-| `@knolo/roam` | Knolo Roam server, command `knolo-roam` | workspace (`1.10.0`) |
+| `@knolo/ai` | Model providers for Knolo Agent | workspace (`1.11.0`) |
+| `@knolo/roam` | Knolo Roam server, command `knolo-roam` | workspace (`1.11.0`) |
 | `@knolo/spawn` | Spawn envelope, receipt, and pack types | workspace |
 | `knolo-agent-core` | Portable contracts and validation | crates.io (workspace version) |
 | `knolo-agent` | Native scheduler, policy, packs, host effects | crates.io (workspace version) |
 | `knolo-agent-wasm` | Browser/JSON WASM protocol adapter | workspace-only |
 | `knolo-agent-icp` | Internet Computer canister host | workspace-only |
 | `@knolo/agents` | TypeScript builders, engines, ICP client | npm (`0.4.0`) |
-| `@knolo/ui`, `@knolo/icons`, `@knolo/markdown`, `@knolo/fonts`, `@knolo/code-themes`, `@knolo/design-tokens`, `@knolo/images` | Interface packages for Knolo Roam and Knolo p2 | private, unpublished |
-| `@knolo/sandbox` | Micro-VM sandbox | private, unpublished |
+| `@knolo/ui`, `@knolo/icons`, `@knolo/markdown`, `@knolo/fonts`, `@knolo/code-themes`, `@knolo/design-tokens`, `@knolo/images` | Interface packages for Knolo Roam and Knolo p2 | npm |
+| `@knolo/sandbox` | Micro-VM sandbox | npm |
 
-Versions in this release: `@knolo/agent` **1.10.0**, `@knolo/agents` **0.4.0**, `knolo-agent` / `knolo-agent-core` **0.3.0**. `@knolo/agent` is the CLI. `@knolo/agents` is the Spawn runtime. They are different packages. APIs may evolve before 1.0. Artifacts version independently. `knolo-agent-wasm`, `knolo-agent-icp`, and the private interface and sandbox packages stay unpublished.
+Versions in this release: `@knolo/agent` **1.11.0**, `@knolo/agents` **0.4.0**, `knolo-agent` / `knolo-agent-core` **0.3.0**. `@knolo/agent` is the CLI. `@knolo/agents` is the Spawn runtime. They are different packages. APIs may evolve before 1.0. Artifacts version independently. `knolo-agent-wasm` and `knolo-agent-icp` stay unpublished.
 
 ---
 
@@ -918,7 +918,7 @@ See [docs/compatibility.md](docs/compatibility.md).
 
 ## Status and limitations
 
-This tree cuts `@knolo/agent` **1.10.0**, `@knolo/agents` **0.4.0**, and `knolo-agent` / `knolo-agent-core` **0.3.0**. APIs may evolve before 1.0.
+This tree cuts `@knolo/agent` **1.11.0**, `@knolo/agents` **0.4.0**, and `knolo-agent` / `knolo-agent-core` **0.3.0**. APIs may evolve before 1.0.
 
 **Solid today**
 
@@ -939,7 +939,6 @@ This tree cuts `@knolo/agent` **1.10.0**, `@knolo/agents` **0.4.0**, and `knolo-
 - Shared pack ownership of run budgets (`max_steps` / `max_cost_micros` on native packs validated but not yet fully policy-compiled)
 - Production multi-agent and live-core examples
 - Evaluation harnesses and pre-1.0 API freeze
-- Private interface packages (`@knolo/ui` and the packages beside it) and `@knolo/sandbox`, which stay unpublished
 - Knolo p2, an experimental prototype that will be replaced
 
 Details: [FUTURE.md](FUTURE.md).

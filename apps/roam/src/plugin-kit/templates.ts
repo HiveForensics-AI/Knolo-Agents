@@ -102,12 +102,14 @@ function renamed(text: string, name: string, maker: string): string {
 /** The recipe's names `renamed` replaces. */
 const RECIPE_NAMES = /acme\.counter|counterPlugin|name: "rc-counter"/g;
 
-/** `README.md`: the title, the description, and the commands that build and test it. */
+/** `README.md`: the title, the description, the commands that build and test it, and the license. */
 function readme({ title, description }: NewPluginNames): string {
 	return [
 		`# ${title}`,
 		"",
-		description,
+		`${description} Copy this folder, or start from`,
+		"`knolo-roam plugin new`, when you write a Knolo Roam plugin. The recipe it",
+		"follows is [rc-counter](../../docs/recipes/rc-counter/).",
 		"",
 		"## Develop",
 		"",
@@ -118,6 +120,10 @@ function readme({ title, description }: NewPluginNames): string {
 		"npm test",
 		"npm run test:page",
 		"```",
+		"",
+		"## License",
+		"",
+		"Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).",
 		"",
 	].join("\n");
 }

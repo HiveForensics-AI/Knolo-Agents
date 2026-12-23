@@ -2,7 +2,7 @@
 
 Unified LLM API with provider collections, automatic auth resolution, token and cost tracking, and simple context persistence and hand-off to other models mid-session.
 
-A terminal stream event completes every waiter. `fail(error)` rejects `result()` with the original reason. After a terminal event, bare `end()` remains valid.
+A terminal stream event completes every waiter. `fail(error)` rejects `result()` with the original reason. After a terminal event, bare `end()` remains valid. `result()` rejects with `EventStreamMissingResultError` when `end()` is called without a result and no terminal event arrived.
 
 **Note**: The chat catalog only includes models that support tool calling (function calling), as this is essential for agentic workflows. Image and classifier catalogs use their operation-specific capabilities.
 
@@ -2112,4 +2112,4 @@ Add an entry to `packages/ai/CHANGELOG.md` under `## [Unreleased]`:
 
 ## License
 
-Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).
+Apache-2.0. See [LICENSE](LICENSE).
