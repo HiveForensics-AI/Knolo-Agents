@@ -95,7 +95,7 @@ jobs:
       AWS_SECRET_ACCESS_KEY: ${{ secrets.KNOLO_ARTIFACTS_R2_SECRET_ACCESS_KEY }}
       AWS_DEFAULT_REGION: auto
       AWS_EC2_METADATA_DISABLED: 'true'
-      R2_ENDPOINT: https://67c0d357268b0fca6e0b465bb9d01b84.r2.cloudflarestorage.com
+      R2_ENDPOINT: https://507a4d6e315a60ed9b66a3bfe6e962b3.r2.cloudflarestorage.com
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
