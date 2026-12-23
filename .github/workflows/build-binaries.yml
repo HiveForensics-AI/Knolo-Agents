@@ -457,7 +457,14 @@ jobs:
           npm --version
 
       - name: Publish Knolo Roam
-        run: npm publish "$RUNNER_TEMP/in/knolo-roam.tgz" --provenance --access public
+        run: |
+          set -euo pipefail
+          version="$(tar -xOf "$RUNNER_TEMP/in/knolo-roam.tgz" package/package.json | node -e 'let input = ""; process.stdin.on("data", (chunk) => { input += chunk; }); process.stdin.on("end", () => { process.stdout.write(JSON.parse(input).version); });')"
+          if npm view "@knolo/roam@${version}" version >/dev/null 2>&1; then
+            echo "@knolo/roam@${version} is already published"
+            exit 0
+          fi
+          npm publish "$RUNNER_TEMP/in/knolo-roam.tgz" --provenance --access public
 
   announce-knolo-dev-release:
     runs-on: ubuntu-latest
