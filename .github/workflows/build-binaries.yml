@@ -147,6 +147,9 @@ jobs:
           - ubuntu-latest
           - macos-latest
           - windows-latest
+    concurrency:
+      group: knolo-env-${{ github.run_id }}-${{ matrix.runner == 'macos-latest' && 'macos-arm64' || matrix.runner }}
+      cancel-in-progress: false
     permissions:
       actions: read
     env:

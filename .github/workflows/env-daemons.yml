@@ -25,7 +25,8 @@ permissions:
 jobs:
   build:
     strategy:
-      fail-fast: true
+      # A cancelled macOS runner wait must not cancel the other daemon builds.
+      fail-fast: false
       matrix:
         include:
           - { runner: ubuntu-latest, target: x86_64-unknown-linux-musl, name: linux-x64 }
@@ -33,10 +34,14 @@ jobs:
           - { runner: ubuntu-latest, target: aarch64-linux-android, name: android-arm64, android: aarch64-linux-android24 }
           - { runner: ubuntu-latest, target: x86_64-linux-android, name: android-x64, android: x86_64-linux-android24 }
           - { runner: macos-latest, target: aarch64-apple-darwin, name: darwin-arm64 }
-          - { runner: macos-latest, target: x86_64-apple-darwin, name: darwin-x64 }
+          # Intel pool, so this build does not compete with the arm64 macOS jobs.
+          - { runner: macos-26-intel, target: x86_64-apple-darwin, name: darwin-x64 }
           - { runner: windows-latest, target: x86_64-pc-windows-msvc, name: windows-x64 }
           - { runner: windows-11-arm, target: aarch64-pc-windows-msvc, name: windows-arm64 }
     runs-on: ${{ matrix.runner }}
+    concurrency:
+      group: knolo-env-${{ github.run_id }}-${{ matrix.runner == 'macos-latest' && 'macos-arm64' || matrix.name }}
+      cancel-in-progress: false
     defaults:
       run:
         shell: bash
@@ -104,7 +109,7 @@ jobs:
           ls -l "$GITHUB_WORKSPACE/knolo-env-${{ matrix.name }}"
 
       - name: Run the native build
-        if: ${{ !matrix.android && !(matrix.target == 'x86_64-apple-darwin') }}
+        if: ${{ !matrix.android && (matrix.target != 'x86_64-apple-darwin' || runner.arch == 'X64') }}
         run: |
           suffix=""
           case "${{ matrix.target }}" in *windows*) suffix=".exe" ;; esac
