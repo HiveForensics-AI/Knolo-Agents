@@ -9,7 +9,8 @@
 Knolo Agent is the terminal coding agent invoked as `knolo-agent`. It inspects
 files, runs commands, edits content, and works through multi-step tasks from a
 working folder. Configuration lives in `.knolo-agent`. The package is
-`@knolo/agent`. `@knolo/agents` is the Spawn runtime, not this CLI.
+`@knolo/agent`, the coding adapter on top of the `@knolo/agent-core` harness.
+`@knolo/agents` is the Spawn runtime, not this CLI.
 
 Adapt Knolo Agent to your workflows with [extensions](docs/extensions.md),
 [skills](docs/skills.md), [prompt templates](docs/prompt-templates.md), and

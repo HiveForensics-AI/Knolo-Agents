@@ -60,7 +60,7 @@ let
     buildPhase = ''
       runHook preBuild
       node packages/ai/scripts/hydrate-model-catalog.ts ${modelCatalog}
-      npm run build:offline
+      node nix/build-offline.mjs
       runHook postBuild
     '';
 
