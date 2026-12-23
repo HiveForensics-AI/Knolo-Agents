@@ -83,6 +83,11 @@ fi
 
 if [[ "$SKIP_INSTALL" == "false" ]]; then
     echo "==> Installing dependencies..."
+    # npm workspaces install every local package. The krun runners declare os/cpu,
+    # so npm ci fails on hosts they do not support.
+    if [[ -f nix/skip-incompatible-krun.mjs && -f packages/sandbox/package.json ]]; then
+        node nix/skip-incompatible-krun.mjs
+    fi
     npm ci --ignore-scripts
 else
     echo "==> Skipping npm ci (--skip-install)"

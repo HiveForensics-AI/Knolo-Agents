@@ -74,7 +74,13 @@ jobs:
           build_root="$(mktemp -d)"
           trap 'rm -rf "${build_root}"' EXIT
           tar -xzf "release-assets/knolo-${VERSION}-source.tar.gz" -C "${build_root}"
-          "${build_root}/knolo-${VERSION}/scripts/build-binaries.sh" \
+          archive_root="${build_root}/knolo-${VERSION}"
+          # Recovery builds the tagged source archive. That tree still runs npm ci,
+          # which fails on Linux when the Darwin krun runner is present.
+          if [[ -f "${archive_root}/nix/skip-incompatible-krun.mjs" && -f "${archive_root}/packages/sandbox/package.json" ]]; then
+            (cd "${archive_root}" && node nix/skip-incompatible-krun.mjs)
+          fi
+          "${archive_root}/scripts/build-binaries.sh" \
             --offline-model-data \
             --out "${GITHUB_WORKSPACE}/packages/coding-agent/binaries"
 
