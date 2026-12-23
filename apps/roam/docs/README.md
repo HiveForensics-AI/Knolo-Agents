@@ -16,8 +16,8 @@ change yet (wire and stored values), in code names (`KnoloRoamPrincipal`), and i
 logs, Linear titles, Chord's docs and CHANGELOGs.
 
 **How we work** ([process.md](process.md)): small commits on main, seen running first in a Knolo Agent served from your own
-checkout whose agent edits it ([developing.md](developing.md)). Chord and Durable change only with Mario's yes, the API
-and names are his; the base, the things layer and the harness are reviewed before a push.
+checkout whose agent edits it ([developing.md](developing.md)). Chord and Durable changes need CODEOWNERS review. The
+base, the things layer, and the harness are reviewed before a push.
 
 Read your task's row in order and in full, "Lookup" only on need. Never read whole: `target-api.md`,
 `things-decisions.md`, Chord's design and decisions, Durable's spec. Paths are under `apps/roam/` unless they start with
@@ -250,3 +250,7 @@ repository address (`https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/
 | settings, environment, reload, watching, busy, abort, subagents, child tasks, compaction, reset, handoff | README, those sections |
 | documents with Chord | spec §9 |
 | footguns | spec §12, before touching the harness |
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

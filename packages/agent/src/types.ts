@@ -15,6 +15,7 @@ import type {
 	Usage,
 } from "@knolo/ai";
 import type { Static } from "@knolo/schema";
+import type { RunControl } from "./run-control.ts";
 
 /**
  * Stream function used by the agent loop. `Models.streamSimple` satisfies
@@ -292,6 +293,9 @@ export interface AgentLoopConfig extends SimpleStreamOptions {
 	 */
 	getSteeringMessages?: () => Promise<AgentMessage[]>;
 
+	/** Non-destructive steering presence check used when a run limit blocks another request. */
+	hasSteeringMessages?: () => boolean;
+
 	/**
 	 * Returns follow-up messages to process after the agent would otherwise stop.
 	 *
@@ -306,6 +310,12 @@ export interface AgentLoopConfig extends SimpleStreamOptions {
 	getFollowUpMessages?: () => Promise<AgentMessage[]>;
 
 	/**
+	 * Non-destructive check used when a run limit cannot admit another model request.
+	 * Follow-ups stay queued instead of being drained into a request that cannot be sent.
+	 */
+	hasFollowUpMessages?: () => boolean;
+
+	/**
 	 * Tool execution mode.
 	 * - "sequential": execute tool calls one by one
 	 * - "parallel": preflight tool calls sequentially, then execute allowed tools concurrently;
@@ -315,6 +325,20 @@ export interface AgentLoopConfig extends SimpleStreamOptions {
 	 * Default: "parallel"
 	 */
 	toolExecution?: ToolExecutionMode;
+
+	/**
+	 * Maximum number of top-level tool bodies that may execute concurrently in a
+	 * parallel batch. Omitted values keep the current unbounded behavior. A cap of
+	 * one still uses parallel preflight. Sequential sessions ignore this value.
+	 */
+	maxParallelTools?: number;
+
+	/**
+	 * Host-owned run controller shared across low-level loop invocations. Direct
+	 * `Agent` users normally omit this and let the agent create a fresh controller
+	 * from `runLimits`.
+	 */
+	runControl?: RunControl;
 
 	/**
 	 * Called before a tool is executed, after arguments have been validated.

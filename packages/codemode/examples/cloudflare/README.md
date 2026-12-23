@@ -29,3 +29,7 @@ Deploy the sandbox first, because the agent's binding refers to it by name:
 (cd sandbox && npx wrangler deploy)
 (cd agent && npx wrangler deploy)
 ```
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

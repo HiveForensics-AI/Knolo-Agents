@@ -120,3 +120,7 @@ unsettled run's record (`stored.ts`) is a document in `chord.jobs`, its state on
 blocked before its state is decoded; `abort(id, ctx)` is stored and joins the current invocation;
 `ctx.state.change(fn, ctx, { persistence: { kind: "deferred" } })` holds a change (its ops folded in a `PendingOps`) until
 the next immediate one, the outcome, the close writer or its deadline (one timer per object).
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

@@ -103,3 +103,7 @@ The page-side extension points of this plugin and every other, with code: `knolo
 environments", "Prompt sections"), `knolo:sessions` ("The session workspace", "Models and locations"), `knolo:knolo-roam`
 ("Sessions and agents"). Related plugins: `knolo.ssh`, `knolo.radius` (the other machine kinds), `knolo.sessions`, `knolo.tools`,
 `knolo.terminals`, `knolo.files`, `knolo.ports`, `knolo.home`.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

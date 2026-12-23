@@ -53,3 +53,7 @@ If a catalog change needs new code, either keep the catalog working with old cod
 ## Checking changes
 
 `npm run diff:model-catalog -- [provider ...]` from the repository root generates the catalog at `HEAD` and in the worktree and prints the JSON differences.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

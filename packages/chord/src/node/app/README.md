@@ -368,3 +368,7 @@ not waited for). Both base bundles are built right after the listen (see "Startu
 their hashes once built (`undefined` before, and when the build failed). The server also serves the `Themes` registry and
 `ThemeChoice` (each principal's dark and light pick, kept in its store). Without `web` and `tui` an app has no client
 surface (API only).
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import type { ThinkingLevel } from "@knolo/agent-core";
+import type { RunLimits, ThinkingLevel } from "@knolo/agent-core";
 import type { Model } from "@knolo/ai";
 import { getAgentDir } from "../config.ts";
 import { resolvePath } from "../utils/paths.ts";
@@ -62,6 +62,14 @@ export interface CreateAgentSessionFromServicesOptions {
 	excludeTools?: CreateAgentSessionOptions["excludeTools"];
 	noTools?: CreateAgentSessionOptions["noTools"];
 	customTools?: ToolDefinition[];
+	/** Optional per-run limits. Merged with settings to the strictest supplied ceiling. */
+	runLimits?: RunLimits;
+	/** Opt-in interrupted-turn recovery writes. Default: settings, then disabled. */
+	interruptedTurnRecovery?: boolean;
+	/** Opt-in managed subagents. Default: settings, then disabled. */
+	subagents?: import("./subagents/coordinator.ts").SubagentOptions;
+	/** Host ceiling for managed subagents. `enabled: false` always wins. */
+	hostSubagents?: import("./subagents/coordinator.ts").SubagentOptions;
 }
 
 /**
@@ -235,5 +243,9 @@ export async function createAgentSessionFromServices(
 		noTools: options.noTools,
 		customTools: options.customTools,
 		sessionStartEvent: options.sessionStartEvent,
+		runLimits: options.runLimits,
+		interruptedTurnRecovery: options.interruptedTurnRecovery,
+		subagents: options.subagents,
+		hostSubagents: options.hostSubagents,
 	});
 }

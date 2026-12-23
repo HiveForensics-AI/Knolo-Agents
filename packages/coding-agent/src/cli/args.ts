@@ -2,7 +2,7 @@
  * CLI argument parsing and help display
  */
 
-import type { ThinkingLevel } from "@knolo/agent-core";
+import { normalizeRunLimits, type RunLimits, type ThinkingLevel } from "@knolo/agent-core";
 import chalk from "chalk";
 import { APP_NAME, CONFIG_DIR_NAME, ENV_AGENT_DIR, ENV_SESSION_DIR } from "../config.ts";
 import type { ExtensionFlag } from "../core/extensions/types.ts";
@@ -51,6 +51,8 @@ export interface Args {
 	tuiMode?: TuiMode;
 	verbose?: boolean;
 	projectTrustOverride?: boolean;
+	runLimits?: RunLimits;
+	subagents?: boolean;
 	messages: string[];
 	fileArgs: string[];
 	/** Unknown flags (potentially extension flags) - map of flag name to value */
@@ -109,7 +111,60 @@ const RESUME_FLAGS = new Set([
 	"--no-approve",
 	"-na",
 	"--models",
+	"--max-parallel-tools",
+	"--max-model-requests",
+	"--max-tool-calls",
+	"--max-nested-depth",
+	"--max-run-ms",
 ]);
+
+const RUN_LIMIT_FLAGS = {
+	"--max-parallel-tools": "maxParallelTools",
+	"--max-model-requests": "maxModelRequests",
+	"--max-tool-calls": "maxToolCalls",
+	"--max-nested-depth": "maxNestedDepth",
+	"--max-run-ms": "maxDurationMs",
+} as const satisfies Record<string, keyof RunLimits>;
+
+function parseRunLimitFlag(
+	flag: keyof typeof RUN_LIMIT_FLAGS,
+	raw: string | undefined,
+	current: RunLimits | undefined,
+	diagnostics: Args["diagnostics"],
+): RunLimits | undefined {
+	const field = RUN_LIMIT_FLAGS[flag];
+	if (raw === undefined || (raw.startsWith("-") && !/^-\d/.test(raw))) {
+		diagnostics.push({ type: "error", message: `${flag} requires a number` });
+		return current;
+	}
+	if (!/^-?\d+$/.test(raw)) {
+		diagnostics.push({ type: "error", message: `${flag} must be an integer` });
+		return current;
+	}
+	const value = Number(raw);
+	if (!Number.isSafeInteger(value)) {
+		diagnostics.push({ type: "error", message: `${flag} must be a safe integer` });
+		return current;
+	}
+	if (value < 0) {
+		diagnostics.push({ type: "error", message: `${flag} must not be negative` });
+		return current;
+	}
+	try {
+		normalizeRunLimits({ [field]: value });
+	} catch (error) {
+		diagnostics.push({
+			type: "error",
+			message: error instanceof Error ? `${flag}: ${error.message}` : `${flag} is invalid`,
+		});
+		return current;
+	}
+	if (current?.[field] !== undefined && current[field] !== value) {
+		diagnostics.push({ type: "error", message: `${flag} cannot be repeated with a conflicting value` });
+		return current;
+	}
+	return { ...current, [field]: value };
+}
 
 export function parseArgs(args: string[]): Args {
 	const result: Args = {
@@ -288,6 +343,20 @@ export function parseArgs(args: string[]): Args {
 			result.projectTrustOverride = false;
 		} else if (arg === "--offline") {
 			result.offline = true;
+		} else if (arg === "--subagents") {
+			result.subagents = true;
+		} else if (arg === "--no-subagents") {
+			result.subagents = false;
+		} else if (arg in RUN_LIMIT_FLAGS) {
+			const next = args[i + 1];
+			const consumed = next !== undefined && next !== "--" && !(next.startsWith("-") && !/^-\d/.test(next));
+			if (consumed) i++;
+			result.runLimits = parseRunLimitFlag(
+				arg as keyof typeof RUN_LIMIT_FLAGS,
+				consumed ? next : undefined,
+				result.runLimits,
+				result.diagnostics,
+			);
 		} else if (arg.startsWith("@")) {
 			result.fileArgs.push(arg.slice(1)); // Remove @ prefix
 		} else if (arg.startsWith("--")) {
@@ -392,6 +461,13 @@ ${chalk.bold("Options:")}
   --approve, -a                  Trust project-local files for this run
   --no-approve, -na              Ignore project-local files for this run
   --offline                      Disable startup network operations (same as KNOLO_OFFLINE=1)
+  --max-parallel-tools <n>       Cap concurrent top-level tool bodies (positive integer)
+  --max-model-requests <n>       Cap conversational model requests in one run (positive integer)
+  --max-tool-calls <n>           Cap admitted tool calls in one run (non-negative integer)
+  --max-nested-depth <n>         Cap nested tool depth (non-negative integer; 0 allows only model-issued tools)
+  --max-run-ms <n>               Cap logical-run duration in milliseconds (positive integer)
+  --subagents                    Enable managed read-only subagents for this run
+  --no-subagents                 Disable managed subagents even if settings enable them
   --                             End option parsing; treat remaining arguments as messages/files
   --help, -h                     Show this help
   --version, -v                  Show version number

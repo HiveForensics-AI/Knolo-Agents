@@ -68,6 +68,17 @@ CLI tool options override this setting for one invocation. `--tools` with only `
 |---|---|---|---|
 | `sessionDir` | string | Agent session directory | Session storage directory. Relative paths resolve from the working directory. `KNOLO_CODING_AGENT_SESSION_DIR` and `--session-dir` override this setting. |
 | `sessionShareDestination` | `"auto" \| "gist" \| "radius"` | `"auto"` | Destination used by `/share`. `auto` uses Radius when authenticated and otherwise creates a GitHub gist. `gist` always uses a gist. `radius` requires Radius authentication and never falls back to a gist. |
+| `runLimits.maxParallelTools` | integer | Unrestricted | Maximum concurrent top-level tool bodies. |
+| `runLimits.maxModelRequests` | integer | Unrestricted | Maximum conversational model requests in one logical run. |
+| `runLimits.maxToolCalls` | integer | Unrestricted | Maximum admitted tool calls in one logical run. Zero refuses every tool call. |
+| `runLimits.maxNestedDepth` | integer | Unrestricted | Maximum nested tool depth. Zero allows only model-issued tools. |
+| `runLimits.maxDurationMs` | integer | Unrestricted | Maximum logical-run duration in milliseconds. |
+| `interruptedTurnRecovery` | boolean | `false` | Opt in to interrupted-turn recovery writes. Global setting only; project settings cannot enable it. |
+| `subagents` | boolean or object | `false` | Opt in to managed read-only subagents. Global setting only; project settings cannot enable it. |
+
+Numeric `runLimits` merge across global, trusted project, and host values to the strictest supplied ceiling.
+
+See the SDK examples for [run limits](../examples/sdk/15-run-limits.ts), [interrupted-turn recovery](../examples/sdk/16-interrupted-turn.ts), and [managed subagents](../examples/sdk/17-managed-subagents.ts).
 
 ### Compaction
 

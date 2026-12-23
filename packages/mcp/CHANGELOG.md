@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-23
+
 ### Changed
 
 - The package is published as `@knolo/mcp-client`. Knolo Core already owns the npm name `@knolo/mcp`.

@@ -51,3 +51,7 @@ The plugin's `spec/README.md` (the messages, the handshake, the capabilities `po
 `fileDrag`, the transports), `knolo:page` ("Phone and desktop": the window's zones), `knolo:target-api` ("16. Preferences":
 the theme). Related plugins: `knolo.chrome` (required: the page's frame and its sign-in), `knolo.mentions` (what a drag
 carries), `knolo.files`, `knolo.radius`.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

@@ -549,3 +549,7 @@ gh variable set AZURE_SUBSCRIPTION_ID --env knolo-windows-release --repo HiveFor
   unused.
 - Building needs two project settings found in the spike: `EnableMsixTooling` (without it a published app lacks its
   resources and crashes at start) and `WindowsSdkPackageVersion` 10.0.26100.87 (the default gives trimming warnings).
+
+## License
+
+Apache-2.0. See the repository [LICENSE](../../LICENSE).

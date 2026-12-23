@@ -141,3 +141,7 @@ const { url, local } = await tools.knolo__things__workspace__invite({ workspace:
 agent can reach: the harness's things tools", "Code mode", "Who sent an input"). Related plugins: `knolo.sessions`,
 `knolo.subagents`, `knolo.docs` (`knolo__docs__tools__list`, `knolo__docs__tools__read`), `knolo.context` (search, read, `handoff`), `knolo.tools`,
 `knolo.model-tools`, `knolo.mentions`, `knolo.prompt`.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

@@ -8,6 +8,7 @@ description = "WASM-safe JSON protocol adapter for Knolo agents."
 
 publish = false
 repository = "https://github.com/HiveForensics-AI/Knolo-Agents"
+readme = "README.md"
 
 [lib]
 crate-type = ["cdylib", "rlib"]

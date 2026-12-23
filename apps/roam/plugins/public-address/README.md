@@ -23,3 +23,7 @@ host name here (as https) unless the page is open on one of them; with none, at 
 Where a link would work only on this device (an invite link, or Sign in another device, on a Knolo with no host name),
 whoever may change the host names sees why a host name helps and **Add a host name**, opening these Settings
 (`PublicAddressParts`).
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

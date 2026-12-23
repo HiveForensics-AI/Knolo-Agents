@@ -29,3 +29,7 @@ node --test test/native-platform.test.ts
 ```
 
 This opt-in test checks native text writes and reads. **It replaces the system clipboard contents.**
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

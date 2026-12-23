@@ -53,3 +53,7 @@ A message result names its session and the session's place, and opens the transc
 
 `knolo:sessions` ("Searching transcripts", "The search index"); related plugins: `knolo.context` (the agents' history
 tools), `knolo.commands` (the command menu), `knolo.transcript` (entry link contract), `knolo.sessions`.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

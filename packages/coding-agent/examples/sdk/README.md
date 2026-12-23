@@ -1,6 +1,6 @@
 # SDK Examples
 
-Programmatic usage of knolo-agent via `createAgentSession()` and `createAgentSessionRuntime()`.
+Programmatic usage of Knolo Agent via `createAgentSession()` and `createAgentSessionRuntime()`.
 
 The runtime example shows how to build a recreate function that closes over process-global fixed inputs and recreates cwd-bound services and sessions as the active session cwd changes.
 
@@ -22,13 +22,23 @@ The runtime example shows how to build a recreate function that closes over proc
 | `12-full-control.ts` | Replace everything, no discovery |
 | `13-session-runtime.ts` | Manage runtime-backed session replacement |
 | `14-codemode-mcp.ts` | Add the `codemode`, `tool_search`, and MCP extensions |
+| `15-run-limits.ts` | Set optional per-run ceilings and read the configured limits |
+| `16-interrupted-turn.ts` | Inspect an interrupted tool turn and opt in to recovery writes |
+| `17-managed-subagents.ts` | Enable managed subagents, or deny them from the host |
 
 ## Running
 
 ```bash
 cd packages/coding-agent
-node examples/sdk/01-minimal.ts
+node --experimental-strip-types examples/sdk/01-minimal.ts
+node --experimental-strip-types examples/sdk/15-run-limits.ts
+node --experimental-strip-types examples/sdk/16-interrupted-turn.ts
+node --experimental-strip-types examples/sdk/17-managed-subagents.ts
 ```
+
+These three examples print session state and do not call a model. The repository
+typechecks SDK examples with the root `tsc --noEmit` project, which includes
+`packages/coding-agent/examples/**/*` except the extension examples.
 
 ## Quick Reference
 
@@ -139,3 +149,7 @@ session.subscribe((event) => {
   }
 });
 ```
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

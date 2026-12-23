@@ -227,3 +227,7 @@ in-process values: the listener gets a `NativeWatchCall<T>`
 per value in order; past 100 pending values they collapse to one, the value of the
 optional `replace()` or the newest. A failure drops the pending values; values
 after it are delivered in order.
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE).

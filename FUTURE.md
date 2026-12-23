@@ -1,19 +1,20 @@
 # Future Work — Knolo Agents
 
-Knolo Agents is the workspace for Knolo Agent, the terminal coding harness, and
-Knolo Spawn, the parent-delegation contract. The items below are intentional
-next steps grounded in the current repository, documented limitations, and
-remaining contract gaps. They are not a redesign wishlist, and they are not
-evidence of unfinished chaos: the harness and the control-plane core already
-work.
+Knolo Agents is the autonomous agent harness. Knolo Agent is the agent built on
+that harness, with coding as one capability. Knolo Spawn is the
+parent-delegation contract. The items below are intentional next steps grounded
+in the current repository, documented limitations, and remaining contract gaps.
+They are not a redesign wishlist, and they are not evidence of unfinished
+chaos: the harness and the control-plane core already work.
 
 ## Current status summary
 
 What is solid today:
 
-- **Knolo Agent is the complete harness.** The `knolo-agent` CLI inspects files, runs
-  commands, edits content, and works through multi-step tasks from a working
-  folder. Configuration lives in `.knolo-agent`.
+- **`@knolo/agent-core` is the autonomous agent harness.** Knolo Agent, invoked
+  as `knolo-agent`, is built on that harness. Coding is one capability: the CLI
+  can inspect files, run commands, edit content, and work through multi-step
+  tasks from a working folder. Configuration lives in `.knolo-agent`.
 - **Rust is the authoritative runtime.** `knolo-agent-core` owns portable
   contracts (graphs, state schemas, events, packs, policy, HITL, handoffs,
   checkpoints, replay requests). `knolo-agent` owns the native scheduler, host
@@ -27,6 +28,10 @@ What is solid today:
   and suspension, with explicit engine selection and no silent fallback.
 - **Boundaries are explicit.** Tools, retrieval, Cortex, ClaimGraph, clocks, and
   storage are host-injected. `@knolo/core` is a peer dependency, never vendored.
+- **Knolo Spawn envelopes and receipts are shipped.** Parent agents issue an
+  inert `SpawnEnvelopeV1` and close it into a `SpawnReceiptV1`. TypeScript
+  `issueSpawn` / `closeSpawn` and Rust `SpawnEnvelopeV1::parse` agree on
+  `contracts/fixtures/harness/spawn-envelope-v1.json`.
 
 What is deliberately incomplete: full state-level TypeScript replay, standalone
 WASM execution, deeper native pack identity for agent graphs, shared ownership of
@@ -36,21 +41,6 @@ examples, evaluation harnesses, and pre-1.0 API freeze work.
 ## Priority roadmap
 
 ### P0 — Highest leverage
-
-#### Knolo Spawn envelope and receipt
-
-- **What:** Parent agents issue an inert `SpawnEnvelopeV1` and close it into a
-  `SpawnReceiptV1`. The envelope narrows authority, pins the context hash, and
-  does not call a model. `knolo.spawn` and `knolo.close` are the MCP surface.
-  Graphs, WASM, and ICP remain optional workers.
-- **Why it matters:** A parent that already owns its model loop can delegate
-  one bounded task and close a receipt. Knolo Agent remains the harness.
-- **Rough acceptance criteria:**
-  - TypeScript `issueSpawn` / `closeSpawn` and Rust `SpawnEnvelopeV1::parse`
-    agree on `contracts/fixtures/harness/spawn-envelope-v1.json`.
-  - Extra capability, namespace, tool, step budget, or cost budget fails closed.
-  - A prohibited tool call refuses the close.
-  - The recorded Grok Build parent fixture runs offline.
 
 #### Stronger TypeScript deterministic replay (full state snapshots)
 

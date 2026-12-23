@@ -100,3 +100,7 @@ The page-side extension points of this plugin and every other, with code: `knolo
 `knolo:target-api` ("The chrome", "Plugins", "Plugin sources", "Modal routes", "16. Preferences"), `knolo:apps` ("Switching
 apps", "The chrome around an app"), `knolo:page` ("Modal routes"); related plugins: `knolo.control` (plugins, apply,
 restart, and its agent tools), `knolo.preferences`, `knolo.home`, `knolo.commands`, `knolo.sign-in`.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

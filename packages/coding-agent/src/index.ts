@@ -281,7 +281,16 @@ export {
 	createReadOnlyTools,
 	createReadTool,
 	createWriteTool,
+	type InterruptedToolCallInspection,
+	InterruptedTurnError,
+	type InterruptedTurnInspection,
+	type InterruptedTurnStatus,
 	type PromptTemplate,
+	type RunLimits,
+	type RunSnapshot,
+	type RunStop,
+	type SubagentOptions,
+	type SubagentStatus,
 } from "./core/sdk.ts";
 export {
 	type BranchSummaryEntry,
@@ -495,6 +504,12 @@ export {
 	type ThemeStyle,
 	type ThemeToken,
 } from "./modes/interactive/theme/theme.ts";
+export {
+	type AttachJsonlLineReaderOptions,
+	attachJsonlLineReader,
+	type JsonlLineReader,
+	serializeJsonLine,
+} from "./modes/rpc/jsonl.ts";
 // Clipboard utilities
 export { copyToClipboard } from "./utils/clipboard.ts";
 export { parseFrontmatter, stripFrontmatter } from "./utils/frontmatter.ts";

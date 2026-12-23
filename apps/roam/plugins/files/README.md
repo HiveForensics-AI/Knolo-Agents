@@ -111,3 +111,7 @@ The page-side extension points of this plugin and every other, with code: `knolo
 `FileViewers`, `FileTypes`, the pickers), `knolo:recipes` ("I want files of a type shown my way"), `knolo:sessions` ("The
 transcript": attachments and chips). Related plugins: `knolo.environments` (machines, the machine rule), `knolo.terminals`,
 `knolo.mentions`, `knolo.transcript`.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

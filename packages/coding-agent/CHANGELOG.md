@@ -2,8 +2,12 @@
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-23
+
 ### Added
 
+- Added opt-in run limits, interrupted-turn inspection, and managed read-only subagents. Omitting the new settings, CLI flags, and SDK options keeps the previous single-agent path. Session files stay version 3; older readers ignore the new `knolo.goal.v1`, `knolo.subagent.v1`, and `knolo.criterion.v1` custom records. Managed completion now requires parent checks or an explicit waiver, and host denial still wins.
+- Exported `attachJsonlLineReader` from `@knolo/agent`. Callers that omit the new byte-limit options keep the previous RPC framing behavior.
 - Added the `markdown.showLinkUrls` setting ("Show link URLs" in `/settings`) to print link targets next to clickable links
 - Added `ModelRuntime.dispose()`, which stops a model runtime's catalog refreshes and auth resolution and resolves when its credential writes in progress have finished. `AgentSessionRuntime` calls it on a model runtime that a session replacement retires; a factory that gives every session the same model runtime keeps it usable, and must not return a retired one again ([#11692](https://github.com/HiveForensics-AI/Knolo-Agents/issues/11692))
 - Added decision and image models to `models.json`: entries declare them with `"type": "classifier"` or `"type": "image"` and their own `api`, on any provider. Every built-in decision and image API serves providers without an implementation of their own, as the chat APIs do; a provider's own implementation still wins. An entry on a built-in API of another model type is rejected instead of becoming a broken model. Older knolo versions ignore `type` and add such an entry as a chat model ([#12140](https://github.com/HiveForensics-AI/Knolo-Agents/issues/12140))
@@ -27,6 +31,10 @@
 
 ### Fixed
 
+- Managed subagent delivery now includes findings and blockers, `collect_subagents` returns those reports, and collecting one task no longer retires the others. `--subagents` keeps global subagent limits. Default interactive runs no longer show request and tool counters unless limits are configured.
+- `session.completeGoal()` and `session.canCompleteManagedWork()` are async and recheck the current workspace digest before completing managed work.
+- Required managed review starts again after the workspace digest changes, including when no parent check is registered.
+- Managed session restore keeps cancelled ready children, registered parent checks, and attempts with a full evidence set. Child retries reserve the parent model budget.
 - Fixed the thinking level selectors showing token budgets (`high` as ~16k tokens, `xhigh` as ~32k) that most models do not use: adaptive Claude, GPT-5 and Gemini 3 models take an effort level, and budget-based models send 16k tokens for `xhigh` too. The selectors now describe the levels without token counts
 - Fixed the chat giving no sign that earlier messages are gone after a compaction while the session is open: the redrawn chat started at the first kept message, with the summary further down. The top of the chat now shows a box saying the earlier messages were compacted into the summary below and that `/tree` shows the full history. A reopened session already starts with the summary and shows no box
 - Fixed the `powershell` and `bash` tools on Windows looking their shell up before every command, which started `where.exe` (and for Git outside `Program Files` also `git var`) and blocked knolo for ~100 to 250 ms each time: they keep the shell found, including a Store (MSIX) `pwsh.exe`, and look again only once its file is gone (a `pwsh` command took ~456 ms, now ~331 ms). Linux and macOS are unchanged

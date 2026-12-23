@@ -1,6 +1,7 @@
 # Knolo evals
 
-Behavioral evals for Knolo's coding agent, built with `vitest-evals`.
+Behavioral evals for Knolo Agent, built with `vitest-evals`. Default `pnpm test`
+does not run these evals. Paid live evaluation stays opt-in.
 
 ## File conventions
 
@@ -41,7 +42,13 @@ Long-horizon coding task, kept out of default `pnpm test` and out of `eval:host`
 KNOLO_PROVIDER=openai-codex KNOLO_MODEL=gpt-5.6-sol npm run eval:long-horizon -w packages/evals
 ```
 
-That eval seeds a small workspace, sends more than one prompt, and checks that the agent edits the fixture and reports the result. It needs `KNOLO_PROVIDER` and `KNOLO_MODEL`.
+Long-task subagent baseline, also kept out of default `pnpm test` and out of `eval:host`:
+
+```bash
+KNOLO_PROVIDER=openai-codex KNOLO_MODEL=gpt-5.6-sol npm run eval:long-task-subagents -w packages/evals
+```
+
+That eval seeds a small workspace and asks one selector question. The 24-task A–F matrix stays opt-in and is not part of ordinary `pnpm test`. It needs `KNOLO_PROVIDER` and `KNOLO_MODEL`.
 
 Documentation audit:
 
@@ -144,3 +151,7 @@ describeEval("Target workflow", { harness, judges: [judge], judgeThreshold: null
 The outer runner owns variants, repetitions, isolation, identity, persistence, and reporting. Eval files should contain only scenario setup, the model task, and deterministic grading.
 
 Use `judgeThreshold: null` for comparative scoring. A low score is data, not an infrastructure failure. Reserve Vitest assertions for broken suite invariants.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

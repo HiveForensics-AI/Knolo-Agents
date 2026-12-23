@@ -315,3 +315,7 @@ schemas that arrive later.
 `test/fixtures/`) and the package's own tests.
 
 The format checks are adapted from TypeBox 1.3.27 (MIT); its license is in `THIRD_PARTY_NOTICES/`.
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE). Format checks adapted from TypeBox 1.3.27 remain MIT; see [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES/typebox-LICENSE).

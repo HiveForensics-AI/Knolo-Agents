@@ -24,9 +24,22 @@ const fixtureScenario = {
 	recordArgv: (outputFile: string) => `record-argv:${outputFile}`,
 	recordInvocation: (outputFile: string) => `record-invocation:${outputFile}`,
 	toolWait: (releaseFile: string) => `tool-wait:${releaseFile}`,
+	twoTextBlocks: "two-text-blocks",
+	olderThenToolOnly: "older-then-tool-only",
+	dollarOutput: "dollar-output",
+	recordTask: (outputFile: string) => `record-task:${outputFile}`,
+	errorThenRetry: "error-then-retry",
+	truncated: "truncated",
+	malformedOnly: "malformed-only",
+	invalidJsonBetween: "invalid-json-between",
+	unterminatedFinal: "unterminated-final",
+	progressOnly: "progress-only",
+	emptyText: "empty-text",
+	utf8Split: "utf8-split",
+	unknownEvent: "unknown-event",
 } as const;
 
-type ChildStatus = "pending" | "running" | "completed" | "failed" | "aborted";
+type ChildStatus = "pending" | "running" | "completed" | "failed" | "aborted" | "incomplete" | "truncated";
 
 interface TestSingleResult {
 	status: ChildStatus;
@@ -659,6 +672,140 @@ describe("subagent example extension", () => {
 
 		it("renders zero-exit model errors as failed chain steps", async () => {
 			expect(renderText(tool, await runFailedChain(fixtureScenario.modelError))).toContain("0/1 steps");
+		});
+	});
+
+	describe("output selection and chain substitution", () => {
+		it("preserves every text block from the latest assistant message", async () => {
+			const result = await executeSubagent(singleTask(fixtureScenario.twoTextBlocks));
+
+			expect(detailsOf(result).results[0].status).toBe("completed");
+			expect(resultText(result)).toContain("summary");
+			expect(resultText(result)).toContain("evidence");
+		});
+
+		it("does not reuse an older answer when the latest assistant has only a tool call", async () => {
+			const result = await executeSubagent(singleTask(fixtureScenario.olderThenToolOnly));
+
+			expect(detailsOf(result).results[0].status).not.toBe("completed");
+			expect(resultText(result)).not.toContain("older answer");
+		});
+
+		it("inserts previous chain output literally when it contains dollar replacement syntax", async () => {
+			const recordedTask = join(tempDir, "chain-dollar-task.txt");
+			const result = await executeSubagent({
+				chain: [
+					{ agent: "worker", task: fixtureScenario.dollarOutput },
+					{ agent: "worker", task: `Check {previous} now ${fixtureScenario.recordTask(recordedTask)}` },
+				],
+				agentScope: "project",
+				confirmProjectAgents: false,
+			});
+
+			expect(detailsOf(result).results).toHaveLength(2);
+			expect(detailsOf(result).results.every((child) => child.status === "completed")).toBe(true);
+			expect(readFileSync(recordedTask, "utf8")).toContain("Check cost $$ and $& now");
+			expect(readFileSync(recordedTask, "utf8")).not.toContain("{previous}");
+		});
+
+		it("stops a chain when a step ends on an unfinished tool call", async () => {
+			const recordedTask = join(tempDir, "chain-incomplete-task.txt");
+			const result = await executeSubagent({
+				chain: [
+					{ agent: "worker", task: fixtureScenario.olderThenToolOnly },
+					{ agent: "worker", task: fixtureScenario.recordTask(recordedTask) },
+				],
+				agentScope: "project",
+				confirmProjectAgents: false,
+			});
+
+			expect(detailsOf(result).results[0].status).not.toBe("completed");
+			expect(detailsOf(result).results.some((child) => child.status === "completed")).toBe(false);
+			expect(existsSync(recordedTask)).toBe(false);
+			expect(resultText(result)).toMatch(/stopped/i);
+			expect(resultText(result)).toMatch(/unrun/i);
+		});
+
+		it("stops a chain when a step is truncated", async () => {
+			const recordedTask = join(tempDir, "chain-truncated-task.txt");
+			const result = await executeSubagent({
+				chain: [
+					{ agent: "worker", task: fixtureScenario.truncated },
+					{ agent: "worker", task: fixtureScenario.recordTask(recordedTask) },
+				],
+				agentScope: "project",
+				confirmProjectAgents: false,
+			});
+
+			expect(detailsOf(result).results[0].status).not.toBe("completed");
+			expect(existsSync(recordedTask)).toBe(false);
+			expect(resultText(result)).toMatch(/unrun/i);
+		});
+
+		it("accepts a successful retry after a model error", async () => {
+			const result = await executeSubagent(singleTask(fixtureScenario.errorThenRetry));
+
+			expect(detailsOf(result).results[0].status).toBe("completed");
+			expect(resultText(result)).toContain("retry succeeded");
+			expect(resultText(result)).not.toContain("assistant evidence");
+		});
+	});
+
+	describe("framing and outcome classification", () => {
+		it("fails a clean exit that emitted only malformed stdout", async () => {
+			const result = await executeSubagent(singleTask(fixtureScenario.malformedOnly));
+
+			expect(detailsOf(result).results[0].status).toBe("failed");
+			expect(resultText(result)).toMatch(/protocol|malformed/i);
+		});
+
+		it("fails when invalid JSON appears between valid records", async () => {
+			const result = await executeSubagent(singleTask(fixtureScenario.invalidJsonBetween));
+
+			expect(detailsOf(result).results[0].status).toBe("failed");
+		});
+
+		it("accepts an unterminated final JSONL line after process close", async () => {
+			const result = await executeSubagent(singleTask(fixtureScenario.unterminatedFinal));
+
+			expect(detailsOf(result).results[0].status).toBe("completed");
+			expect(resultText(result)).toContain("unterminated answer");
+		});
+
+		it("does not treat progress-only stdout as completion", async () => {
+			const result = await executeSubagent(singleTask(fixtureScenario.progressOnly));
+
+			expect(detailsOf(result).results[0].status).not.toBe("completed");
+		});
+
+		it("preserves a UTF-8 character split across stdout chunks", async () => {
+			const result = await executeSubagent(singleTask(fixtureScenario.utf8Split));
+
+			expect(detailsOf(result).results[0].status).toBe("completed");
+			expect(resultText(result)).toContain("a😀b你好é\u2028\u2029");
+		});
+
+		it("ignores unknown valid event types", async () => {
+			const result = await executeSubagent(singleTask(fixtureScenario.unknownEvent));
+
+			expect(detailsOf(result).results[0].status).toBe("completed");
+			expect(resultText(result)).toContain("known answer");
+		});
+
+		it("caps parallel model-facing output to one aggregate budget", async () => {
+			const result = await executeSubagent({
+				tasks: Array.from({ length: 8 }, (_, index) => ({
+					agent: "worker",
+					task: fixtureScenario.large(`parallel-${index}`),
+				})),
+				agentScope: "project",
+				confirmProjectAgents: false,
+			});
+
+			const text = resultText(result);
+			expect(Buffer.byteLength(text, "utf8")).toBeLessThanOrEqual(12 * 1024 + 256);
+			expect(detailsOf(result).results).toHaveLength(8);
+			expect(finalAssistantText(result, 0).length).toBeGreaterThan(50 * 1024);
 		});
 	});
 });

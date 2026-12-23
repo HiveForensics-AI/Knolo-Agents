@@ -83,3 +83,7 @@ lets a new person join. A person sees and ends their own sign-ins; the owners en
 `knolo:target-api` §10 ("Signing in", "The sign-in plugin") and §20 ("A place's Settings": This Knolo); `knolo:names`
 (person, owner, sign-in, invite). Related plugins: `knolo.things` (people, groups, invites, Share), `knolo.chrome` (Your
 settings), `knolo.radius` (sharing through Radius), `knolo.auth` (signing in to outside services, a different thing).
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

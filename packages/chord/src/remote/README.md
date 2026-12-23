@@ -276,3 +276,7 @@ Rules:
 - Costs per hop: a relay decodes the envelope, swaps the origin (one shallow copy) and encodes the envelope, copying
   parts once (never parsing them), one FIFO entry per `bound`/`state`; a provider encodes once per commit per touched
   member, or once per waiting member per freed slot; a consumer adds one `ack` per `bound`/`state` message.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

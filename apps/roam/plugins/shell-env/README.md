@@ -42,3 +42,7 @@ agents or people to call.
 `knolo:target-api` ("The interfaces and their kinds: model providers, models.json", in "7. Interfaces: one contract, many
 kinds": the model providers' key values and the shell environment). Related plugins: `knolo.providers` (its follower; key
 values `"$NAME"` and `"!command"`).
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

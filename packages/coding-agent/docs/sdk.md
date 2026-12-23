@@ -91,7 +91,30 @@ Session events report message updates, tool execution, queues, compaction, retri
 
 `message_end` contains the authoritative completed message. `agent_end` marks the end of one low-level agent run, but automatic recovery or queued work can still follow.
 
-Use `agent_settled` when the host needs to know that Knolo Agent will not continue automatically.
+Use `agent_settled` when the host needs to know that Knolo Agent will not continue automatically. After settlement, `session.getRunSnapshot()` reports the controller-level stop reason even if the last message is a tool result.
+
+## Run limits and interrupted turns
+
+`createAgentSession()` accepts optional `runLimits`, `interruptedTurnRecovery`, and `subagents`. Missing limit fields stay unrestricted. Numeric `runLimits` merge to the strictest supplied ceiling. `interruptedTurnRecovery` stays off unless the host or a global setting enables it; project settings cannot turn recovery writes on. These limits are not a security sandbox. Managed subagents stay off unless the host or a global setting enables them.
+
+Compatibility caveats that stay on by default: `EventStream.result()` rejects an incomplete `end()` that never received a result, and `Agent.prompt()` / `continue()` reject when a subscriber throws.
+
+```typescript
+const { session } = await createAgentSession({
+  runLimits: {
+    maxParallelTools: 4,
+    maxModelRequests: 20,
+    maxToolCalls: 64,
+    maxNestedDepth: 3,
+    maxDurationMs: 300_000,
+  },
+  interruptedTurnRecovery: true,
+});
+```
+
+When recovery is enabled, inspect an incomplete tool tail with `session.inspectInterruptedTurn()` and repair it with `session.resolveInterruptedTurn({ expectedLeafId, assistantEntryId, action: "mark_interrupted" })`. A missing result means the external effect is unknown. Recovery never reruns the tool.
+
+See the checked examples for [run limits](../examples/sdk/15-run-limits.ts), [interrupted-turn recovery](../examples/sdk/16-interrupted-turn.ts), and [managed subagents](../examples/sdk/17-managed-subagents.ts).
 
 ## Configuring a session
 
@@ -104,6 +127,8 @@ Each boundary can be supplied explicitly:
 - `sessionManager` supplies persistent or in-memory conversation history.
 - `resourceLoader` supplies extensions, skills, prompt templates, themes, and context files.
 - `tools`, `noTools`, `excludeTools`, and `customTools` control the active tool set.
+- `runLimits` and `interruptedTurnRecovery` control per-run ceilings and opt-in recovery writes.
+- `subagents` enables managed read-only scouts and reviewers. `hostSubagents: { enabled: false }` denies managed work even if settings or `subagents` enable it. `session.getSubagentStatus()` and `session.cancelSubagent(taskId, attempt)` query and cancel that work. `session.runCriterionCheck()`, `session.waiveCriterion()`, `session.canCompleteManagedWork()`, and `session.completeGoal()` record parent verification. `canCompleteManagedWork()` and `completeGoal()` are async and recheck the current workspace digest.
 
 Use `DefaultResourceLoader` when you want standard discovery with selected overrides. Supply a custom `ResourceLoader` when the host owns resource storage and discovery completely.
 
@@ -135,6 +160,9 @@ See the focused examples for [models](../examples/sdk/02-custom-model.ts), [tool
 | [Full control](../examples/sdk/12-full-control.ts) | Replace default discovery and state services |
 | [Session runtime](../examples/sdk/13-session-runtime.ts) | Replace the active session safely |
 | [Codemode and MCP](../examples/sdk/14-codemode-mcp.ts) | Add the `codemode`, `tool_search`, and MCP extensions |
+| [Run limits](../examples/sdk/15-run-limits.ts) | Set optional per-run ceilings |
+| [Interrupted-turn recovery](../examples/sdk/16-interrupted-turn.ts) | Inspect and repair an interrupted tool turn |
+| [Managed subagents](../examples/sdk/17-managed-subagents.ts) | Enable managed subagents or deny them from the host |
 
 <a id="exports"></a>
 

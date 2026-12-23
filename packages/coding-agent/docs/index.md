@@ -1,6 +1,6 @@
 # Knolo Agent
 
-Knolo Agent is an extensible AI agent that works from your terminal. Give it a goal and a working folder, and it can inspect files, run commands, edit content, and work through multi-step tasks.
+Knolo Agent is an extensible AI agent that works from your terminal. Give it a goal and a working folder, and it can inspect files, run commands, edit content, and work through multi-step tasks. Configuration lives in `.knolo-agent`. The CLI is `knolo-agent`.
 
 Use Knolo Agent for software development, research notes, writing projects, data files, or hobby work. You can use Knolo Agent as is, prompt it to adapt itself to your workflow, or build other applications powered by Knolo Agent using the SDK.
 

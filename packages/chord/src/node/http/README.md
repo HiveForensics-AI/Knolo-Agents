@@ -180,3 +180,7 @@ request shape for both), `router.ts` (the registry `Http` and its `compose`), `a
 `cookies.ts` (`cookie`, `readCookie`), `request.ts` (`HttpRequest`, bodies, `HttpFailure`), `response.ts` (descriptions
 as answers: ranges, attachments, pulled bodies), `file.ts` (`fileResponse`), `upgrades.ts` (links and plugin sockets:
 kept, revoked, heartbeat, closed).
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

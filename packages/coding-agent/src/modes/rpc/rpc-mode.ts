@@ -19,6 +19,7 @@ import type {
 	ExtensionWidgetOptions,
 	WorkingIndicatorOptions,
 } from "../../core/extensions/index.ts";
+import { InterruptedTurnError } from "../../core/interrupted-turn.ts";
 import {
 	flushRawStdout,
 	takeOverStdout,
@@ -73,8 +74,15 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 		return { id, type: "response", command, success: true, data } as RpcResponse;
 	};
 
-	const error = (id: string | undefined, command: string, message: string): RpcResponse => {
-		return { id, type: "response", command, success: false, error: message };
+	const error = (
+		id: string | undefined,
+		command: string,
+		message: string,
+		code?: "disabled" | "busy" | "stale" | "ambiguous" | "idle_required" | "unknown",
+	): RpcResponse => {
+		return code
+			? { id, type: "response", command, success: false, error: message, code }
+			: { id, type: "response", command, success: false, error: message };
 	};
 
 	// Pending extension UI requests waiting for response
@@ -327,7 +335,8 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 		unsubscribe?.();
 		unsubscribeBackpressure?.();
 		unsubscribe = session.subscribe((event) => {
-			output(toJsonEvent(event));
+			const run = session.getRunLimits() ? session.getRunSnapshot() : undefined;
+			output(toJsonEvent(event, run ? { run } : undefined));
 			if (event.type === "agent_settled") {
 				checkShutdownRequested();
 			}
@@ -479,6 +488,53 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 					pendingMessageCount: session.pendingMessageCount,
 				};
 				return success(id, "get_state", state);
+			}
+
+			case "get_run_status": {
+				return success(id, "get_run_status", { run: session.getRunSnapshot() ?? null });
+			}
+
+			case "get_subagent_status": {
+				return success(id, "get_subagent_status", { tasks: session.getSubagentStatus() });
+			}
+
+			case "cancel_subagent": {
+				try {
+					return success(id, "cancel_subagent", session.cancelSubagent(command.taskId, command.attempt));
+				} catch (caught) {
+					const code =
+						caught instanceof Error && "code" in caught
+							? (caught.code as "disabled" | "stale" | "unknown")
+							: undefined;
+					return error(
+						id,
+						"cancel_subagent",
+						caught instanceof Error ? caught.message : "cancel_subagent failed",
+						code === "disabled" || code === "stale" || code === "unknown" ? code : undefined,
+					);
+				}
+			}
+
+			case "inspect_interrupted_turn": {
+				return success(id, "inspect_interrupted_turn", session.inspectInterruptedTurn());
+			}
+
+			case "resolve_interrupted_turn": {
+				try {
+					const inspection = await session.resolveInterruptedTurn({
+						expectedLeafId: command.expectedLeafId,
+						assistantEntryId: command.assistantEntryId,
+						action: command.action,
+					});
+					return success(id, "resolve_interrupted_turn", inspection);
+				} catch (caught) {
+					if (caught instanceof InterruptedTurnError) {
+						const code =
+							caught.code === "clean" ? undefined : caught.code === "idle_required" ? "busy" : caught.code;
+						return error(id, "resolve_interrupted_turn", caught.message, code);
+					}
+					throw caught;
+				}
 			}
 
 			// =================================================================

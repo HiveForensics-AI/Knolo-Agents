@@ -1194,4 +1194,4 @@ Benchmarks: `npm run bench:storage`, `npm run bench:storage:memory`, `npm run be
 
 ## License
 
-Apache-2.0
+Apache-2.0. See [LICENSE](LICENSE).

@@ -32,3 +32,7 @@ Nothing here for agents or people to call; this doc says when a session's worker
 
 `knolo:target-api` ("Plugins": the base's required plugins, `knolo.runner` among them), `knolo:sessions` ("Reaching the
 worker"). Related plugins: `knolo.sessions` (the session workspace), `knolo.control` (applies, the Plugins page).
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

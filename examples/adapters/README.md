@@ -38,3 +38,7 @@ KNOLO_VENDOR_SMOKE=grok-build XAI_API_KEY=... node examples/adapters/grok-build/
 KNOLO_VENDOR_SMOKE=grok XAI_API_KEY=... node examples/adapters/grok/run.mjs
 KNOLO_VENDOR_SMOKE=openclaw OPENCLAW_URL=https://... node examples/adapters/openclaw/run.mjs
 ```
+
+## License
+
+Apache-2.0. See the repository [LICENSE](../../LICENSE).

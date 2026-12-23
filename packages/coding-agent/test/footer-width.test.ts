@@ -125,6 +125,24 @@ describe("FooterComponent width handling", () => {
 		initTheme(undefined, false);
 	});
 
+	it("omits run counts unless limits are configured", () => {
+		const session = createSession({ sessionName: "demo" });
+		session.getRunSnapshot = () => ({
+			runId: "run-1",
+			state: "running",
+			modelRequests: 2,
+			toolCalls: 3,
+			nestedCalls: 0,
+			deniedCalls: 0,
+			activeTopLevel: 0,
+			peakTopLevel: 0,
+			elapsedMs: 10,
+		});
+		session.getRunLimits = () => undefined;
+		const footer = new FooterComponent(session, createFooterData(1));
+		expect(stripAnsi(footer.render(120)[1])).not.toMatch(/req /);
+	});
+
 	it("keeps all lines within width for wide session names", () => {
 		const width = 93;
 		const session = createSession({ sessionName: "한글".repeat(30) });

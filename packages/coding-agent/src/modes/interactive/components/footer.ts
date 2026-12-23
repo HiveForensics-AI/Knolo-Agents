@@ -210,6 +210,28 @@ export class FooterComponent implements Component {
 			statsParts.push(`${theme.fg("dim", "•")} ${theme.bold(theme.fg("warning", "xp"))}`);
 		}
 
+		const subagents = this.session.getSubagentStatus?.() ?? [];
+		if (subagents.length > 0) {
+			const running = subagents.filter((task) => task.state === "running" || task.state === "queued").length;
+			const blocked = subagents.filter((task) => task.state === "failed" || task.state === "cancelled").length;
+			const elapsed = Math.max(0, ...subagents.map((task) => task.elapsedMs));
+			statsParts.push(`sub ${running}/${subagents.length} ${Math.round(elapsed / 1000)}s`);
+			if (blocked > 0) statsParts.push(`blocked ${blocked}`);
+		}
+
+		const run = this.session.getRunSnapshot?.();
+		const limits = this.session.getRunLimits?.();
+		if (run?.state === "draining") {
+			statsParts.push(`Stopping — waiting for ${run.activeTopLevel} tools`);
+		} else if (run && limits) {
+			const requestCount = limits?.maxModelRequests
+				? `${run.modelRequests}/${limits.maxModelRequests}`
+				: String(run.modelRequests);
+			const toolCount =
+				limits?.maxToolCalls !== undefined ? `${run.toolCalls}/${limits.maxToolCalls}` : String(run.toolCalls);
+			statsParts.push(`req ${requestCount} tools ${toolCount}`);
+		}
+
 		let statsLeft = statsParts.join(" ");
 
 		// Add model name on the right side, plus thinking level if model supports it

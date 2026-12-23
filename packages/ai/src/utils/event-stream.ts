@@ -22,69 +22,155 @@ class FifoQueue<T> {
 	}
 }
 
+type StreamState = "open" | "completed" | "failed";
+
+type StreamOutcome<R> = { kind: "ok"; value: R } | { kind: "err"; error: unknown };
+
+type StreamWaiter<T> = {
+	resolve: (value: IteratorResult<T>) => void;
+	reject: (error: unknown) => void;
+};
+
+/** Thrown by `result()` when a stream ends without a terminal event or an explicit result. */
+export class EventStreamMissingResultError extends Error {
+	constructor() {
+		super("Event stream ended without a result");
+		this.name = "EventStreamMissingResultError";
+	}
+}
+
 // Generic event stream class for async iteration
 export class EventStream<T, R = T> implements AsyncIterable<T> {
 	private queue = new FifoQueue<T>();
-	private waiting = new FifoQueue<(value: IteratorResult<T>) => void>();
+	private waiting = new FifoQueue<StreamWaiter<T>>();
 	protected done = false;
-	private finalResultPromise: Promise<R>;
-	private resolveFinalResult!: (result: R) => void;
+	private state: StreamState = "open";
+	private outcome: StreamOutcome<R> | undefined;
+	private endedWithoutResult = false;
+	private outcomePromise: Promise<StreamOutcome<R>>;
+	private resolveOutcome!: (outcome: StreamOutcome<R>) => void;
 	private isComplete: (event: T) => boolean;
 	private extractResult: (event: T) => R;
 
 	constructor(isComplete: (event: T) => boolean, extractResult: (event: T) => R) {
 		this.isComplete = isComplete;
 		this.extractResult = extractResult;
-		this.finalResultPromise = new Promise((resolve) => {
-			this.resolveFinalResult = resolve;
+		this.outcomePromise = new Promise((resolve) => {
+			this.resolveOutcome = resolve;
 		});
 	}
 
 	push(event: T): void {
 		if (this.done) return;
 
+		let terminal = false;
 		if (this.isComplete(event)) {
-			this.done = true;
-			this.resolveFinalResult(this.extractResult(event));
+			try {
+				this.completeOk(this.extractResult(event));
+				terminal = true;
+			} catch (error) {
+				this.deliver(event);
+				this.fail(error);
+				return;
+			}
 		}
 
-		// Deliver to waiting consumer or queue it
-		const waiter = this.waiting.dequeue();
-		if (waiter) {
-			waiter({ value: event, done: false });
-		} else {
-			this.queue.enqueue(event);
-		}
+		this.deliver(event);
+		if (terminal) this.completeWaitingIterators();
+	}
+
+	/**
+	 * Fail the stream with `error`. Buffered events remain readable; the next pull
+	 * after those events rejects with the same reason. `undefined` is preserved.
+	 */
+	fail(error: unknown): void {
+		if (this.state === "completed" || this.state === "failed") return;
+		if (this.endedWithoutResult && this.state === "open") return;
+		this.state = "failed";
+		this.done = true;
+		this.settle({ kind: "err", error });
+		this.rejectWaitingIterators(error);
 	}
 
 	end(result?: R): void {
-		this.done = true;
+		if (this.state === "failed") return;
 		if (result !== undefined) {
-			this.resolveFinalResult(result);
+			this.completeOk(result);
+		} else if (this.state === "open") {
+			this.done = true;
+			this.endedWithoutResult = true;
+		} else {
+			this.done = true;
 		}
-		// Notify all waiting consumers that we're done
-		while (this.waiting.length > 0) {
-			const waiter = this.waiting.dequeue()!;
-			waiter({ value: undefined as any, done: true });
-		}
+		this.completeWaitingIterators();
 	}
 
 	async *[Symbol.asyncIterator](): AsyncIterator<T> {
 		while (true) {
 			if (this.queue.length > 0) {
 				yield this.queue.dequeue()!;
-			} else if (this.done) {
-				return;
-			} else {
-				const result = await new Promise<IteratorResult<T>>((resolve) => this.waiting.enqueue(resolve));
-				if (result.done) return;
-				yield result.value;
+				continue;
 			}
+			if (this.state === "failed") {
+				throw this.outcome?.kind === "err" ? this.outcome.error : undefined;
+			}
+			if (this.done) {
+				return;
+			}
+			const result = await new Promise<IteratorResult<T>>((resolve, reject) => {
+				this.waiting.enqueue({ resolve, reject });
+			});
+			if (result.done) return;
+			yield result.value;
 		}
 	}
 
 	result(): Promise<R> {
-		return this.finalResultPromise;
+		if (!this.outcome && this.endedWithoutResult && this.state !== "failed") {
+			this.state = "failed";
+			this.settle({ kind: "err", error: new EventStreamMissingResultError() });
+		}
+		return this.outcomePromise.then((outcome) => {
+			if (outcome.kind === "ok") return outcome.value;
+			throw outcome.error;
+		});
+	}
+
+	private completeOk(result: R): void {
+		if (this.state === "completed" || this.state === "failed") return;
+		this.state = "completed";
+		this.done = true;
+		this.endedWithoutResult = false;
+		this.settle({ kind: "ok", value: result });
+	}
+
+	private settle(outcome: StreamOutcome<R>): void {
+		if (this.outcome) return;
+		this.outcome = outcome;
+		this.resolveOutcome(outcome);
+	}
+
+	private deliver(event: T): void {
+		const waiter = this.waiting.dequeue();
+		if (waiter) {
+			waiter.resolve({ value: event, done: false });
+		} else {
+			this.queue.enqueue(event);
+		}
+	}
+
+	private completeWaitingIterators(): void {
+		while (this.waiting.length > 0) {
+			const waiter = this.waiting.dequeue()!;
+			waiter.resolve({ value: undefined as never, done: true });
+		}
+	}
+
+	private rejectWaitingIterators(error: unknown): void {
+		while (this.waiting.length > 0) {
+			const waiter = this.waiting.dequeue()!;
+			waiter.reject(error);
+		}
 	}
 }
 

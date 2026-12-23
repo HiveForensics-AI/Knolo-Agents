@@ -9,6 +9,8 @@ A self-hosted Knolo Durable UI built from independent [Chord](../../packages/cho
 shell control on that server and its workers; this is not server-side filesystem isolation. Downloaded TUI facets run in a
 locked-down worker on the visitor's machine.
 
+p2 is experimental. Knolo Agent is the supported terminal harness, and Knolo Roam is the supported per-person server.
+
 ## Run
 
 Requires Node 22.19+ and the monorepo's installed dependencies and model data. From the repository root:
@@ -379,3 +381,7 @@ Tests use fake providers, temporary data/workspaces and port 0. Browser tests us
 skip when their prerequisites are unavailable. On Android (Termux) browser tests are skipped unless `P2_BROWSER_TESTS=1`:
 Chromium's processes plus a test's p2 server and workers exceed Android's limit of 32 child processes, and its phantom
 process killer then kills processes, the running p2 included. `P2_BROWSER_TESTS=0` skips them elsewhere too. No real provider logins or paid requests are needed.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](../../LICENSE).

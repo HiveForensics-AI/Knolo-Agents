@@ -70,3 +70,7 @@ and checks is later work.
 
 `knolo:target-api` ("15. Secrets: the vault"). Related: `knolo.backup` (backups and restore),
 `knolo.providers`, `knolo.mcp`, `knolo.radius` (the things whose credentials live here).
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

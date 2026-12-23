@@ -111,3 +111,7 @@ In the widget's script:
 `knolo:target-api` section "HTML widgets: what the agents make for a person" (state, presence, open frames, `run`,
 `knolo.send` and errors in full); `knolo:harness` (a kind's tools). Related: `knolo.markdown-documents` (text a person keeps),
 `knolo.canvas` (a board to sketch on), `knolo.mentions`.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

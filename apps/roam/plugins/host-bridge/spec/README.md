@@ -140,3 +140,7 @@ itself out by the values and showing them in `[data-stand-in-values]`), `stand-i
 `conformance.json` (`conformance.ts`'s cases: how each side takes each message, the route keys, and traces of the
 host's and the apps' window's rules, which `reference-host.ts` and `reference-window.ts` follow). `fixture/build.ts`
 builds them, and the plugin's `signed-out.generated.ts`, from the page side's code; all are committed.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

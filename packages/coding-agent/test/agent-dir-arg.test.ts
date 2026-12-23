@@ -106,6 +106,14 @@ describe("applyAgentDirArg", () => {
 		expect(process.env[ENV_AGENT_DIR]).toBeUndefined();
 	});
 
+	it("leaves run-limit flags for parseArgs after stripping --agent-dir", () => {
+		expect(applyAgentDirArg(["--agent-dir", "/tmp/agent", "--max-model-requests", "2", "-p", "hi"])).toEqual({
+			kind: "ok",
+			args: ["--max-model-requests", "2", "-p", "hi"],
+			agentDir: "/tmp/agent",
+		});
+	});
+
 	it("reports a missing directory", () => {
 		expect(applyAgentDirArg(["--agent-dir"])).toEqual({
 			kind: "error",

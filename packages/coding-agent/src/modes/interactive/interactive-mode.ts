@@ -7,7 +7,7 @@ import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import type { AgentMessage, ThinkingLevel } from "@knolo/agent-core";
+import type { AgentMessage, RunLimits, ThinkingLevel } from "@knolo/agent-core";
 import type { AuthEvent, AuthPrompt } from "@knolo/ai";
 import {
 	type AssistantMessage,
@@ -102,6 +102,7 @@ import type {
 } from "../../core/extensions/index.ts";
 import { FooterDataProvider, type ReadonlyFooterDataProvider } from "../../core/footer-data-provider.ts";
 import { configureHttpDispatcher, formatHttpIdleTimeoutMs } from "../../core/http-dispatcher.ts";
+import { InterruptedTurnError } from "../../core/interrupted-turn.ts";
 import { type AppKeybinding, KeybindingsManager } from "../../core/keybindings.ts";
 import { createCompactionSummaryMessage, createCustomMessage } from "../../core/messages.ts";
 import {
@@ -238,6 +239,16 @@ interface ActiveEditor extends EditorComponent {
 interface WorkingStatusEditor extends EditorComponent {
 	readonly embedWorkingStatus: boolean;
 	setWorkingStatusIndicator(indicator: StatusIndicator | undefined): void;
+}
+
+function formatRunLimits(limits: RunLimits): string {
+	const parts: string[] = [];
+	if (limits.maxParallelTools !== undefined) parts.push(`parallel ${limits.maxParallelTools}`);
+	if (limits.maxModelRequests !== undefined) parts.push(`requests ${limits.maxModelRequests}`);
+	if (limits.maxToolCalls !== undefined) parts.push(`tools ${limits.maxToolCalls}`);
+	if (limits.maxNestedDepth !== undefined) parts.push(`depth ${limits.maxNestedDepth}`);
+	if (limits.maxDurationMs !== undefined) parts.push(`${limits.maxDurationMs}ms`);
+	return parts.join(", ");
 }
 
 function isEmbeddedStatus(editor: EditorComponent): editor is WorkingStatusEditor {
@@ -1383,6 +1394,8 @@ export class InteractiveMode {
 			this.showWarning(modelFallbackMessage);
 		}
 
+		const interruptedTurnBlocksStartup = await this.promptInterruptedTurnIfNeeded();
+
 		const crash = takeUnnotifiedCrash();
 		if (crash) {
 			const when = new Date(crash.timestamp).toLocaleString();
@@ -1396,7 +1409,9 @@ export class InteractiveMode {
 		void this.maybeWarnAboutAnthropicSubscriptionAuth();
 
 		// Process initial messages
-		if (initialMessage) {
+		if (interruptedTurnBlocksStartup && (initialMessage || initialMessages?.length)) {
+			this.showError("Resolve the interrupted tool turn before sending another model request");
+		} else if (initialMessage) {
 			try {
 				await this.session.prompt(initialMessage, { images: initialImages });
 			} catch (error: unknown) {
@@ -1405,7 +1420,7 @@ export class InteractiveMode {
 			}
 		}
 
-		if (initialMessages) {
+		if (!interruptedTurnBlocksStartup && initialMessages) {
 			for (const message of initialMessages) {
 				try {
 					await this.session.prompt(message);
@@ -2361,6 +2376,7 @@ export class InteractiveMode {
 		await this.updateAvailableProviderCount();
 		this.updateEditorBorderColor();
 		this.updateTerminalTitle();
+		await this.promptInterruptedTurnIfNeeded();
 	}
 
 	private async handleFatalRuntimeError(prefix: string, error: unknown): Promise<never> {
@@ -7116,6 +7132,56 @@ export class InteractiveMode {
 		this.ui.requestRender();
 	}
 
+	private async promptInterruptedTurnIfNeeded(): Promise<boolean> {
+		if (!this.session.isInterruptedTurnRecoveryEnabled()) return false;
+		const inspection = this.session.inspectInterruptedTurn();
+		if (inspection.status === "clean") return false;
+
+		const callLines = inspection.calls
+			.map((call) => `${call.toolName} (${call.toolCallId}): ${call.status}`)
+			.join("\n");
+		this.chatContainer.addChild(new Spacer(1));
+		this.chatContainer.addChild(
+			new ThemedText(
+				() =>
+					`${theme.bold("Interrupted tool turn")}\n${theme.fg("dim", `Status: ${inspection.status}`)}\n${callLines || theme.fg("dim", "No tool-call details")}`,
+				1,
+				0,
+			),
+		);
+		this.ui.requestRender();
+
+		const options = ["Inspect"];
+		if (inspection.status === "incomplete_tail" && this.session.isInterruptedTurnRecoveryEnabled()) {
+			options.push("Mark interrupted");
+		}
+		options.push("Fork");
+		const choice = await this.showExtensionSelector("Interrupted tool turn", options);
+		if (choice === "Mark interrupted" && inspection.assistantEntryId) {
+			try {
+				await this.session.resolveInterruptedTurn({
+					expectedLeafId: inspection.leafId,
+					assistantEntryId: inspection.assistantEntryId,
+					action: "mark_interrupted",
+				});
+				this.showStatus("Marked interrupted tool results");
+			} catch (error: unknown) {
+				const message =
+					error instanceof InterruptedTurnError
+						? error.message
+						: error instanceof Error
+							? error.message
+							: String(error);
+				this.showError(message);
+			}
+			return this.session.inspectInterruptedTurn().status !== "clean";
+		}
+		if (choice === "Fork") {
+			this.showUserMessageSelector();
+		}
+		return this.session.inspectInterruptedTurn().status !== "clean";
+	}
+
 	private handleSessionCommand(): void {
 		const stats = this.session.getSessionStats();
 		const sessionName = this.sessionManager.getSessionName();
@@ -7144,6 +7210,23 @@ export class InteractiveMode {
 			info += `${theme.fg("dim", "User:")} ${stats.userMessages}\n`;
 			info += `${theme.fg("dim", "Assistant:")} ${stats.assistantMessages}\n`;
 			info += `${theme.fg("dim", "Tools:")} ${stats.toolCalls} calls, ${stats.toolResults} results\n\n`;
+			const run = this.session.getRunSnapshot();
+			const limits = this.session.getRunLimits();
+			if (limits) {
+				info += `${theme.bold("Run")}\n`;
+				if (limits) {
+					info += `${theme.fg("dim", "Limits:")} ${formatRunLimits(limits)}\n`;
+				}
+				if (run) {
+					info += `${theme.fg("dim", "State:")} ${run.state}${run.stop ? ` (${run.stop})` : ""}\n`;
+					info += `${theme.fg("dim", "Requests:")} ${run.modelRequests}\n`;
+					info += `${theme.fg("dim", "Tool calls:")} ${run.toolCalls} (${run.nestedCalls} nested)\n`;
+					if (run.state === "draining") {
+						info += `${theme.fg("dim", "Drain:")} Stopping — waiting for ${run.activeTopLevel} tools\n`;
+					}
+				}
+				info += "\n";
+			}
 			info += `${theme.bold("Tokens")}\n`;
 			// "Input" is the full prompt volume. With cache activity, split it into
 			// cached (served from cache) vs uncached (everything else) - the only

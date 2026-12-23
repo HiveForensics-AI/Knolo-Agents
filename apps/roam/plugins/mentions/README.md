@@ -80,3 +80,7 @@ The page-side extension points of this plugin and every other, with code: `knolo
 
 `knolo:target-api` ("Mentions", "Mentions on the page"), `knolo:recipes` ("I want my kind to be mentionable"); related
 plugins: `knolo.transcript` (the composer), `knolo.sessions`, `knolo.files`, `knolo.providers`, `knolo.prompt`, `knolo.environments`.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

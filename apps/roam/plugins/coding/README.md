@@ -129,3 +129,7 @@ The page-side extension points of this plugin and every other, with code: `knolo
 conversation from the Inbox", "The rail's extension points"), `knolo:target-api` ("20. Writing an app: the coding app",
 "8. Workspaces and their workspace kinds"), `knolo:sessions`. Related plugins: `knolo.sessions` (sessions, session
 defaults), `knolo.layout` (the pane grid), `knolo.transcript`, `knolo.files`, `knolo.terminals`, `knolo.search`.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

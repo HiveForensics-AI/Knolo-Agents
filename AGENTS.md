@@ -1,7 +1,7 @@
 # Knolo Agents contributor guide
 
 Knolo Agents is a Rust and TypeScript workspace. Runtime contracts for Spawn
-belong in Rust and `@knolo/agents`. The terminal coding agent and its libraries
+belong in Rust and `@knolo/agents`. The autonomous agent harness and its libraries
 live in the `@knolo/*` harness packages. Knolo Roam lives in `apps/roam`, and
 p2 lives in `apps/p2`. Keep the repository explicit and independently usable.
 

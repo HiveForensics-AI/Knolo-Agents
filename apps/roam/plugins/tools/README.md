@@ -94,3 +94,7 @@ check` reports each value and the lock.
 `knolo:plugins` ("2. A kind: `<plugin>Plugin.thing`", its `override`), `knolo:apps` ("Settings screens", a quiet place).
 Related: `knolo.model-tools` (the same switches over image and classifier models), `knolo.environments` (the machines and
 folders the tools act on), `knolo.terminals`.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

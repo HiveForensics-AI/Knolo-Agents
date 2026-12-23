@@ -40,7 +40,7 @@ public sealed class LocalKnoloChannelTests
 			"knolo-roam-07cfefcaa1872994792c79a2a81dff34",
 			LocalKnoloChannel.PipeName(@"c:\users\ann\appdata\local\knolo\knolos\DEFAULT"));
 		Assert.AreEqual(
-			"94463ca6f8b6f20b1276af294b43b048027b198b48917df0b3b34785e7febc52",
+			"7f65df4984f03976bbf969fd808f97d29e510fa962aca4e69180dd02bd5cf8b5",
 			LocalKnoloChannel.ProofOf(new string('a', 64), "00112233445566778899aabbccddeeff"));
 	}
 

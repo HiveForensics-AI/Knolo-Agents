@@ -671,6 +671,97 @@
         }
       }
     },
+    "runLimits": {
+      "type": "object",
+      "properties": {
+        "maxParallelTools": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991,
+          "description": "Maximum concurrent top-level tool bodies. Omit for unbounded execution."
+        },
+        "maxModelRequests": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991,
+          "description": "Maximum conversational model requests in one logical run."
+        },
+        "maxToolCalls": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Maximum admitted tool calls in one logical run. Zero refuses every tool call."
+        },
+        "maxNestedDepth": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Maximum nested tool depth. Zero allows only model-issued tools."
+        },
+        "maxDurationMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991,
+          "description": "Maximum logical-run duration in milliseconds."
+        }
+      }
+    },
+    "interruptedTurnRecovery": {
+      "type": "boolean",
+      "description": "Opt in to interrupted-turn recovery writes. Global setting or host option only; project settings cannot enable it."
+    },
+    "subagents": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "maxActive": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "maxQueued": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "maxAttempts": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "maxChildTurns": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "childTimeoutMs": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "review": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "off"
+                },
+                {
+                  "type": "string",
+                  "const": "on-risk"
+                },
+                {
+                  "type": "string",
+                  "const": "required"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "description": "Opt in to managed read-only subagents. Default off. Global setting or host option only; project settings cannot enable it."
+    },
     "sessionDir": {
       "type": "string",
       "description": "Custom session storage directory, in the same format as the --session-dir CLI flag."

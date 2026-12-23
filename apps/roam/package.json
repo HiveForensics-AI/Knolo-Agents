@@ -1,7 +1,8 @@
 {
 	"name": "@knolo/roam",
-	"version": "1.10.0",
+	"version": "1.11.0",
 	"description": "Knolo Roam: one Knolo per person (the server, its command `knolo-roam`, and the API plugins import)",
+	"license": "Apache-2.0",
 	"type": "module",
 	"repository": {
 		"type": "git",
@@ -103,7 +104,8 @@
 		"docs/things.md",
 		"docs/sessions.md",
 		"docs/target-api.md",
-		"docs/recipes"
+		"docs/recipes",
+		"LICENSE"
 	],
 	"scripts": {
 		"build": "node --disable-warning=ExperimentalWarning scripts/build-release.ts",
@@ -135,20 +137,20 @@
 		"@codemirror/language": "6.13.1",
 		"@codemirror/state": "6.7.6",
 		"@codemirror/view": "6.44.3",
-		"@knolo/chord": "1.10.0",
+		"@knolo/chord": "1.11.0",
 		"@knolo/design-tokens": "0.2.3",
 		"@knolo/code-themes": "0.1.1",
 		"@knolo/fonts": "0.3.0",
 		"@knolo/icons": "0.1.0",
 		"@knolo/markdown": "0.3.0",
 		"@knolo/ui": "0.3.0",
-		"@knolo/ai": "1.10.0",
-		"@knolo/codemode": "1.10.0",
-		"@knolo/durable": "1.10.0",
-		"@knolo/env": "1.10.0",
+		"@knolo/ai": "1.11.0",
+		"@knolo/codemode": "1.11.0",
+		"@knolo/durable": "1.11.0",
+		"@knolo/env": "1.11.0",
 		"@knolo/images": "0.1.1",
-		"@knolo/mcp-client": "1.10.0",
-		"@knolo/schema": "1.10.0",
+		"@knolo/mcp-client": "1.11.0",
+		"@knolo/schema": "1.11.0",
 		"@lezer/highlight": "1.2.5",
 		"@types/react": "19.2.14",
 		"@types/react-dom": "19.2.3",
@@ -181,8 +183,8 @@
 		}
 	},
 	"devDependencies": {
-		"@knolo/roam": "1.10.0",
-		"@knolo/telemetry": "1.10.0",
+		"@knolo/roam": "1.11.0",
+		"@knolo/telemetry": "1.11.0",
 		"@testing-library/dom": "10.4.2",
 		"@testing-library/user-event": "14.6.14",
 		"@types/jsdom": "30.0.0",

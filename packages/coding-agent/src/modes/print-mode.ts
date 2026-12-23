@@ -9,6 +9,7 @@
 import type { AssistantMessage, ImageContent } from "@knolo/ai";
 import type { AgentSessionRuntime } from "../core/agent-session-runtime.ts";
 import { flushRawStdout, waitForRawStdoutBackpressure, writeRawStdout } from "../core/output-guard.ts";
+import { isRunLimitStop } from "../core/run-limits.ts";
 import { killTrackedDetachedChildren } from "../utils/shell.ts";
 import { writeDiagnosticsToStderr } from "./diagnostics-stderr.ts";
 import { toJsonEvent } from "./json-event.ts";
@@ -84,7 +85,8 @@ export async function runPrintMode(runtimeHost: AgentSessionRuntime, options: Pr
 		unsubscribeBackpressure?.();
 		unsubscribe = session.subscribe((event) => {
 			if (mode === "json") {
-				writeRawStdout(`${JSON.stringify(toJsonEvent(event))}\n`);
+				const run = session.getRunLimits?.() ? session.getRunSnapshot?.() : undefined;
+				writeRawStdout(`${JSON.stringify(toJsonEvent(event, run ? { run } : undefined))}\n`);
 			}
 		});
 		unsubscribeBackpressure =
@@ -134,12 +136,22 @@ export async function runPrintMode(runtimeHost: AgentSessionRuntime, options: Pr
 
 		await rebindSession();
 
+		const stopAfterLimit = (): boolean => {
+			const snapshot = session.getRunSnapshot?.();
+			if (!isRunLimitStop(snapshot?.stop)) return false;
+			console.error(`Run stopped: ${snapshot.stop}`);
+			exitCode = 1;
+			return true;
+		};
+
 		if (initialMessage) {
 			await session.prompt(initialMessage, { images: initialImages });
+			if (stopAfterLimit()) return exitCode;
 		}
 
 		for (const message of messages) {
 			await session.prompt(message);
+			if (stopAfterLimit()) return exitCode;
 		}
 
 		if (mode === "text") {

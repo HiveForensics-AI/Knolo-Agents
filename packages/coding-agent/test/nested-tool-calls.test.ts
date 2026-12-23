@@ -1,4 +1,4 @@
-import type { AgentTool, AgentToolCall } from "@knolo/agent-core";
+import { type AgentTool, type AgentToolCall, createRunControl } from "@knolo/agent-core";
 import type { Usage } from "@knolo/ai";
 import { Type } from "typebox";
 import { describe, expect, it } from "vitest";
@@ -21,7 +21,10 @@ function usage(input: number, cost: number): Usage {
 	};
 }
 
-function createRunner(tools: AgentTool[], options: { sequential?: boolean } = {}) {
+function createRunner(
+	tools: AgentTool[],
+	options: { sequential?: boolean; runControl?: ReturnType<typeof createRunControl> } = {},
+) {
 	const events: NestedToolExecutionEvent[] = [];
 	const host: NestedToolCallHost = {
 		getTools: () => tools,
@@ -47,7 +50,7 @@ function createRunner(tools: AgentTool[], options: { sequential?: boolean } = {}
 			events.push(event);
 		},
 	};
-	return { runner: new NestedToolCallRunner(host), events };
+	return { runner: new NestedToolCallRunner(host, options.runControl), events };
 }
 
 describe("NestedToolCallRunner", () => {
@@ -229,5 +232,46 @@ describe("NestedCallRecorder", () => {
 		expect(snapshot?.calls.every((entry) => entry.status === "unfinished")).toBe(true);
 		expect(snapshot?.complete).toBe(false);
 		expect(records).toHaveLength(6);
+	});
+
+	it("denies nested calls when maxNestedDepth is 0 and does not invoke the tool", async () => {
+		let executed = 0;
+		const echo: AgentTool = {
+			name: "echo",
+			label: "Echo",
+			description: "Echo",
+			parameters: Type.Object({}),
+			async execute() {
+				executed++;
+				return { content: [{ type: "text", text: "ok" }], details: {} };
+			},
+		};
+		const runControl = createRunControl({ limits: { maxNestedDepth: 0 } });
+		const { runner, events } = createRunner([echo], { runControl });
+		const outcome = await runner.execute("parent", "echo", {});
+		expect(executed).toBe(0);
+		expect(outcome.isError).toBe(true);
+		expect(outcome.result.content).toEqual([{ type: "text", text: "Run nested-depth limit reached" }]);
+		expect(events.map((event) => event.type)).toEqual(["tool_execution_start", "tool_execution_end"]);
+		expect(runControl.snapshot()).toMatchObject({ nestedCalls: 0, deniedCalls: 1, stop: "depth_limit" });
+	});
+
+	it("counts nested admissions against the shared tool budget", async () => {
+		const echo: AgentTool = {
+			name: "echo",
+			label: "Echo",
+			description: "Echo",
+			parameters: Type.Object({}),
+			async execute() {
+				return { content: [{ type: "text", text: "ok" }], details: {} };
+			},
+		};
+		const runControl = createRunControl({ limits: { maxToolCalls: 2 } });
+		expect(runControl.reserveTopLevelBatch(1)).toEqual({ ok: true });
+		const { runner } = createRunner([echo], { runControl });
+		expect((await runner.execute("parent", "echo", {})).isError).toBe(false);
+		const denied = await runner.execute("parent", "echo", {});
+		expect(denied.isError).toBe(true);
+		expect(runControl.snapshot()).toMatchObject({ toolCalls: 2, nestedCalls: 1, deniedCalls: 1, stop: "tool_limit" });
 	});
 });

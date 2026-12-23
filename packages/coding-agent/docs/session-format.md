@@ -173,6 +173,8 @@ Use `customType` to identify your extension's entries on reload. Interactive mod
 
 Knolo Agent stores [virtual model](virtual-models.md) router state as custom entries with `customType` `knolo.virtual-model-state` and `data` `{ provider, modelId, state }`.
 
+Managed subagent sessions also write `knolo.goal.v1`, `knolo.subagent.v1`, and `knolo.criterion.v1` custom entries. Those records stay out of model context. Delivery receipts use `custom_message` entries with `customType` `knolo.subagent.delivery.v1`, which older readers include in context if a managed session is opened after a downgrade. Session files stay version 3.
+
 ### CustomMessageEntry
 
 Extension-injected messages that DO participate in LLM context.

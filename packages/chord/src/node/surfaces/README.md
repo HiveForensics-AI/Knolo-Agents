@@ -119,3 +119,7 @@ Examples: `56-web` (a page, two web plugins, an edit applied in place), `57-tui`
 through the kit's `Files`, a page and a terminal live in one room, pick-a-name login).
 
 Tests: `test/node/surfaces/`.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

@@ -112,3 +112,7 @@ The page-side extension points of this plugin and every other, with code: `knolo
 
 `knolo:target-api` ("Subagents" in "9. Sessions and the agent thing"), `knolo:sessions` ("Subagents on A"). Related plugins:
 `knolo.sessions` (the agent thing holding them), `knolo.transcript` (their transcripts and composers), `knolo.harness`.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

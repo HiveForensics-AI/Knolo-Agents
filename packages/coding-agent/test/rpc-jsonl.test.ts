@@ -1,4 +1,4 @@
-import { Readable } from "node:stream";
+import { PassThrough, Readable } from "node:stream";
 import { describe, expect, test } from "vitest";
 import { attachJsonlLineReader, serializeJsonLine } from "../src/modes/rpc/jsonl.ts";
 
@@ -77,5 +77,53 @@ describe("RPC JSONL framing", () => {
 		await done;
 
 		expect(lines).toEqual(['{"a":1}']);
+	});
+
+	test("preserves a multilingual record across every interior byte split", async () => {
+		const payload = { text: "a😀b你好é\u2028\u2029" };
+		const encoded = Buffer.from(serializeJsonLine(payload));
+
+		for (let split = 1; split < encoded.length; split++) {
+			const lines: string[] = [];
+			const stream = new PassThrough();
+			const done = new Promise<void>((resolve) => {
+				stream.on("end", resolve);
+			});
+			attachJsonlLineReader(stream, (line) => {
+				lines.push(line);
+			});
+			stream.write(encoded.subarray(0, split));
+			stream.end(encoded.subarray(split));
+			await done;
+			expect(lines).toHaveLength(1);
+			expect(JSON.parse(lines[0])).toEqual(payload);
+		}
+	});
+
+	test("fails oversized pending lines within the configured bound", async () => {
+		const errors: Error[] = [];
+		const lines: string[] = [];
+		const stream = new PassThrough();
+		attachJsonlLineReader(
+			stream,
+			(line) => {
+				lines.push(line);
+			},
+			{
+				maxPendingBytes: 8,
+				onFramingError: (error) => {
+					errors.push(error);
+				},
+			},
+		);
+		stream.write("123456789");
+		stream.end();
+		await new Promise<void>((resolve) => {
+			stream.on("end", resolve);
+		});
+
+		expect(lines).toEqual([]);
+		expect(errors).toHaveLength(1);
+		expect(errors[0]?.message).toMatch(/exceeded 8 bytes/);
 	});
 });

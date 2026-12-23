@@ -1,6 +1,6 @@
 {
 	"name": "@knolo/telemetry",
-	"version": "1.10.0",
+	"version": "1.11.0",
 	"description": "Vendor-neutral telemetry contracts and typed schema utilities for knolo",
 	"type": "module",
 	"main": "./dist/index.js",
@@ -24,7 +24,8 @@
 	},
 	"files": [
 		"dist",
-		"README.md"
+		"README.md",
+		"LICENSE"
 	],
 	"scripts": {
 		"clean": "node ../../scripts/package-files.mjs clean dist",

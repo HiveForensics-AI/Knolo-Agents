@@ -181,3 +181,7 @@ if (status === "signIn") await tools.knolo__mcp__server__ask_sign_in({ server, w
 "Device policy: a kind an admin may restrict", "Device policy: a seeded kind's values and locks", "Code mode"),
 `knolo:names` (an MCP server's tool), `knolo:harness`, `knolo:knolo-roam`. Related: `knolo.radius` (Radius's MCP server), `knolo.secrets`
 (where sign-ins are kept), `knolo.environments` (machines, This device, Work).
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

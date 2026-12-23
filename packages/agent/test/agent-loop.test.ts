@@ -10,6 +10,7 @@ import { arr, obj, str } from "@knolo/schema";
 import { describe, expect, it } from "vitest";
 import { agentLoop, agentLoopContinue, runAgentLoop, runToolCall } from "../src/agent-loop.ts";
 import { setDefaultStreamFn } from "../src/index.ts";
+import { createRunControl } from "../src/run-control.ts";
 import type {
 	AgentContext,
 	AgentEvent,
@@ -1623,6 +1624,29 @@ describe("agentLoop with AgentMessage", () => {
 		expect(steeringPolls).toBe(3);
 	});
 
+	it("propagates a failed request hook to both stream consumers", async () => {
+		const failure = new Error("prepare sentinel");
+		const s = agentLoop(
+			[createUserMessage("test")],
+			{ messages: [], tools: [] },
+			{
+				model: createModel(),
+				convertToLlm: identityConverter,
+				prepareRequest: async () => {
+					throw failure;
+				},
+			},
+			undefined,
+			() => {
+				throw new Error("provider must not run");
+			},
+		);
+		const drain = async () => {
+			for await (const event of s) void event;
+		};
+		await Promise.all([expect(drain()).rejects.toBe(failure), expect(s.result()).rejects.toBe(failure)]);
+	}, 2000);
+
 	it("should use prepareNextTurn snapshot before continuing", async () => {
 		const toolSchema = obj({ value: str() });
 		const tool: AgentTool<typeof toolSchema, { value: string }> = {
@@ -2250,6 +2274,181 @@ describe("agentLoopContinue with AgentMessage", () => {
 		const messages = await stream.result();
 		expect(messages.length).toBe(1);
 		expect(messages[0].role).toBe("assistant");
+	});
+
+	it("propagates a failed request hook to both continuation stream consumers", async () => {
+		const failure = new Error("prepare continue sentinel");
+		const s = agentLoopContinue(
+			{ messages: [createUserMessage("test")], tools: [] },
+			{
+				model: createModel(),
+				convertToLlm: identityConverter,
+				prepareRequest: async () => {
+					throw failure;
+				},
+			},
+			undefined,
+			() => {
+				throw new Error("provider must not run");
+			},
+		);
+		const drain = async () => {
+			for await (const event of s) void event;
+		};
+		await Promise.all([expect(drain()).rejects.toBe(failure), expect(s.result()).rejects.toBe(failure)]);
+	}, 2000);
+});
+
+describe("run control admission", () => {
+	it("completes when the task finishes on the last allowed model request", async () => {
+		const control = createRunControl({ limits: { maxModelRequests: 1 } });
+		let requests = 0;
+		await runAgentLoop(
+			[createUserMessage("hello")],
+			{ messages: [], tools: [] },
+			{ model: createModel(), convertToLlm: identityConverter, runControl: control },
+			async () => {},
+			undefined,
+			() => {
+				requests++;
+				const stream = createAssistantMessageEventStream();
+				queueMicrotask(() => {
+					stream.push({
+						type: "done",
+						reason: "stop",
+						message: createAssistantMessage([{ type: "text", text: "done" }]),
+					});
+				});
+				return stream;
+			},
+		);
+		expect(requests).toBe(1);
+		expect(control.snapshot()).toMatchObject({ modelRequests: 1 });
+		expect(control.snapshot().stop).toBeUndefined();
+	});
+
+	it("stops with model_limit when a tool turn would need another request", async () => {
+		const control = createRunControl({ limits: { maxModelRequests: 1 } });
+		let requests = 0;
+		const echo: AgentTool = {
+			name: "echo",
+			label: "Echo",
+			description: "Echo",
+			parameters: obj({}),
+			execute: async () => ({ content: [{ type: "text", text: "ok" }], details: {} }),
+		};
+		const messages = await runAgentLoop(
+			[createUserMessage("use tool")],
+			{ messages: [], tools: [echo] },
+			{ model: createModel(), convertToLlm: identityConverter, runControl: control },
+			async () => {},
+			undefined,
+			() => {
+				requests++;
+				const stream = createAssistantMessageEventStream();
+				queueMicrotask(() => {
+					stream.push({
+						type: "done",
+						reason: "toolUse",
+						message: createAssistantMessage(
+							[{ type: "toolCall", id: "c1", name: "echo", arguments: {} }],
+							"toolUse",
+						),
+					});
+				});
+				return stream;
+			},
+		);
+		expect(requests).toBe(1);
+		expect(messages.some((message) => message.role === "toolResult")).toBe(true);
+		expect(control.snapshot().stop).toBe("model_limit");
+	});
+
+	it("refuses a top-level batch as a whole before hooks run", async () => {
+		const control = createRunControl({ limits: { maxToolCalls: 1 } });
+		let executed = 0;
+		let hooks = 0;
+		const echo: AgentTool = {
+			name: "echo",
+			label: "Echo",
+			description: "Echo",
+			parameters: obj({}),
+			execute: async () => {
+				executed++;
+				return { content: [{ type: "text", text: "ok" }], details: {} };
+			},
+		};
+		const messages = await runAgentLoop(
+			[createUserMessage("two tools")],
+			{ messages: [], tools: [echo] },
+			{
+				model: createModel(),
+				convertToLlm: identityConverter,
+				runControl: control,
+				beforeToolCall: async () => {
+					hooks++;
+					return undefined;
+				},
+			},
+			async () => {},
+			undefined,
+			() => {
+				const stream = createAssistantMessageEventStream();
+				queueMicrotask(() => {
+					stream.push({
+						type: "done",
+						reason: "toolUse",
+						message: createAssistantMessage(
+							[
+								{ type: "toolCall", id: "c1", name: "echo", arguments: {} },
+								{ type: "toolCall", id: "c2", name: "echo", arguments: {} },
+							],
+							"toolUse",
+						),
+					});
+				});
+				return stream;
+			},
+		);
+		expect(executed).toBe(0);
+		expect(hooks).toBe(0);
+		expect(toolResultTexts(messages)).toEqual([
+			["c1", "Run tool-call limit reached"],
+			["c2", "Run tool-call limit reached"],
+		]);
+		expect(control.snapshot()).toMatchObject({ toolCalls: 0, deniedCalls: 2, stop: "tool_limit" });
+	});
+
+	it("does not spread runControl into the provider request", async () => {
+		const control = createRunControl({ limits: { maxModelRequests: 2 } });
+		let captured: Record<string, unknown> | undefined;
+		await runAgentLoop(
+			[createUserMessage("hello")],
+			{ messages: [], tools: [] },
+			{
+				model: createModel(),
+				convertToLlm: identityConverter,
+				runControl: control,
+				maxParallelTools: 2,
+			},
+			async () => {},
+			undefined,
+			(_model, _context, options) => {
+				captured = options as Record<string, unknown>;
+				const stream = createAssistantMessageEventStream();
+				queueMicrotask(() => {
+					stream.push({
+						type: "done",
+						reason: "stop",
+						message: createAssistantMessage([{ type: "text", text: "ok" }]),
+					});
+				});
+				return stream;
+			},
+		);
+		expect(captured).toBeDefined();
+		expect(captured).not.toHaveProperty("runControl");
+		expect(captured).not.toHaveProperty("maxParallelTools");
 	});
 });
 

@@ -2,7 +2,7 @@
  * Run one prompt through a Knolo RPC child process.
  *
  * Build the coding-agent package first, then run:
- * node examples/rpc-client.ts "Explain this repository"
+ * node --experimental-strip-types examples/rpc-client.ts "Explain this repository"
  */
 
 import { dirname, join } from "node:path";

@@ -1,6 +1,6 @@
 {
 	"name": "@knolo/agent-core",
-	"version": "1.10.0",
+	"version": "1.11.0",
 	"description": "General-purpose agent with transport abstraction, state management, and attachment support",
 	"type": "module",
 	"main": "./dist/index.js",
@@ -14,7 +14,8 @@
 	},
 	"files": [
 		"dist",
-		"README.md"
+		"README.md",
+		"LICENSE"
 	],
 	"scripts": {
 		"clean": "node ../../scripts/package-files.mjs clean dist",
@@ -23,8 +24,8 @@
 		"prepublishOnly": "npm run build"
 	},
 	"dependencies": {
-		"@knolo/ai": "1.10.0",
-		"@knolo/schema": "1.10.0"
+		"@knolo/ai": "1.11.0",
+		"@knolo/schema": "1.11.0"
 	},
 	"keywords": [
 		"ai",

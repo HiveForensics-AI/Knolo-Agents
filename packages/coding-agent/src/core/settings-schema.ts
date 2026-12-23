@@ -2,7 +2,7 @@ import { type Static, type TSchemaOptions, Type } from "typebox";
 import { ModelThinkingLevelSchema } from "./knolo-ai-schemas.ts";
 import { SETTINGS_DEFAULTS } from "./settings-defaults.ts";
 
-function nonNegativeSafeInteger(options: { default?: number } = {}) {
+function nonNegativeSafeInteger(options: { default?: number; description?: string } = {}) {
 	return Type.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER, ...options });
 }
 
@@ -178,6 +178,40 @@ function codemodeMode(options?: TSchemaOptions) {
 }
 
 const CodemodeModeSchema = codemodeMode();
+
+const RunLimitsSettingsSchema = Type.Object({
+	maxParallelTools: Type.Optional(
+		Type.Integer({
+			minimum: 1,
+			maximum: Number.MAX_SAFE_INTEGER,
+			description: "Maximum concurrent top-level tool bodies. Omit for unbounded execution.",
+		}),
+	),
+	maxModelRequests: Type.Optional(
+		Type.Integer({
+			minimum: 1,
+			maximum: Number.MAX_SAFE_INTEGER,
+			description: "Maximum conversational model requests in one logical run.",
+		}),
+	),
+	maxToolCalls: Type.Optional(
+		nonNegativeSafeInteger({
+			description: "Maximum admitted tool calls in one logical run. Zero refuses every tool call.",
+		}),
+	),
+	maxNestedDepth: Type.Optional(
+		nonNegativeSafeInteger({
+			description: "Maximum nested tool depth. Zero allows only model-issued tools.",
+		}),
+	),
+	maxDurationMs: Type.Optional(
+		Type.Integer({
+			minimum: 1,
+			maximum: Number.MAX_SAFE_INTEGER,
+			description: "Maximum logical-run duration in milliseconds.",
+		}),
+	),
+});
 
 const CodemodeSettingsSchema = Type.Object({
 	mode: Type.Optional(
@@ -418,6 +452,35 @@ export const SettingsSchema = Type.Object(
 		warnings: Type.Optional(WarningSettingsSchema),
 		notices: Type.Optional(NoticeSettingsSchema),
 		codemode: Type.Optional(CodemodeSettingsSchema),
+		runLimits: Type.Optional(RunLimitsSettingsSchema),
+		interruptedTurnRecovery: Type.Optional(
+			Type.Boolean({
+				description:
+					"Opt in to interrupted-turn recovery writes. Global setting or host option only; project settings cannot enable it.",
+			}),
+		),
+		subagents: Type.Optional(
+			Type.Union(
+				[
+					Type.Boolean(),
+					Type.Object({
+						enabled: Type.Optional(Type.Boolean()),
+						maxActive: Type.Optional(Type.Integer({ minimum: 1 })),
+						maxQueued: Type.Optional(Type.Integer({ minimum: 0 })),
+						maxAttempts: Type.Optional(Type.Integer({ minimum: 1 })),
+						maxChildTurns: Type.Optional(Type.Integer({ minimum: 1 })),
+						childTimeoutMs: Type.Optional(Type.Integer({ minimum: 1 })),
+						review: Type.Optional(
+							Type.Union([Type.Literal("off"), Type.Literal("on-risk"), Type.Literal("required")]),
+						),
+					}),
+				],
+				{
+					description:
+						"Opt in to managed read-only subagents. Default off. Global setting or host option only; project settings cannot enable it.",
+				},
+			),
+		),
 		sessionDir: Type.Optional(
 			Type.String({
 				description: "Custom session storage directory, in the same format as the --session-dir CLI flag.",
@@ -509,6 +572,7 @@ export interface WarningSettings extends Static<typeof WarningSettingsSchema> {}
 export interface NoticeSettings extends Static<typeof NoticeSettingsSchema> {}
 export type CodemodeMode = Static<typeof CodemodeModeSchema>;
 export interface CodemodeSettings extends Static<typeof CodemodeSettingsSchema> {}
+export interface RunLimitsSettings extends Static<typeof RunLimitsSettingsSchema> {}
 export type DefaultProjectTrust = NonNullable<SettingsInput["defaultProjectTrust"]>;
 export type QuietStartup = NonNullable<SettingsInput["quietStartup"]>;
 export type TransportSetting = NonNullable<SettingsInput["transport"]>;

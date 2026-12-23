@@ -46,3 +46,7 @@ The page-side extension points of this plugin and every other, with code: `knolo
 
 `knolo:target-api` ("16. Preferences"); related plugins: `knolo.chrome` (Your settings, theme and language),
 `knolo.transcript`, `knolo.commands`.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

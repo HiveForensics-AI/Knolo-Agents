@@ -76,3 +76,7 @@ can use. A closed forward shows **Closed** without links.
 `knolo:plugins` (the `override` kind: Override here and Disable here), `knolo:harness` ("Tools on a kind (acting)"). The
 carriers' registry is `ForwardCarriers` (`@knolo/roam/v1/server/ports`). Related plugins: `knolo.radius` (the
 carriers, remote access), `knolo.environments` (machines and the machine rule).
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

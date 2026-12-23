@@ -5,11 +5,12 @@
  */
 
 import { type ChildProcess, spawn } from "node:child_process";
-import type { AgentMessage, ThinkingLevel } from "@knolo/agent-core";
+import type { AgentMessage, RunSnapshot, ThinkingLevel } from "@knolo/agent-core";
 import type { ImageContent } from "@knolo/ai";
 import type { PromptDisposition, QueuedInputDisposition, SessionStats } from "../../core/agent-session.ts";
 import type { BashResult } from "../../core/bash-executor.ts";
 import type { CompactionResult } from "../../core/compaction/index.ts";
+import type { InterruptedTurnInspection } from "../../core/interrupted-turn.ts";
 import type { SessionEntry, SessionTreeNode } from "../../core/session-manager.ts";
 import type { JsonAgentSessionEvent } from "../json-event.ts";
 import { attachJsonlLineReader, serializeJsonLine } from "./jsonl.ts";
@@ -250,6 +251,38 @@ export class RpcClient {
 	 */
 	async getState(): Promise<RpcSessionState> {
 		const response = await this.send({ type: "get_state" });
+		return this.getData(response);
+	}
+
+	async getRunStatus(): Promise<RunSnapshot | null> {
+		const response = await this.send({ type: "get_run_status" });
+		return this.getData<{ run: RunSnapshot | null }>(response).run;
+	}
+
+	async getSubagentStatus(): Promise<import("../../core/subagents/coordinator.ts").SubagentStatus[]> {
+		const response = await this.send({ type: "get_subagent_status" });
+		return this.getData<{ tasks: import("../../core/subagents/coordinator.ts").SubagentStatus[] }>(response).tasks;
+	}
+
+	async cancelSubagent(
+		taskId: string,
+		attempt: number,
+	): Promise<import("../../core/subagents/coordinator.ts").SubagentStatus> {
+		const response = await this.send({ type: "cancel_subagent", taskId, attempt });
+		return this.getData(response);
+	}
+
+	async inspectInterruptedTurn(): Promise<InterruptedTurnInspection> {
+		const response = await this.send({ type: "inspect_interrupted_turn" });
+		return this.getData(response);
+	}
+
+	async resolveInterruptedTurn(request: {
+		expectedLeafId: string | null;
+		assistantEntryId: string;
+		action: "mark_interrupted";
+	}): Promise<InterruptedTurnInspection> {
+		const response = await this.send({ type: "resolve_interrupted_turn", ...request });
 		return this.getData(response);
 	}
 

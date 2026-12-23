@@ -387,16 +387,32 @@ function buildEntryIndex(entries: SessionEntry[], byId?: Map<string, SessionEntr
 	return index;
 }
 
+function walkSessionPath(index: Map<string, SessionEntry>, leaf: SessionEntry): SessionEntry[] {
+	const path: SessionEntry[] = [];
+	const seen = new Set<string>();
+	let current: SessionEntry | undefined = leaf;
+	while (current) {
+		if (seen.has(current.id)) {
+			throw new Error(`Cyclic session parent chain at ${current.id}`);
+		}
+		seen.add(current.id);
+		path.push(current);
+		current = current.parentId ? index.get(current.parentId) : undefined;
+	}
+	path.reverse();
+	return path;
+}
+
 function buildSessionPath(
 	entries: SessionEntry[],
 	leafId?: string | null,
 	byId?: Map<string, SessionEntry>,
 ): SessionEntry[] {
 	const index = buildEntryIndex(entries, byId);
-	let leaf: SessionEntry | undefined;
 	if (leafId === null) {
 		return [];
 	}
+	let leaf: SessionEntry | undefined;
 	if (leafId) {
 		leaf = index.get(leafId);
 	}
@@ -404,15 +420,18 @@ function buildSessionPath(
 	if (!leaf) {
 		return [];
 	}
+	return walkSessionPath(index, leaf);
+}
 
-	const path: SessionEntry[] = [];
-	let current: SessionEntry | undefined = leaf;
-	while (current) {
-		path.push(current);
-		current = current.parentId ? index.get(current.parentId) : undefined;
+function buildSessionPathFromIndex(index: Map<string, SessionEntry>, leafId: string | null): SessionEntry[] {
+	if (leafId === null) {
+		return [];
 	}
-	path.reverse();
-	return path;
+	const leaf = index.get(leafId);
+	if (!leaf) {
+		return [];
+	}
+	return walkSessionPath(index, leaf);
 }
 
 function getSessionContextSettings(path: SessionEntry[]): Pick<SessionContext, "thinkingLevel" | "model"> {
@@ -478,7 +497,10 @@ export function buildContextEntries(
 	leafId?: string | null,
 	byId?: Map<string, SessionEntry>,
 ): SessionEntry[] {
-	const path = buildSessionPath(entries, leafId, byId);
+	return selectContextEntries(buildSessionPath(entries, leafId, byId));
+}
+
+function selectContextEntries(path: SessionEntry[]): SessionEntry[] {
 	let compaction: CompactionEntry | null = null;
 
 	for (const entry of path) {
@@ -549,8 +571,12 @@ export function buildSessionProjection(
 	byId?: Map<string, SessionEntry>,
 ): SessionProjection {
 	const path = buildSessionPath(entries, leafId, byId);
+	return projectSessionPath(path);
+}
+
+function projectSessionPath(path: SessionEntry[]): SessionProjection {
 	const { thinkingLevel, model } = getSessionContextSettings(path);
-	const contextEntries = buildContextEntries(entries, leafId, byId);
+	const contextEntries = selectContextEntries(path);
 	const edits = new Map<string, ContextEditEntry>();
 	for (const entry of contextEntries) {
 		if (entry.type === "context_edit") edits.set(entry.targetId, entry);
@@ -1517,15 +1543,15 @@ export class SessionManager {
 	 * Use buildSessionContext() to get the resolved messages for the LLM.
 	 */
 	getBranch(fromId?: string): SessionEntry[] {
-		const path: SessionEntry[] = [];
 		const startId = fromId ?? this.leafId;
-		let current = startId ? this.byId.get(startId) : undefined;
-		while (current) {
-			path.push(current);
-			current = current.parentId ? this.byId.get(current.parentId) : undefined;
+		if (!startId) {
+			return [];
 		}
-		path.reverse();
-		return path;
+		const start = this.byId.get(startId);
+		if (!start) {
+			return [];
+		}
+		return walkSessionPath(this.byId, start);
 	}
 
 	/**
@@ -1533,7 +1559,7 @@ export class SessionManager {
 	 * Uses tree traversal from current leaf.
 	 */
 	buildContextEntries(): SessionEntry[] {
-		return buildContextEntries(this.getEntries(), this.leafId, this.byId);
+		return selectContextEntries(buildSessionPathFromIndex(this.byId, this.leafId));
 	}
 
 	/**
@@ -1541,7 +1567,7 @@ export class SessionManager {
 	 * Uses tree traversal from current leaf.
 	 */
 	buildSessionProjection(): SessionProjection {
-		return buildSessionProjection(this.getEntries(), this.leafId, this.byId);
+		return projectSessionPath(buildSessionPathFromIndex(this.byId, this.leafId));
 	}
 
 	buildSessionContext(): SessionContext {

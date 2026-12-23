@@ -2,6 +2,10 @@
 
 Stateful agent with tool execution and event streaming. Built on `@knolo/ai`.
 
+Optional `maxParallelTools` bounds concurrent tool bodies. Optional `RunLimits` admit model requests, tool calls, nested depth, and duration for one logical run. Nested depth 0 allows only model-issued tools. These limits are not a security sandbox.
+
+The [MCP and codemode example](examples/mcp-codemode/) connects a stdio MCP server and lets the model call those tools directly or from a codemode script.
+
 ## Installation
 
 ```bash
@@ -197,7 +201,7 @@ await agent.continue(); // Uses the queued message only because the tail is assi
 | `tool_execution_update` | Tool streams progress |
 | `tool_execution_end` | Tool completes |
 
-`Agent.subscribe()` listeners are awaited in registration order. `agent_end` means no more loop events will be emitted, but `await agent.waitForIdle()` and `await agent.prompt(...)` only settle after awaited `agent_end` listeners finish.
+`Agent.subscribe()` listeners are awaited in registration order. `agent_end` means no more loop events will be emitted, but `await agent.waitForIdle()` and `await agent.prompt(...)` only settle after awaited `agent_end` listeners finish. `Agent.prompt()` and `Agent.continue()` reject when a subscriber throws.
 
 ## Agent Options
 
@@ -570,6 +574,8 @@ for await (const event of agentLoopContinue(context, config, undefined, streamFn
 
 These low-level streams are observational. They preserve event order, but they do not wait for your async event handling to settle before later producer phases continue. If you need message processing to act as a barrier before tool preflight, use the `Agent` class instead of raw `agentLoop()` or `agentLoopContinue()`.
 
+`agentLoop` and `agentLoopContinue` own stream termination. A successful run ends the stream with the produced messages. A rejected run fails the stream with the original error, so an iterator-only consumer does not hang. `runAgentLoop` and `runAgentLoopContinue` still reject to the caller.
+
 ## License
 
-Apache-2.0
+Apache-2.0. See [LICENSE](LICENSE).

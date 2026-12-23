@@ -94,3 +94,7 @@ The page-side extension points of this plugin and every other, with code: `knolo
 "13. Requests and the Inbox"), `knolo:apps` ("Settings screens"), `knolo:names` (the words); related plugins: `knolo.harness`
 (the agents' workspace tools), `knolo.chrome` (your settings), `knolo.coding`, `knolo.sign-in`, `knolo.radius` (a public address
 and rosters).
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

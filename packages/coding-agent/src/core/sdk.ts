@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { Agent, type AgentMessage, setDefaultStreamFn, type ThinkingLevel } from "@knolo/agent-core";
+import { Agent, type AgentMessage, type RunLimits, setDefaultStreamFn, type ThinkingLevel } from "@knolo/agent-core";
 import type { ModelsSimpleStreamOptions } from "@knolo/ai";
 import { clampThinkingLevel, type Message, type Model, streamSimple } from "@knolo/ai/compat";
 import { getAgentDir } from "../config.ts";
@@ -17,6 +17,7 @@ import { findInitialModel } from "./model-resolver.ts";
 import { ModelRuntime } from "./model-runtime.ts";
 import type { ResourceLoader } from "./resource-loader.ts";
 import { DefaultResourceLoader } from "./resource-loader.ts";
+import { mergeRunLimits } from "./run-limits.ts";
 import { getDefaultSessionDir, SessionManager } from "./session-manager.ts";
 import {
 	applyToolModifiers,
@@ -104,6 +105,14 @@ export interface CreateAgentSessionOptions {
 	settingsManager?: SettingsManager;
 	/** Session start event metadata for extension runtime startup. */
 	sessionStartEvent?: SessionStartEvent;
+	/** Optional per-run limits. Missing fields stay unrestricted. */
+	runLimits?: RunLimits;
+	/** Opt-in interrupted-turn recovery writes. Default: disabled. */
+	interruptedTurnRecovery?: boolean;
+	/** Opt-in managed subagents. Omission keeps current single-agent behavior. */
+	subagents?: import("./subagents/coordinator.ts").SubagentOptions;
+	/** Host ceiling for managed subagents. `enabled: false` always wins. */
+	hostSubagents?: import("./subagents/coordinator.ts").SubagentOptions;
 }
 
 /** Result from createAgentSession */
@@ -118,6 +127,7 @@ export interface CreateAgentSessionResult {
 
 // Re-exports
 
+export type { RunLimits, RunSnapshot, RunStop } from "@knolo/agent-core";
 export * from "./agent-session-runtime.ts";
 export type {
 	ExtensionAPI,
@@ -129,8 +139,15 @@ export type {
 	SlashCommandSource,
 	ToolDefinition,
 } from "./extensions/index.ts";
+export type {
+	InterruptedToolCallInspection,
+	InterruptedTurnInspection,
+	InterruptedTurnStatus,
+} from "./interrupted-turn.ts";
+export { InterruptedTurnError } from "./interrupted-turn.ts";
 export type { PromptTemplate } from "./prompt-templates.ts";
 export type { Skill } from "./skills.ts";
+export type { SubagentOptions, SubagentStatus } from "./subagents/coordinator.ts";
 export type { Tool } from "./tools/index.ts";
 
 export {
@@ -462,6 +479,12 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 		excludedToolNames,
 		extensionRunnerRef,
 		sessionStartEvent: options.sessionStartEvent,
+		runLimits: mergeRunLimits(settingsManager.getRunLimits(), options.runLimits),
+		interruptedTurnRecovery: options.interruptedTurnRecovery ?? settingsManager.getInterruptedTurnRecovery(),
+		subagents: options.subagents
+			? { ...settingsManager.getSubagentOptions(), ...options.subagents }
+			: settingsManager.getSubagentOptions(),
+		subagentHost: options.hostSubagents,
 	});
 
 	const extensionsResult = resourceLoader.getExtensions();

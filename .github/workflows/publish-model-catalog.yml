@@ -13,6 +13,7 @@ on:
       - 'package.json'
       - 'packages/ai/**'
       - 'scripts/check-model-catalog-compat.mjs'
+      - 'nix/skip-incompatible-krun.mjs'
       - 'scripts/model-catalog-minimum-version.mjs'
       - 'scripts/model-catalog-protocol.ts'
       - 'scripts/publish-model-catalog.mjs'
@@ -49,7 +50,7 @@ jobs:
         with:
           ref: ${{ env.SOURCE_REF }}
           persist-credentials: false
-          # The compatibility check reads the latest release's source from its git tag.
+          # The compatibility check reads the latest release's source from its git tag or published gitHead.
           fetch-depth: 0
 
       - name: Setup Node.js

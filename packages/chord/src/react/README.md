@@ -35,3 +35,7 @@ peer), non-React apps never load it. No components, no styling.
 
 Tests: `test/node/react/` (`stores.test.ts` in Node, `hooks.test.ts` in a real browser); the page state alone in
 `test/surfaces/page-state.test.ts`, the live reading alone in `test/surfaces/live.test.ts`.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

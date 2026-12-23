@@ -96,3 +96,7 @@ files.close();
 listings, stats, link targets, discovery's calls), `file-targets.ts` (what a target covers), `file-scan.ts` (one scan:
 what it saw, to commit), `file-snapshot.ts` (the entries, the layout, a commit), `file-watcher.ts` (the targets, the
 watches, the scans and their waiters).
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

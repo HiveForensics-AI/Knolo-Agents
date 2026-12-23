@@ -72,3 +72,7 @@ connection when the folder picker opens; duplicate environment test state; the w
 relay protocol versions; the proxy-marker object; unused snapshot methods; the fake provider in product code; polling
 log snapshot files; "removed mid-script"; `P2_DEV_RESUME`; old TUI snapshot formats; legacy default-model environment
 aliases.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](../../../../LICENSE).

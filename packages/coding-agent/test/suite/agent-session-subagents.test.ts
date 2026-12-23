@@ -1,0 +1,823 @@
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fauxAssistantMessage, fauxToolCall } from "@knolo/ai";
+import { afterEach, describe, expect, it } from "vitest";
+import { GOAL_ENTRY_TYPE } from "../../src/core/goal-state.ts";
+import { SessionManager } from "../../src/core/session-manager.ts";
+import type { ChildRunner } from "../../src/core/subagents/child.ts";
+import { readSnapshot } from "../../src/core/subagents/snapshot.ts";
+import { createHarness, type Harness } from "./harness.ts";
+
+const OBJECTIVE = "GOAL-SUBAGENT-keep both text blocks and every JSONL split.";
+
+function workspace(): string {
+	const root = mkdtempSync(join(tmpdir(), "knolo-subagent-session-"));
+	writeFileSync(join(root, "selector.ts"), "return blocks[0]\n");
+	writeFileSync(join(root, "jsonl.ts"), "split on newline\n");
+	return root;
+}
+
+const reportingRunner: ChildRunner = async (request) => ({
+	kind: "reported",
+	report: {
+		summary: `Inspected ${request.assignment.question}`,
+		findings: request.assignment.criteria.map((criterion) => ({
+			criterionId: criterion.id,
+			assessment: "unknown" as const,
+			observation: "Parent still needs to verify.",
+			readIds: [],
+		})),
+		blockers: [],
+	},
+});
+
+describe("managed subagent session integration", () => {
+	const harnesses: Harness[] = [];
+
+	afterEach(() => {
+		while (harnesses.length > 0) harnesses.pop()?.cleanup();
+	});
+
+	it("keeps managed mode off by default", async () => {
+		const harness = await createHarness();
+		harnesses.push(harness);
+		expect(harness.session.getSubagentStatus()).toEqual([]);
+		expect(harness.session.getActiveToolNames()).not.toContain("delegate");
+	});
+
+	it("delivers a child after a follow-up prompt", async () => {
+		const cwd = workspace();
+		const harness = await createHarness({
+			cwd,
+			subagents: { enabled: true },
+			subagentRunner: reportingRunner,
+		});
+		harnesses.push(harness);
+		harness.setResponses([fauxAssistantMessage("Ready to scout.")]);
+		await harness.session.prompt(OBJECTIVE);
+		await harness.session.delegateSubagent({
+			callId: "follow-up-scout",
+			role: "scout",
+			question: "Inspect selector",
+			criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+			scope: ["selector.ts"],
+		});
+		const started = Date.now();
+		while (harness.session.getSubagentStatus().some((item) => item.state === "queued" || item.state === "running")) {
+			if (Date.now() - started > 1_000) throw new Error("Child did not finish");
+			await new Promise((resolve) => setTimeout(resolve, 10));
+		}
+		harness.setResponses([fauxAssistantMessage("Continuing after the scout.")]);
+		await harness.session.prompt("Continue the current goal.");
+		const deliveries = harness.sessionManager
+			.getEntries()
+			.filter((entry) => entry.type === "custom_message" && entry.customType === "knolo.subagent.delivery.v1");
+		expect(deliveries.length).toBeGreaterThan(0);
+		expect(String(deliveries[0] && "content" in deliveries[0] ? deliveries[0].content : "")).toContain(
+			"both-blocks unknown",
+		);
+		expect(harness.session.getSubagentStatus()[0]?.state).toBe("delivered");
+		const attempt = harness.sessionManager
+			.getEntries()
+			.find((entry) => entry.type === "custom" && entry.customType === "knolo.subagent.v1");
+		expect(attempt && attempt.type === "custom" ? (attempt.data as { callId?: string }).callId : undefined).toBe(
+			"follow-up-scout",
+		);
+	});
+
+	it("collects one ready report without retiring the others", async () => {
+		const cwd = workspace();
+		const harness = await createHarness({
+			cwd,
+			subagents: { enabled: true },
+			subagentRunner: reportingRunner,
+		});
+		harnesses.push(harness);
+		const first = await harness.session.delegateSubagent({
+			callId: "collect-a",
+			role: "scout",
+			question: "Inspect selector",
+			criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+			scope: ["selector.ts"],
+		});
+		const second = await harness.session.delegateSubagent({
+			callId: "collect-b",
+			role: "scout",
+			question: "Inspect framing",
+			criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+			scope: ["jsonl.ts"],
+		});
+		const started = Date.now();
+		while (harness.session.getSubagentStatus().some((item) => item.state === "queued" || item.state === "running")) {
+			if (Date.now() - started > 1_000) throw new Error("Children did not finish");
+			await new Promise((resolve) => setTimeout(resolve, 10));
+		}
+		const collected = harness.session.collectReadyReports([first.taskId]);
+		expect(collected.reports[0]?.findings?.[0]?.criterionId).toBe("both-blocks");
+		expect(harness.session.getSubagentStatus().find((item) => item.taskId === first.taskId)?.state).toBe("delivered");
+		expect(harness.session.getSubagentStatus().find((item) => item.taskId === second.taskId)?.state).toBe("ready");
+		const receipts = harness.sessionManager
+			.getEntries()
+			.filter((entry) => entry.type === "custom_message" && entry.customType === "knolo.subagent.delivery.v1");
+		expect(receipts).toHaveLength(1);
+	});
+
+	it("keeps collect_subagents tool results paired with the tool call", async () => {
+		const cwd = workspace();
+		const harness = await createHarness({
+			cwd,
+			subagents: { enabled: true, review: "off" },
+			subagentRunner: reportingRunner,
+		});
+		harnesses.push(harness);
+		await harness.session.delegateSubagent({
+			callId: "ready-scout",
+			role: "scout",
+			question: "Inspect selector",
+			criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+			scope: ["selector.ts"],
+		});
+		const started = Date.now();
+		while (harness.session.getSubagentStatus().some((item) => item.state === "queued" || item.state === "running")) {
+			if (Date.now() - started > 1_000) throw new Error("Child did not finish");
+			await new Promise((resolve) => setTimeout(resolve, 10));
+		}
+		harness.setResponses([
+			fauxAssistantMessage([fauxToolCall("collect_subagents", {})], { stopReason: "toolUse" }),
+			fauxAssistantMessage("Collected."),
+		]);
+		await harness.session.prompt("Collect the scout.");
+		const entries = harness.sessionManager.getBranch();
+		const collectCall = entries.findIndex(
+			(entry) =>
+				entry.type === "message" &&
+				entry.message.role === "assistant" &&
+				entry.message.content.some((part) => part.type === "toolCall" && part.name === "collect_subagents"),
+		);
+		const collectResult = entries.findIndex(
+			(entry) =>
+				entry.type === "message" &&
+				entry.message.role === "toolResult" &&
+				entry.message.toolName === "collect_subagents",
+		);
+		expect(collectCall).toBeGreaterThanOrEqual(0);
+		expect(collectResult).toBe(collectCall + 1);
+		const result = entries[collectResult];
+		expect(
+			result && result.type === "message" && result.message.role === "toolResult"
+				? result.message.details
+				: undefined,
+		).toEqual(expect.objectContaining({ deliveryIds: expect.any(Array) }));
+	});
+
+	it("replays a restored delegate call ID with the same input", async () => {
+		const cwd = workspace();
+		const sessionDir = mkdtempSync(join(tmpdir(), "knolo-subagent-idempotent-"));
+		const sessionManager = SessionManager.create(cwd, sessionDir);
+		const first = await createHarness({
+			cwd,
+			sessionManager,
+			subagents: { enabled: true },
+			subagentRunner: reportingRunner,
+		});
+		harnesses.push(first);
+		first.setResponses([fauxAssistantMessage("Ready to scout.")]);
+		await first.session.prompt(OBJECTIVE);
+		const handle = await first.session.delegateSubagent({
+			callId: "same-call",
+			role: "scout",
+			question: "Inspect selector",
+			criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+			scope: ["selector.ts"],
+		});
+		const started = Date.now();
+		while (first.session.getSubagentStatus().some((item) => item.state === "queued" || item.state === "running")) {
+			if (Date.now() - started > 1_000) throw new Error("Child did not finish");
+			await new Promise((resolve) => setTimeout(resolve, 10));
+		}
+		const sessionFile = first.sessionManager.getSessionFile();
+		first.cleanup();
+		harnesses.pop();
+
+		const resumed = await createHarness({
+			cwd,
+			sessionManager: SessionManager.open(sessionFile!, sessionDir),
+			subagents: { enabled: true },
+			subagentRunner: reportingRunner,
+		});
+		harnesses.push(resumed);
+		const replayed = await resumed.session.delegateSubagent({
+			callId: "same-call",
+			role: "scout",
+			question: "Inspect selector",
+			criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+			scope: ["selector.ts"],
+		});
+		expect(replayed.taskId).toBe(handle.taskId);
+	});
+
+	it("records delegated criteria on the parent ledger", async () => {
+		const cwd = workspace();
+		const harness = await createHarness({
+			cwd,
+			subagents: { enabled: true },
+			subagentRunner: reportingRunner,
+		});
+		harnesses.push(harness);
+		await harness.session.delegateSubagent({
+			callId: "ledger-scout",
+			role: "scout",
+			question: "Inspect selector",
+			criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+			scope: ["selector.ts"],
+		});
+		expect(harness.session.getCriterionLedger()?.list()).toEqual([
+			expect.objectContaining({ id: "both-blocks", required: true, status: "open" }),
+		]);
+		expect(await harness.session.canCompleteManagedWork()).toBe(false);
+	});
+
+	it("restores the goal reminder across compaction and omits it after pause", async () => {
+		const cwd = workspace();
+		const sessionDir = mkdtempSync(join(tmpdir(), "knolo-subagent-sessions-"));
+		const sessionManager = SessionManager.create(cwd, sessionDir);
+		const first = await createHarness({
+			cwd,
+			sessionManager,
+			subagents: { enabled: true },
+			subagentRunner: reportingRunner,
+			settings: { compaction: { keepRecentTokens: 1 } },
+			extensionFactories: [
+				(knolo) => {
+					knolo.on("session_before_compact", async (event) => ({
+						compaction: {
+							summary: "Earlier work continued without the original objective.",
+							firstKeptEntryId: event.preparation.firstKeptEntryId,
+							tokensBefore: event.preparation.tokensBefore,
+						},
+					}));
+				},
+			],
+		});
+		harnesses.push(first);
+		first.setResponses([fauxAssistantMessage("Working.")]);
+		await first.session.prompt(OBJECTIVE);
+		first.session.recordGoalCriteria([
+			{ id: "both-blocks", requirement: "Keep both blocks", required: true },
+			{ id: "split-unicode", requirement: "Keep every split", required: true },
+		]);
+		await first.session.compact();
+		first.setResponses([fauxAssistantMessage("After first compaction.")]);
+		await first.session.prompt("Continue after the first compaction.");
+		await first.session.compact();
+
+		const sessionFile = first.sessionManager.getSessionFile();
+		first.cleanup();
+		harnesses.pop();
+
+		const resumed = await createHarness({
+			cwd,
+			sessionManager: SessionManager.open(sessionFile!, sessionDir),
+			subagents: { enabled: true },
+			subagentRunner: reportingRunner,
+			settings: { compaction: { keepRecentTokens: 1 } },
+		});
+		harnesses.push(resumed);
+		resumed.session.agent.state.messages = resumed.sessionManager.buildSessionContext().messages;
+
+		let requestText = "";
+		resumed.setResponses([
+			(context) => {
+				requestText = JSON.stringify(context.messages);
+				return fauxAssistantMessage("Reminder checked.");
+			},
+		]);
+		await resumed.session.prompt("Continue the current goal.");
+		expect(requestText).toContain(OBJECTIVE);
+		expect(requestText.match(/Current goal revision/g)?.length).toBe(1);
+
+		resumed.session.pauseGoal();
+		let pausedText = "";
+		resumed.setResponses([
+			(context) => {
+				pausedText = JSON.stringify(context.messages);
+				return fauxAssistantMessage("Paused.");
+			},
+		]);
+		await resumed.session.prompt("Any other notes?");
+		expect(pausedText).not.toContain("Current goal revision");
+		expect(
+			resumed.sessionManager
+				.getEntries()
+				.some((entry) => entry.type === "custom" && entry.customType === GOAL_ENTRY_TYPE),
+		).toBe(true);
+	});
+
+	it("runs the worked scout, constraint, crash, and receipt scenario", async () => {
+		const cwd = workspace();
+		const sessionDir = mkdtempSync(join(tmpdir(), "knolo-subagent-work-"));
+		const sessionManager = SessionManager.create(cwd, sessionDir);
+		const first = await createHarness({
+			cwd,
+			sessionManager,
+			subagents: { enabled: true },
+			subagentRunner: reportingRunner,
+			settings: { compaction: { keepRecentTokens: 1 } },
+			extensionFactories: [
+				(knolo) => {
+					knolo.on("session_before_compact", async (event) => ({
+						compaction: {
+							summary: "Compacted without the later RPC constraint.",
+							firstKeptEntryId: event.preparation.firstKeptEntryId,
+							tokensBefore: event.preparation.tokensBefore,
+						},
+					}));
+				},
+			],
+		});
+		harnesses.push(first);
+		first.setResponses([fauxAssistantMessage("Ready to scout.")]);
+		await first.session.prompt(OBJECTIVE);
+		first.session.recordGoalCriteria([
+			{ id: "both-blocks", requirement: "Keep both blocks", required: true },
+			{ id: "split-unicode", requirement: "Keep every split", required: true },
+		]);
+
+		const scoutA = await first.session.delegateSubagent({
+			callId: "scout-a",
+			role: "scout",
+			question: "Inspect selector",
+			criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+			scope: ["selector.ts"],
+		});
+		const scoutB = await first.session.delegateSubagent({
+			callId: "scout-b",
+			role: "scout",
+			question: "Inspect framing",
+			criteria: [{ id: "split-unicode", requirement: "Keep every split", required: true }],
+			scope: ["jsonl.ts"],
+		});
+		expect(scoutA.taskId).not.toBe(scoutB.taskId);
+
+		first.setResponses([fauxAssistantMessage("Noted the new constraint.")]);
+		await first.session.prompt("Preserve the public RPC shape.");
+		first.session.recordGoalCriteria([
+			{ id: "both-blocks", requirement: "Keep both blocks", required: true },
+			{ id: "split-unicode", requirement: "Keep every split", required: true },
+			{ id: "wire-compat", requirement: "Preserve the public RPC shape", required: true },
+		]);
+		await first.session.compact();
+
+		await new Promise((resolve) => setTimeout(resolve, 30));
+		const sessionFile = first.sessionManager.getSessionFile();
+		first.cleanup();
+		harnesses.pop();
+
+		const resumed = await createHarness({
+			cwd,
+			sessionManager: SessionManager.open(sessionFile!, sessionDir),
+			subagents: { enabled: true },
+			subagentRunner: reportingRunner,
+		});
+		harnesses.push(resumed);
+		resumed.session.agent.state.messages = resumed.sessionManager.buildSessionContext().messages;
+		let reminder = "";
+		resumed.setResponses([
+			(context) => {
+				reminder = JSON.stringify(context.messages);
+				return fauxAssistantMessage("Continuing after reopen.");
+			},
+		]);
+		await resumed.session.prompt("Continue verification.");
+		expect(reminder).toContain("wire-compat");
+
+		const deliveries = resumed.sessionManager
+			.getEntries()
+			.filter((entry) => entry.type === "custom_message" && entry.customType === "knolo.subagent.delivery.v1");
+		const resumedAgain = await createHarness({
+			cwd,
+			sessionManager: SessionManager.open(sessionFile!, sessionDir),
+			subagents: { enabled: true },
+			subagentRunner: reportingRunner,
+		});
+		harnesses.push(resumedAgain);
+		const deliveriesAgain = resumedAgain.sessionManager
+			.getEntries()
+			.filter((entry) => entry.type === "custom_message" && entry.customType === "knolo.subagent.delivery.v1");
+		expect(deliveriesAgain.length).toBe(deliveries.length);
+	});
+
+	it("restores evidence reads after reopen", async () => {
+		const cwd = workspace();
+		const sessionDir = mkdtempSync(join(tmpdir(), "knolo-subagent-evidence-"));
+		const sessionManager = SessionManager.create(cwd, sessionDir);
+		const readingRunner: ChildRunner = async (request) => {
+			const read = readSnapshot(request.snapshot, "selector.ts");
+			return {
+				kind: "reported",
+				report: {
+					summary: "Read the selector.",
+					findings: [
+						{
+							criterionId: "both-blocks",
+							assessment: "unknown",
+							observation: "Parent still needs to verify.",
+							readIds: [read.readId],
+						},
+					],
+					blockers: [],
+				},
+			};
+		};
+		const first = await createHarness({
+			cwd,
+			sessionManager,
+			subagents: { enabled: true },
+			subagentRunner: readingRunner,
+		});
+		harnesses.push(first);
+		first.setResponses([fauxAssistantMessage("Ready to scout.")]);
+		await first.session.prompt(OBJECTIVE);
+		const handle = await first.session.delegateSubagent({
+			callId: "evidence-scout",
+			role: "scout",
+			question: "Inspect selector",
+			criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+			scope: ["selector.ts"],
+		});
+		const started = Date.now();
+		while (first.session.getSubagentStatus().some((item) => item.state === "queued" || item.state === "running")) {
+			if (Date.now() - started > 1_000) throw new Error("Child did not finish");
+			await new Promise((resolve) => setTimeout(resolve, 10));
+		}
+		const sessionFile = first.sessionManager.getSessionFile();
+		first.cleanup();
+		harnesses.pop();
+
+		const resumed = await createHarness({
+			cwd,
+			sessionManager: SessionManager.open(sessionFile!, sessionDir),
+			subagents: { enabled: true },
+			subagentRunner: readingRunner,
+		});
+		harnesses.push(resumed);
+		const evidence = resumed.session.readSubagentEvidence(handle.taskId, "read_1");
+		expect(evidence.text).toContain("return blocks[0]");
+	});
+
+	it("keeps a cancelled ready child cancelled after reopen", async () => {
+		const cwd = workspace();
+		const sessionDir = mkdtempSync(join(tmpdir(), "knolo-subagent-cancel-ready-"));
+		const sessionManager = SessionManager.create(cwd, sessionDir);
+		const first = await createHarness({
+			cwd,
+			sessionManager,
+			subagents: { enabled: true, review: "off" },
+			subagentRunner: reportingRunner,
+		});
+		harnesses.push(first);
+		first.setResponses([fauxAssistantMessage("Ready to scout.")]);
+		await first.session.prompt(OBJECTIVE);
+		const handle = await first.session.delegateSubagent({
+			callId: "cancel-ready",
+			role: "scout",
+			question: "Inspect selector",
+			criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+			scope: ["selector.ts"],
+		});
+		const started = Date.now();
+		while (first.session.getSubagentStatus().some((item) => item.state === "queued" || item.state === "running")) {
+			if (Date.now() - started > 1_000) throw new Error("Child did not finish");
+			await new Promise((resolve) => setTimeout(resolve, 10));
+		}
+		expect(first.session.getSubagentStatus()[0]?.state).toBe("ready");
+		first.session.cancelSubagent(handle.taskId, handle.attempt);
+		expect(first.session.getSubagentStatus()[0]?.state).toBe("cancelled");
+		const sessionFile = first.sessionManager.getSessionFile();
+		first.cleanup();
+		harnesses.pop();
+
+		const resumed = await createHarness({
+			cwd,
+			sessionManager: SessionManager.open(sessionFile!, sessionDir),
+			subagents: { enabled: true, review: "off" },
+			subagentRunner: reportingRunner,
+		});
+		harnesses.push(resumed);
+		expect(resumed.session.getSubagentStatus()[0]?.state).toBe("cancelled");
+		resumed.setResponses([fauxAssistantMessage("Continuing after cancel.")]);
+		await resumed.session.prompt("Continue after the cancelled scout.");
+		expect(resumed.session.getSubagentStatus()[0]?.state).not.toBe("ready");
+		const deliveries = resumed.sessionManager
+			.getEntries()
+			.filter((entry) => entry.type === "custom_message" && entry.customType === "knolo.subagent.delivery.v1")
+			.map((entry) => (entry.type === "custom_message" ? String(entry.content) : ""));
+		expect(deliveries.some((text) => text.includes("ready:"))).toBe(false);
+	});
+
+	it("cancels managed children when the run deadline expires", async () => {
+		const cwd = workspace();
+		const hangingRunner: ChildRunner = async (request) => {
+			await new Promise<void>((resolve) => {
+				if (request.signal.aborted) {
+					resolve();
+					return;
+				}
+				request.signal.addEventListener("abort", () => resolve(), { once: true });
+			});
+			return { kind: "cancelled" };
+		};
+		const harness = await createHarness({
+			cwd,
+			subagents: { enabled: true, childTimeoutMs: 5_000, review: "off" },
+			subagentRunner: hangingRunner,
+			runLimits: { maxDurationMs: 80 },
+		});
+		harnesses.push(harness);
+		harness.setResponses([
+			fauxAssistantMessage(
+				[
+					fauxToolCall("delegate", {
+						role: "scout",
+						question: "Inspect selector",
+						criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+						scope: ["selector.ts"],
+					}),
+				],
+				{ stopReason: "toolUse" },
+			),
+			fauxAssistantMessage("Waiting on the scout."),
+		]);
+		const started = Date.now();
+		await harness.session.prompt(OBJECTIVE);
+		expect(Date.now() - started).toBeLessThan(2_000);
+		expect(
+			harness.session.getSubagentStatus().every((item) => item.state !== "running" && item.state !== "queued"),
+		).toBe(true);
+	});
+
+	it("retries a transient provider failure once and delivers a later failure", async () => {
+		const cwd = workspace();
+		let attempts = 0;
+		const flakyRunner: ChildRunner = async (request) => {
+			attempts += 1;
+			if (attempts === 1) return { kind: "failed", reason: "provider" };
+			return reportingRunner(request);
+		};
+		const harness = await createHarness({
+			cwd,
+			subagents: { enabled: true, review: "off" },
+			subagentRunner: flakyRunner,
+		});
+		harnesses.push(harness);
+		harness.setResponses([
+			fauxAssistantMessage(
+				[
+					fauxToolCall("delegate", {
+						role: "scout",
+						question: "Inspect selector",
+						criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+						scope: ["selector.ts"],
+					}),
+				],
+				{ stopReason: "toolUse" },
+			),
+			fauxAssistantMessage("Scout finished."),
+			fauxAssistantMessage("Continuing after delivery."),
+		]);
+		await harness.session.prompt(OBJECTIVE);
+		expect(attempts).toBe(2);
+		expect(harness.session.getSubagentStatus()[0]?.attempt).toBe(2);
+		expect(["ready", "delivered"]).toContain(harness.session.getSubagentStatus()[0]?.state);
+
+		const failing = await createHarness({
+			cwd,
+			subagents: { enabled: true, review: "off" },
+			subagentRunner: async () => ({ kind: "failed", reason: "provider" }),
+		});
+		harnesses.push(failing);
+		failing.setResponses([
+			fauxAssistantMessage(
+				[
+					fauxToolCall("delegate", {
+						role: "scout",
+						question: "Inspect selector",
+						criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+						scope: ["selector.ts"],
+					}),
+				],
+				{ stopReason: "toolUse" },
+			),
+			fauxAssistantMessage("Scout failed."),
+			fauxAssistantMessage("Noted the failure."),
+		]);
+		await failing.session.prompt(OBJECTIVE);
+		expect(failing.session.getSubagentStatus()[0]?.attempt).toBe(2);
+		const deliveries = failing.sessionManager
+			.getEntries()
+			.filter((entry) => entry.type === "custom_message" && entry.customType === "knolo.subagent.delivery.v1");
+		expect(deliveries.length).toBeGreaterThan(0);
+		expect(String(deliveries[0] && "content" in deliveries[0] ? deliveries[0].content : "")).toMatch(
+			/failed|provider/,
+		);
+	});
+
+	it("waits for managed children to stop when abort is requested", async () => {
+		const cwd = workspace();
+		const hangingRunner: ChildRunner = async (request) => {
+			await new Promise<void>((resolve) => {
+				if (request.signal.aborted) {
+					resolve();
+					return;
+				}
+				request.signal.addEventListener("abort", () => resolve(), { once: true });
+			});
+			return { kind: "cancelled" };
+		};
+		const harness = await createHarness({
+			cwd,
+			subagents: { enabled: true, childTimeoutMs: 5_000, review: "off" },
+			subagentRunner: hangingRunner,
+		});
+		harnesses.push(harness);
+		harness.setResponses([
+			fauxAssistantMessage(
+				[
+					fauxToolCall("delegate", {
+						role: "scout",
+						question: "Inspect selector",
+						criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+						scope: ["selector.ts"],
+					}),
+				],
+				{ stopReason: "toolUse" },
+			),
+			fauxAssistantMessage("Waiting on the scout."),
+		]);
+		const prompt = harness.session.prompt(OBJECTIVE);
+		const started = Date.now();
+		while (!harness.session.getSubagentStatus().some((item) => item.state === "running" || item.state === "queued")) {
+			if (Date.now() - started > 1_000) throw new Error("Child did not start");
+			await new Promise((resolve) => setTimeout(resolve, 10));
+		}
+		await harness.session.abort();
+		expect(
+			harness.session.getSubagentStatus().every((item) => item.state !== "running" && item.state !== "queued"),
+		).toBe(true);
+		await prompt.catch(() => undefined);
+	});
+
+	it("does not start a reviewer after abort", async () => {
+		const cwd = workspace();
+		const hangingRunner: ChildRunner = async (request) => {
+			await new Promise<void>((resolve) => {
+				if (request.signal.aborted) {
+					resolve();
+					return;
+				}
+				request.signal.addEventListener("abort", () => resolve(), { once: true });
+			});
+			return { kind: "cancelled" };
+		};
+		const harness = await createHarness({
+			cwd,
+			subagents: { enabled: true, childTimeoutMs: 5_000, review: "required" },
+			subagentRunner: hangingRunner,
+		});
+		harnesses.push(harness);
+		harness.session.recordGoalCriteria([{ id: "both-blocks", requirement: "Keep both blocks", required: true }]);
+		harness.setResponses([
+			fauxAssistantMessage(
+				[
+					fauxToolCall("delegate", {
+						role: "scout",
+						question: "Inspect selector",
+						criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+						scope: ["selector.ts"],
+					}),
+				],
+				{ stopReason: "toolUse" },
+			),
+			fauxAssistantMessage("Waiting on the scout."),
+		]);
+		const prompt = harness.session.prompt(OBJECTIVE);
+		const started = Date.now();
+		while (!harness.session.getSubagentStatus().some((item) => item.state === "running" || item.state === "queued")) {
+			if (Date.now() - started > 1_000) throw new Error("Child did not start");
+			await new Promise((resolve) => setTimeout(resolve, 10));
+		}
+		await harness.session.abort();
+		await prompt.catch(() => undefined);
+		expect(harness.session.getSubagentStatus().some((item) => item.role === "reviewer")).toBe(false);
+		expect(
+			harness.session.getSubagentStatus().every((item) => item.state !== "running" && item.state !== "queued"),
+		).toBe(true);
+	});
+
+	it("does not retry a restored provider failure that already used its retry", async () => {
+		const cwd = workspace();
+		const sessionDir = mkdtempSync(join(tmpdir(), "knolo-subagent-retry-reopen-"));
+		const sessionManager = SessionManager.create(cwd, sessionDir);
+		let attempts = 0;
+		const failingRunner: ChildRunner = async () => {
+			attempts += 1;
+			return { kind: "failed", reason: "provider" };
+		};
+		const first = await createHarness({
+			cwd,
+			sessionManager,
+			subagents: { enabled: true, review: "off" },
+			subagentRunner: failingRunner,
+		});
+		harnesses.push(first);
+		first.setResponses([
+			fauxAssistantMessage(
+				[
+					fauxToolCall("delegate", {
+						role: "scout",
+						question: "Inspect selector",
+						criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+						scope: ["selector.ts"],
+					}),
+				],
+				{ stopReason: "toolUse" },
+			),
+			fauxAssistantMessage("Scout failed."),
+			fauxAssistantMessage("Noted the failure."),
+		]);
+		await first.session.prompt(OBJECTIVE);
+		expect(attempts).toBe(2);
+		const taskId = first.session.getSubagentStatus()[0]?.taskId;
+		const saved = [...first.sessionManager.getEntries()]
+			.reverse()
+			.find((entry) => entry.type === "custom" && entry.customType === "knolo.criterion.v1");
+		expect(saved && saved.type === "custom" ? saved.data : undefined).toEqual(
+			expect.objectContaining({
+				providerRetries: expect.objectContaining({ [taskId!]: 1 }),
+			}),
+		);
+		const sessionFile = first.sessionManager.getSessionFile();
+		first.cleanup();
+		harnesses.pop();
+
+		const resumed = await createHarness({
+			cwd,
+			sessionManager: SessionManager.open(sessionFile!, sessionDir),
+			subagents: { enabled: true, review: "off" },
+			subagentRunner: failingRunner,
+		});
+		harnesses.push(resumed);
+		resumed.setResponses([fauxAssistantMessage("Continuing after reopen.")]);
+		await resumed.session.prompt("Continue after the failed scout.");
+		expect(attempts).toBe(2);
+	});
+
+	it("refuses to restore a competing subagent journal writer", async () => {
+		const cwd = workspace();
+		const sessionDir = mkdtempSync(join(tmpdir(), "knolo-subagent-writer-"));
+		const sessionManager = SessionManager.create(cwd, sessionDir);
+		const first = await createHarness({
+			cwd,
+			sessionManager,
+			subagents: { enabled: true },
+			subagentRunner: reportingRunner,
+		});
+		harnesses.push(first);
+		first.setResponses([fauxAssistantMessage("Ready to scout.")]);
+		await first.session.prompt(OBJECTIVE);
+		first.sessionManager.appendCustomEntry("knolo.subagent.v1", {
+			kind: "attempt",
+			assignment: {
+				taskId: "foreign-task",
+				attempt: 1,
+				parentSessionId: first.sessionManager.getSessionId(),
+				anchorEntryId: "foreign-call",
+				goalRevision: 1,
+				snapshotId: "snap-foreign",
+				role: "scout",
+				question: "Inspect selector",
+				criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+				scope: ["selector.ts"],
+				deadlineMs: 120000,
+				maxTurns: 6,
+			},
+			callId: "foreign-call",
+			state: "running",
+			writerId: "other-writer",
+			revision: 1,
+		});
+		const sessionFile = first.sessionManager.getSessionFile();
+		first.cleanup();
+		harnesses.pop();
+
+		await expect(
+			createHarness({
+				cwd,
+				sessionManager: SessionManager.open(sessionFile!, sessionDir),
+				subagents: { enabled: true },
+				subagentRunner: reportingRunner,
+			}),
+		).rejects.toThrow(/Competing subagent journal writer/);
+	});
+});

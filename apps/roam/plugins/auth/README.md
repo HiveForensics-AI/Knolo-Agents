@@ -68,3 +68,7 @@ English and a provider's raw answer never reach the page.
 `knolo:target-api` §7 ("External sign-ins", "The redirect catcher", "MCP OAuth in Settings") and §15 ("Secrets: the
 vault"); `knolo:page` for links to a provider's page. Related plugins: `knolo.providers`, `knolo.mcp`, `knolo.radius`,
 `knolo.secrets`.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

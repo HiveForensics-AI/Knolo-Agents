@@ -89,3 +89,7 @@ replacements, retirements), `persistence.ts` (a slot's stored side: load, find, 
 
 Tests: `test/documents/` (one file per source). Examples: `02-documents.ts`, `21-persisted-documents.ts`,
 `23-keyed-watches.ts`.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

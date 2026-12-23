@@ -1,4 +1,4 @@
-import type { ThinkingLevel } from "@knolo/agent-core";
+import type { RunLimits, ThinkingLevel } from "@knolo/agent-core";
 import type { Model } from "@knolo/ai";
 import type { ScrollViewScrollbar, TerminalCapabilities, WheelScrollLines } from "@knolo/tui";
 import { randomUUID } from "crypto";
@@ -9,6 +9,7 @@ import { CONFIG_DIR_NAME, getAgentDir } from "../config.ts";
 import { normalizePath, resolvePath } from "../utils/paths.ts";
 import { stripBom } from "../utils/text.ts";
 import { DEFAULT_HTTP_IDLE_TIMEOUT_MS, parseHttpIdleTimeoutMs } from "./http-dispatcher.ts";
+import { mergeRunLimits, readRunLimits } from "./run-limits.ts";
 import { SETTINGS_DEFAULTS } from "./settings-defaults.ts";
 import type {
 	CacheWarmingMode,
@@ -44,6 +45,7 @@ export type {
 	ProviderRetrySettings,
 	QuietStartup,
 	RetrySettings,
+	RunLimitsSettings,
 	SessionShareDestination,
 	Settings,
 	TerminalSettings,
@@ -949,6 +951,48 @@ export class SettingsManager {
 			baseDelayMs: this.settings.retry?.baseDelayMs ?? SETTINGS_DEFAULTS.retry.baseDelayMs,
 			maxAgentDelayMs: this.settings.retry?.maxAgentDelayMs ?? SETTINGS_DEFAULTS.retry.maxAgentDelayMs,
 		};
+	}
+
+	/**
+	 * Resolve run limits from global and trusted project settings.
+	 * Each numeric ceiling uses the strictest supplied value. Limits stay absent unless supplied.
+	 */
+	getRunLimits(): RunLimits | undefined {
+		return mergeRunLimits(
+			readRunLimits(this.globalSettings.runLimits, "global"),
+			this.projectTrusted ? readRunLimits(this.projectSettings.runLimits, "project") : undefined,
+		);
+	}
+
+	/**
+	 * Interrupted-turn recovery writes are opt-in from global settings only.
+	 * Project settings cannot enable recovery writes.
+	 */
+	getInterruptedTurnRecovery(): boolean {
+		const value = this.globalSettings.interruptedTurnRecovery;
+		if (value === undefined) return false;
+		if (typeof value !== "boolean") {
+			throw new Error(`Invalid interruptedTurnRecovery setting: ${String(value)}. Expected a boolean.`);
+		}
+		return value;
+	}
+
+	/**
+	 * Managed subagents are opt-in from global settings only.
+	 * Project settings cannot enable managed work.
+	 */
+	getSubagentOptions(): import("./subagents/coordinator.ts").SubagentOptions {
+		const value = this.globalSettings.subagents;
+		if (value === undefined) return { enabled: false };
+		if (typeof value === "boolean") return { enabled: value };
+		if (!value || typeof value !== "object" || Array.isArray(value)) {
+			throw new Error(`Invalid subagents setting: ${String(value)}. Expected a boolean or object.`);
+		}
+		const enabled = (value as { enabled?: unknown }).enabled;
+		if (enabled !== undefined && typeof enabled !== "boolean") {
+			throw new Error(`Invalid subagents.enabled setting: ${String(enabled)}. Expected a boolean.`);
+		}
+		return { enabled: enabled === true, ...(value as object) };
 	}
 
 	getHttpIdleTimeoutMs(): number {

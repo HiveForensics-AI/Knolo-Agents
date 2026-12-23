@@ -19,6 +19,8 @@ type FakeSession = {
 	subscribe: ReturnType<typeof vi.fn>;
 	prompt: ReturnType<typeof vi.fn>;
 	reload: ReturnType<typeof vi.fn>;
+	getRunSnapshot?: () => unknown;
+	getRunLimits?: () => unknown;
 };
 
 type FakeRuntimeHost = {
@@ -151,6 +153,35 @@ describe("runPrintMode", () => {
 
 		expect(exitCode).toBe(1);
 		expect(errorSpy).toHaveBeenCalled();
+	});
+
+	it("exits 1 after an explicit limit stop and skips later prompts", async () => {
+		const runtimeHost = createRuntimeHost(createAssistantMessage({ text: "partial" }));
+		const { session } = runtimeHost;
+		session.getRunSnapshot = vi.fn(() => ({
+			runId: "run-1",
+			state: "settled",
+			stop: "model_limit",
+			modelRequests: 2,
+			toolCalls: 0,
+			nestedCalls: 0,
+			deniedCalls: 0,
+			activeTopLevel: 0,
+			peakTopLevel: 0,
+			elapsedMs: 1,
+		}));
+		const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+		const exitCode = await runPrintMode(runtimeHost as unknown as Parameters<typeof runPrintMode>[0], {
+			mode: "text",
+			initialMessage: "first",
+			messages: ["second"],
+		});
+
+		expect(exitCode).toBe(1);
+		expect(session.prompt).toHaveBeenCalledTimes(1);
+		expect(session.prompt).toHaveBeenCalledWith("first", { images: undefined });
+		expect(errorSpy).toHaveBeenCalledWith("Run stopped: model_limit");
 	});
 
 	// A signal during the final disposal used to hit no handler and kill knolo mid-dispose.

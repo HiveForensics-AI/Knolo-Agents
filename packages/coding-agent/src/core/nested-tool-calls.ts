@@ -8,12 +8,14 @@
  * Nothing here runs until a tool calls `ctx.executeTool()`.
  */
 
-import type {
-	AgentTool,
-	AgentToolCall,
-	AgentToolCallOutcome,
-	AgentToolResult,
-	AgentToolUpdateCallback,
+import {
+	type AgentTool,
+	type AgentToolCall,
+	type AgentToolCallOutcome,
+	type AgentToolResult,
+	type AgentToolUpdateCallback,
+	combineAbortSignals,
+	type RunControl,
 } from "@knolo/agent-core";
 import type { JsonObject, NestedToolCallRecord, NestedToolCalls, TextContent, Usage } from "@knolo/ai";
 import { combineUsage } from "./usage-totals.ts";
@@ -149,6 +151,9 @@ interface CallScope {
 	nextId: number;
 	/** Set inside a call that holds the exclusive queue, so its own nested calls do not wait on it. */
 	holdsQueue: boolean;
+	/** Model-issued tools are depth 0. Direct children are depth 1. */
+	depth: number;
+	generation: number;
 }
 
 function textOf(result: AgentToolResult<unknown>): string {
@@ -164,9 +169,16 @@ export class NestedToolCallRunner {
 	private readonly scopes = new Map<string, CallScope>();
 	/** Serializes nested calls that must not run concurrently. */
 	private queueTail: Promise<void> = Promise.resolve();
+	private runControl: RunControl | undefined;
+	private generation = 0;
 
-	constructor(host: NestedToolCallHost) {
+	constructor(host: NestedToolCallHost, runControl?: RunControl) {
 		this.host = host;
+		this.runControl = runControl;
+	}
+
+	setRunControl(runControl: RunControl | undefined): void {
+		this.runControl = runControl;
 	}
 
 	/**
@@ -181,15 +193,23 @@ export class NestedToolCallRunner {
 	): Promise<AgentToolCallOutcome> {
 		let scope = this.scopes.get(callerId);
 		if (!scope) {
-			scope = { recorder: new NestedCallRecorder(), nextId: 1, holdsQueue: false };
+			scope = {
+				recorder: new NestedCallRecorder(),
+				nextId: 1,
+				holdsQueue: false,
+				depth: 0,
+				generation: this.generation,
+			};
 			this.scopes.set(callerId, scope);
 		}
+		const childDepth = scope.depth + 1;
 		const toolCall: AgentToolCall = {
 			type: "toolCall",
 			id: `${callerId}/${scope.nextId++}`,
 			name,
 			arguments: (args ?? {}) as AgentToolCall["arguments"],
 		};
+		const admission = this.runControl?.admitNestedCall(childDepth);
 		const record = scope.recorder.start(toolCall);
 		await this.host.emit({
 			type: "tool_execution_start",
@@ -198,6 +218,24 @@ export class NestedToolCallRunner {
 			args: toolCall.arguments,
 			parentToolCallId: callerId,
 		});
+
+		if (admission && !admission.ok) {
+			const outcome: AgentToolCallOutcome = {
+				toolCall,
+				result: { content: [{ type: "text", text: admission.message }], details: {} },
+				isError: true,
+			};
+			scope.recorder.finish(record, true, admission.message);
+			await this.host.emit({
+				type: "tool_execution_end",
+				toolCallId: toolCall.id,
+				toolName: name,
+				result: outcome.result,
+				isError: true,
+				parentToolCallId: callerId,
+			});
+			return outcome;
+		}
 
 		const exclusive =
 			!scope.holdsQueue &&
@@ -211,14 +249,37 @@ export class NestedToolCallRunner {
 			});
 			await previous;
 		}
+		const signal = combineAbortSignals(options.signal, this.runControl?.signal);
+		if (signal?.aborted) {
+			release?.();
+			const outcome: AgentToolCallOutcome = {
+				toolCall,
+				result: { content: [{ type: "text", text: "Operation aborted" }], details: {} },
+				isError: true,
+			};
+			scope.recorder.finish(record, true, "Operation aborted");
+			await this.host.emit({
+				type: "tool_execution_end",
+				toolCallId: toolCall.id,
+				toolName: name,
+				result: outcome.result,
+				isError: true,
+				parentToolCallId: callerId,
+			});
+			return outcome;
+		}
+		const generation = this.generation;
 		this.scopes.set(toolCall.id, {
 			recorder: scope.recorder,
 			nextId: 1,
 			holdsQueue: scope.holdsQueue || exclusive,
+			depth: childDepth,
+			generation,
 		});
 		let outcome: AgentToolCallOutcome;
 		try {
-			outcome = await this.host.runToolCall(toolCall, callerId, options.signal, async (partialResult) => {
+			outcome = await this.host.runToolCall(toolCall, callerId, signal, async (partialResult) => {
+				if (generation !== this.generation) return;
 				options.onUpdate?.(partialResult);
 				await this.host.emit({
 					type: "tool_execution_update",
@@ -258,6 +319,7 @@ export class NestedToolCallRunner {
 	}
 
 	clear(): void {
+		this.generation += 1;
 		this.scopes.clear();
 	}
 }

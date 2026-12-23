@@ -110,3 +110,7 @@ await tools.knolo__vcs__tools__comment({ path: "src/move.ts", line: 40, endLine:
 
 `knolo.git` (the git backend), `knolo.sessions` (where a session works), `knolo.environments` (the machine rule), `knolo.harness`
 (code mode).
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

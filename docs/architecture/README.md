@@ -1,8 +1,10 @@
 # Architecture
 
-Knolo Agent is the complete harness. The `knolo-agent` CLI inspects files, runs
-commands, edits content, and works through multi-step tasks from a working
-folder. Configuration lives in `.knolo-agent`. The CLI package is `@knolo/agent`.
+`@knolo/agent-core` is the autonomous agent harness. `@knolo/agent` is Knolo
+Agent: it constructs that harness, owns the session and tools, and ships the
+`knolo-agent` CLI. Coding is one capability. The CLI can inspect files, run
+commands, edit content, and work through multi-step tasks from a working
+folder. Configuration lives in `.knolo-agent`.
 
 Knolo Spawn is the parent-delegation contract. A parent agent calls `issueSpawn`
 and receives an inert envelope. The parent, or a worker it chooses, runs the
@@ -13,7 +15,8 @@ graphs are optional workers. Hosts inject tools, storage, clocks, and
 capabilities. No provider is discovered implicitly. A spawn does not call a
 model.
 
-`knolo-agent-core` owns portable contracts, including spawn validation.
+The crate `knolo-agent-core` owns Spawn portable contracts, including spawn
+validation. It is not the npm harness `@knolo/agent-core`.
 `knolo-agent` owns native execution for callers that want a deterministic worker.
 `knolo-agent-wasm` exposes the JSON protocol, `knolo-agent-icp` hosts that worker
 inside an ICP canister (Phases 0–4: deterministic runtime, host effects, stable
@@ -29,3 +32,7 @@ ICP architecture decisions and constraints:
 - [ICP constraints matrix](icp-constraints-matrix.md)
 - [ICP cost guide](icp-cost-guide.md)
 - [ICP security checklist](icp-security-checklist.md)
+
+## License
+
+Apache-2.0. See the repository [LICENSE](../../LICENSE).

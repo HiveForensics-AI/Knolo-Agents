@@ -15,12 +15,16 @@ const zeroUsage = () => ({
 
 const assistant = (text, options = {}) => ({
 	role: "assistant",
-	content: options.toolCall
-		? [
-				{ type: "text", text },
-				{ type: "toolCall", id: "call-1", name: "read", arguments: { path: "README.md" } },
-			]
-		: [{ type: "text", text }],
+	content: options.toolOnly
+		? [{ type: "toolCall", id: "call-1", name: "read", arguments: { path: "README.md" } }]
+		: options.blocks
+			? options.blocks
+			: options.toolCall
+				? [
+						{ type: "text", text },
+						{ type: "toolCall", id: "call-1", name: "read", arguments: { path: "README.md" } },
+					]
+				: [{ type: "text", text }],
 	api: "anthropic-messages",
 	provider: "fixture",
 	model: options.model ?? requestedModel,
@@ -77,6 +81,55 @@ if (task.startsWith("record-argv:")) {
 } else if (task.startsWith("hold:")) {
 	fs.appendFileSync(task.slice("hold:".length), `${process.pid}\n`);
 	setInterval(() => {}, 1000);
+} else if (task === "two-text-blocks") {
+	emitMessage(
+		assistant("", {
+			blocks: [
+				{ type: "text", text: "summary" },
+				{ type: "text", text: "evidence" },
+			],
+		}),
+	);
+} else if (task === "older-then-tool-only") {
+	emitMessage(assistant("older answer"));
+	emitMessage(assistant("", { toolOnly: true, stopReason: "toolUse" }));
+} else if (task === "dollar-output") {
+	emitMessage(assistant("cost $$ and $&"));
+} else if (task.includes("record-task:")) {
+	const outputFile = task.slice(task.indexOf("record-task:") + "record-task:".length).split(/\s/)[0];
+	fs.writeFileSync(outputFile, task);
+	emitMessage(assistant("recorded"));
+} else if (task === "error-then-retry") {
+	emitMessage(
+		assistant("assistant evidence", {
+			stopReason: "error",
+			errorMessage: "provider evidence",
+		}),
+	);
+	emitMessage(assistant("retry succeeded"));
+} else if (task === "truncated") {
+	emitMessage(assistant("partial answer", { stopReason: "length" }));
+} else if (task === "malformed-only") {
+	process.stdout.write("this is not json\n");
+} else if (task === "invalid-json-between") {
+	emitMessage(assistant("before"));
+	process.stdout.write("{not json\n");
+	emitMessage(assistant("after"));
+} else if (task === "unterminated-final") {
+	process.stdout.write(JSON.stringify({ type: "message_end", message: assistant("unterminated answer") }));
+} else if (task === "progress-only") {
+	emit({ type: "message_update", usage: zeroUsage(), assistantMessageEvent: { type: "text_delta", delta: "tick" } });
+} else if (task === "empty-text") {
+	emitMessage(assistant(""));
+} else if (task === "utf8-split") {
+	const line = `${JSON.stringify({ type: "message_end", message: assistant("a😀b你好é\u2028\u2029") })}\n`;
+	const encoded = Buffer.from(line);
+	const emoji = encoded.indexOf(Buffer.from("😀"));
+	process.stdout.write(encoded.subarray(0, emoji + 1));
+	process.stdout.write(encoded.subarray(emoji + 1));
+} else if (task === "unknown-event") {
+	emit({ type: "future_event", payload: true });
+	emitMessage(assistant("known answer"));
 } else {
 	process.stderr.write(`Unknown fixture task: ${task}\n`);
 	process.exitCode = 2;

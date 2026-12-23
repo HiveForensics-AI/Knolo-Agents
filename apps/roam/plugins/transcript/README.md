@@ -81,3 +81,7 @@ The page-side extension points of this plugin and every other, with code: `knolo
 `knolo:sessions` ("The transcript", "Read marks"), `knolo:target-api` ("Tool cards", "Mentions on the page", "Commands and
 keys"). Related plugins: `knolo.sessions` (the conversations it shows), `knolo.subagents`, `knolo.mentions` (`@`), `knolo.prompt`
 (prompt templates), `knolo.files` (uploads), `knolo.coding` (the session frame).
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

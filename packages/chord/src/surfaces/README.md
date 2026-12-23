@@ -66,3 +66,7 @@ from `@knolo/chord`.
   state. The type `LiveRef` is exported with those bindings.
 
 Tests: `test/surfaces/`.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

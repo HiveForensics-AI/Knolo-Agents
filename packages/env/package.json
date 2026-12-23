@@ -1,6 +1,6 @@
 {
 	"name": "@knolo/env",
-	"version": "1.10.0",
+	"version": "1.11.0",
 	"description": "Remote execution environments for Knolo Durable: a small daemon deployed over SSH and its ExecutionEnv client",
 	"type": "module",
 	"main": "./dist/index.js",
@@ -20,14 +20,15 @@
 		"docs",
 		"README.md",
 		"CHANGELOG.md",
-		"THIRD_PARTY_NOTICES.md"
+		"THIRD_PARTY_NOTICES.md",
+		"LICENSE"
 	],
 	"scripts": {
 		"clean": "node ../../scripts/package-files.mjs clean dist",
 		"build": "tsc -p tsconfig.build.json",
 		"build:daemon": "node scripts/build-daemon.mjs",
 		"test": "vitest --run",
-		"prepublishOnly": "npm run clean && npm run build"
+		"prepublishOnly": "npm run clean && npm run build && node scripts/check-release-daemons.mjs"
 	},
 	"keywords": [
 		"durable-execution",
@@ -46,8 +47,8 @@
 		"node": ">=22.19.0"
 	},
 	"dependencies": {
-		"@knolo/chord": "1.10.0",
-		"@knolo/durable": "1.10.0"
+		"@knolo/chord": "1.11.0",
+		"@knolo/durable": "1.11.0"
 	},
 	"devDependencies": {
 		"vitest": "4.1.12"

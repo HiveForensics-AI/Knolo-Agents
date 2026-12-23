@@ -23,7 +23,7 @@
 //                     written by `npm run generate:model-catalog`)
 
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -71,6 +71,44 @@ function run(command, args, cwd) {
 	return result.stdout;
 }
 
+function gitObjectExists(ref, cwd) {
+	const result = spawnSync("git", ["rev-parse", "--verify", `${ref}^{commit}`], {
+		cwd,
+		encoding: "utf8",
+		stdio: ["ignore", "pipe", "pipe"],
+	});
+	return result.status === 0;
+}
+
+/**
+ * Prefer the release tag. 1.10.0 shipped without `v1.10.0`, so fall back to the
+ * published package's gitHead when that commit is in this checkout.
+ */
+function resolveReleaseSource(release, cwd) {
+	const tag = `v${release}`;
+	if (gitObjectExists(tag, cwd)) return tag;
+
+	let gitHead = "";
+	try {
+		gitHead = run("npm", ["view", `${KNOLO_AI_PACKAGE}@${release}`, "gitHead"], cwd).trim();
+	} catch (error) {
+		const message = error instanceof Error ? error.message : String(error);
+		throw new Error(
+			`Release tag ${tag} is missing, and npm gitHead for ${KNOLO_AI_PACKAGE}@${release} could not be read.\n${message}`,
+		);
+	}
+	if (!gitHead) {
+		throw new Error(`Release tag ${tag} is missing, and ${KNOLO_AI_PACKAGE}@${release} has no gitHead.`);
+	}
+	if (!gitObjectExists(gitHead, cwd)) {
+		throw new Error(
+			`Release tag ${tag} is missing, and published gitHead ${gitHead} is not in this checkout. Fetch full history before running the compatibility check.`,
+		);
+	}
+	console.log(`Release tag ${tag} is missing; checking published gitHead ${gitHead}.`);
+	return gitHead;
+}
+
 function main() {
 	const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 	const { values } = parseArgs({ options: { catalog: { type: "string" } } });
@@ -102,8 +140,18 @@ function main() {
 		console.log(`Checking the model catalog against knolo ${release}...`);
 		// The release's source code.
 		const archive = join(temporaryDir, "release.tar");
-		run("git", ["archive", "--prefix=release/", "--output", archive, `v${release}`], root);
+		run("git", ["archive", "--prefix=release/", "--output", archive, resolveReleaseSource(release, root)], root);
 		run("tar", ["xf", archive, "-C", temporaryDir], root);
+
+		// Published 1.10.0 still lists platform-specific krun runners as workspace
+		// packages. npm ci fails on hosts those runners do not support.
+		const skipKrun = join(root, "nix/skip-incompatible-krun.mjs");
+		if (existsSync(join(releaseDir, "packages/sandbox/package.json"))) {
+			if (!existsSync(skipKrun)) {
+				throw new Error(`Missing ${skipKrun}; cannot install the release tree on this host.`);
+			}
+			run(process.execPath, [skipKrun], releaseDir);
+		}
 
 		// The built-in models users have: the data shipped in the published package.
 		const [{ filename }] = JSON.parse(

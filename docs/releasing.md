@@ -1,13 +1,40 @@
 # Releases and versioning
 
-`knolo-agent`, `knolo-agent-core`, and `@knolo/agents` version independently.
-Change the artifact that owns the API; synchronize versions only when their public
-contracts require it. Breaking API or contract changes require a major version,
-additive APIs a minor version, and compatible fixes a patch. Update compatibility,
-changelog/release notes, locks, and fixtures; run all CI and publication dry-runs.
-Tags are `knolo-agent-vX.Y.Z`, `knolo-agent-core-vX.Y.Z`, and `agents-vX.Y.Z`.
-The WASM adapter currently ships from the workspace and is validated, not separately
-published by the release workflow.
+`knolo-agent`, `knolo-agent-core`, and `@knolo/agents` version independently of
+the harness. The harness packages and `@knolo/roam` share one lockstep version.
+`@knolo/agents` stays `0.4.0` and `@knolo/spawn` stays `0.1.0` unless those
+packages change. Change the artifact that owns the API; synchronize versions
+only when their public contracts require it. Breaking API or contract changes
+require a major version, additive APIs a minor version, and compatible fixes a
+patch. Update compatibility, changelog/release notes, locks, and fixtures; run
+all CI and publication dry-runs.
+Spawn tags are `knolo-agent-vX.Y.Z`, `knolo-agent-core-vX.Y.Z`, and
+`agents-vX.Y.Z`. The harness tag is `vX.Y.Z`. The WASM adapter currently ships
+from the workspace and is validated, not separately published by the release
+workflow.
+
+## Publish the harness
+
+The next harness release is **1.11.0**. Do not republish 1.10.0,
+`@knolo/agents` 0.4.0, `@knolo/spawn` 0.1.0, or crates 0.3.0.
+
+Publish from merged `main`, one package at a time, and wait until each registry
+version is visible before publishing a dependent:
+
+1. Lockstep libraries: `@knolo/schema`, `@knolo/telemetry`, `@knolo/tui`,
+   `@knolo/codemode`, `@knolo/chord`, `@knolo/mcp-client`, `@knolo/ai`,
+   `@knolo/agent-core`, `@knolo/durable`, `@knolo/env`.
+2. `@knolo/agent` 1.11.0.
+3. `@knolo/roam` 1.11.0 with Node 26.15.1.
+4. Model catalog, then the Nix pin.
+5. Tag `v1.11.0` only after npm and the catalog are live.
+
+The Agent MCP client stays `@knolo/mcp-client`. `@knolo/env` publish requires
+the release daemons in `packages/env/bin`. Interface and sandbox packages stay
+at their current versions unless a packed-content change needs a patch bump.
+
+npm publish needs the logged-in `hiveforensics` session and per-package web
+2FA. After publish, a downstream Knolo app bump is a separate pass.
 
 ## Publish Knolo Spawn
 

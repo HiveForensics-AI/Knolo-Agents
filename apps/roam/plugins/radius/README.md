@@ -160,3 +160,7 @@ return await api("mcp__radius"); // what Radius's tools are and how to call them
 `knolo:target-api` ("15. Secrets: the vault" for the sign-in, models, tools and remote access; "Device policy: a seeded
 kind's values and locks"). Related: `knolo.providers`, `knolo.mcp`, `knolo.environments` (machines), `knolo.ports` (port
 forwards), `knolo.backup` (backups at Radius), `knolo.secrets`.
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

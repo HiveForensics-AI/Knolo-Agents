@@ -1,6 +1,6 @@
 # Extension Examples
 
-Example extensions for knolo.
+Example extensions for Knolo Agent.
 
 ## Usage
 
@@ -213,3 +213,7 @@ knolo.on("session_start", async (_event, ctx) => {
   }
 });
 ```
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

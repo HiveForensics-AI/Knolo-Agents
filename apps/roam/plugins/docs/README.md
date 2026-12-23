@@ -73,3 +73,7 @@ them, none inside code. A README row takes its plugin manifest's title and descr
 
 `knolo:target-api` section "Who the agent is, and the docs"; `knolo:knolo-roam` (where to start); `knolo:names` (how docs and
 plugins are named). Related: `knolo.control` (the plugins' states the listing shows).
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).

@@ -91,3 +91,7 @@ Agents never see an address, a sign-in or a key: those are Edit's, a people's ti
 `knolo:target-api` ("The machine kinds and the mcp.json files": the SSH host), `knolo:knolo-roam` ("Sessions and agents").
 Related plugins: `knolo.environments` (machines, the machine rule), `knolo.secrets` (the vault, required), `knolo.sessions`,
 `knolo.terminals`, `knolo.backup` (restore).
+
+## License
+
+Apache-2.0. See the repository [LICENSE](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/LICENSE).
