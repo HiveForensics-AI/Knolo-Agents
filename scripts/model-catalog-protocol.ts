@@ -4,8 +4,8 @@
  * This file is copied verbatim into two repositories. Change both copies in
  * the same pair of pull requests and keep them byte for byte identical:
  *
- *   HiveForensics-AI/Knolo-Agents      scripts/model-catalog-protocol.ts
- *   HiveForensics-AI/Knolo-Agents.dev  src/shared/models/protocol.ts
+ *   HiveForensics-AI/Knolo-Agents         scripts/model-catalog-protocol.ts
+ *   HiveForensics-AI/knolo-core-landing   lib/model-catalog-protocol.ts
  *
  * knolo uses it to publish catalog revisions and to test clients against the
  * catalog selection Knolo Agents performs. Knolo Agents uses it to serve catalog requests.

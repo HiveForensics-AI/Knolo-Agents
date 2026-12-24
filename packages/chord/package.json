@@ -1,6 +1,6 @@
 {
 	"name": "@knolo/chord",
-	"version": "1.11.0",
+	"version": "1.11.1",
 	"description": "Object runtime for apps across processes: contracts, documents, a store, links, plugins with hot reload, HTTP, workers, web and terminal clients",
 	"type": "module",
 	"main": "./dist/index.js",
@@ -176,8 +176,8 @@
 		"node": ">=22.19.0"
 	},
 	"dependencies": {
-		"@knolo/schema": "1.11.0",
-		"@knolo/telemetry": "1.11.0"
+		"@knolo/schema": "1.11.1",
+		"@knolo/telemetry": "1.11.1"
 	},
 	"peerDependencies": {
 		"esbuild": "^0.28.2",

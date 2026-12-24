@@ -1,6 +1,6 @@
 {
 	"name": "@knolo/agent",
-	"version": "1.11.0",
+	"version": "1.11.1",
 	"description": "Knolo Agent, an autonomous agent with coding capabilities, session management, and the knolo-agent CLI",
 	"type": "module",
 	"knoloConfig": {
@@ -43,12 +43,12 @@
 		"prepublishOnly": "npm run clean && npm run build"
 	},
 	"dependencies": {
-		"@knolo/agent-core": "1.11.0",
-		"@knolo/ai": "1.11.0",
-		"@knolo/codemode": "1.11.0",
-		"@knolo/mcp-client": "1.11.0",
-		"@knolo/schema": "1.11.0",
-		"@knolo/tui": "1.11.0",
+		"@knolo/agent-core": "1.11.1",
+		"@knolo/ai": "1.11.1",
+		"@knolo/codemode": "1.11.1",
+		"@knolo/mcp-client": "1.11.1",
+		"@knolo/schema": "1.11.1",
+		"@knolo/tui": "1.11.1",
 		"@silvia-odwyer/photon-node": "0.3.4",
 		"brace-expansion": "5.0.12",
 		"chalk": "6.0.0",

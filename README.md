@@ -33,10 +33,10 @@ workspace.
 
 | Artifact | Role | Published |
 | --- | --- | --- |
-| `@knolo/agent-core` | Autonomous agent harness: loop, tools, events, and state | npm (`1.10.0`); this tree `1.11.0` |
-| `@knolo/agent` / `knolo-agent` | Knolo Agent: sessions, tools, SDK, and CLI, with coding capabilities | npm (`1.10.0`); this tree `1.11.0` |
-| `@knolo/ai` | Model providers for the harness and Knolo Agent | npm (`1.10.0`); this tree `1.11.0` |
-| `@knolo/roam` | Knolo Roam server, command `knolo-roam` | npm (`1.10.0`); this tree `1.11.0` |
+| `@knolo/agent-core` | Autonomous agent harness: loop, tools, events, and state | npm (`1.11.0`); this tree `1.11.1` |
+| `@knolo/agent` / `knolo-agent` | Knolo Agent: sessions, tools, SDK, and CLI, with coding capabilities | npm (`1.11.0`); this tree `1.11.1` |
+| `@knolo/ai` | Model providers for the harness and Knolo Agent | npm (`1.11.0`); this tree `1.11.1` |
+| `@knolo/roam` | Knolo Roam server, command `knolo-roam` | npm (`1.11.0`); this tree `1.11.1` |
 | `@knolo/spawn` | Spawn envelope, receipt, and pack types | npm (`0.1.0`) |
 | `@knolo/agents` | Spawn TypeScript builders, engines, ICP client | npm (`0.4.0`) |
 | `knolo-agent-core` | Spawn portable contracts and validation | crates.io (`0.3.0`) |
@@ -46,7 +46,7 @@ workspace.
 | `@knolo/ui`, `@knolo/icons`, `@knolo/markdown`, `@knolo/fonts`, `@knolo/code-themes`, `@knolo/design-tokens`, `@knolo/images` | Interface packages for Knolo Roam and Knolo p2 | npm |
 | `@knolo/sandbox` | Micro-VM sandbox | npm |
 
-npm currently serves harness **1.10.0**. This tree prepares **1.11.0**.
+npm currently serves harness **1.11.0**. This tree prepares **1.11.1**.
 `@knolo/agent` is the Knolo Agent CLI. `@knolo/agents` is the Spawn runtime.
 They are different packages. The npm harness is `@knolo/agent-core`. The crate
 `knolo-agent-core` is the Spawn contract library. APIs may evolve before 1.0.
@@ -111,26 +111,16 @@ Programs that embed Knolo Agent keep using `createAgentSession()` from
 `@knolo/agents` and crate `knolo-agent-core` are the Spawn stack. They do not
 replace the agent harness.
 
-## Upgrade from 1.10.0
+## Upgrade from 1.11.0
 
-Existing 1.10.0 programs can move to 1.11.0 after that version is published.
+Existing 1.11.0 programs can move to 1.11.1 after that version is published.
 Bump the lockstep harness packages together: `@knolo/ai`, `@knolo/agent-core`,
-`@knolo/agent`, and the other 1.10.0 libraries they already use. Session files
-stay version 3. New run limits, interrupted-turn recovery writes, and managed
-subagents stay off unless a host or global setting enables them.
+`@knolo/agent`, and the other 1.11.0 libraries they already use. Installed
+clients then read the model catalog and latest-version checks from
+`https://www.knolo.dev`. Session files stay version 3. `@knolo/agents` stays
+`0.4.0`, `@knolo/spawn` stays `0.1.0`, and the crates stay `0.3.0`.
 
-Always-on behavior that can affect an existing program:
-
-- `EventStream.result()` rejects with `EventStreamMissingResultError` when a
-  stream ends with no result, instead of hanging.
-- `Agent.prompt()` and `Agent.continue()` reject when a subscriber throws.
-- Request `User-Agent` values now end in `knolo-agent-core` or `knolo-agent`.
-
-`session.completeGoal()` and `session.canCompleteManagedWork()` are async.
-Those methods belong to opt-in managed mode. `@knolo/agents` stays `0.4.0`,
-`@knolo/spawn` stays `0.1.0`, and the crates stay `0.3.0`.
-
-Until 1.11.0 is on npm, keep installing the current 1.10.0 packages. See
+Until 1.11.1 is on npm, keep installing the current 1.11.0 packages. See
 [packages/coding-agent/docs/sdk.md](packages/coding-agent/docs/sdk.md) and
 [docs/compatibility.md](docs/compatibility.md).
 
@@ -1002,8 +992,8 @@ See [docs/compatibility.md](docs/compatibility.md).
 
 ## Status and limitations
 
-This tree prepares `@knolo/agent` and `@knolo/agent-core` **1.11.0**. npm
-currently serves **1.10.0**. Spawn stays `@knolo/agents` **0.4.0** and crates
+This tree prepares `@knolo/agent` and `@knolo/agent-core` **1.11.1**. npm
+currently serves **1.11.0**. Spawn stays `@knolo/agents` **0.4.0** and crates
 `knolo-agent` / `knolo-agent-core` **0.3.0**. APIs may evolve before 1.0.
 
 **Solid today**

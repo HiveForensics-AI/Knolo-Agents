@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Default model catalog and latest-version checks now use `https://www.knolo.dev`. Session files stay version 3.
+
 ## [1.11.0] - 2026-12-23
 
 ### Added

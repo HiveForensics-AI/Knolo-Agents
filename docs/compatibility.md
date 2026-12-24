@@ -7,10 +7,17 @@ support Rust 1.78+; the TypeScript packages support Node 22.19+ and `@knolo/core
 documented JSON contracts. The release matrix records each independently
 versioned artifact and compatible contract.
 
+## Harness 1.11.0 to 1.11.1
+
+npm currently serves the harness lockstep set at 1.11.0. This tree prepares
+1.11.1. Installed clients move catalog and version checks to
+`https://www.knolo.dev`. Session files stay version 3. Spawn and crates stay
+unchanged: `@knolo/agents` stays 0.4.0, `@knolo/spawn` stays 0.1.0, and the
+crates stay 0.3.0.
+
 ## Harness 1.10.0 to 1.11.0
 
-npm currently serves the harness lockstep set at 1.10.0. This tree prepares
-1.11.0. Existing programs upgrade by bumping `@knolo/ai`, `@knolo/agent-core`,
+Existing 1.10.0 programs upgrade by bumping `@knolo/ai`, `@knolo/agent-core`,
 `@knolo/agent`, and the other lockstep libraries together. Session files stay
 version 3. New run limits, interrupted-turn recovery writes, and managed
 subagents stay off unless a host or global setting enables them.
