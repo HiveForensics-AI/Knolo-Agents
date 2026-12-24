@@ -174,7 +174,9 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           printf '{\n  "revision": "%s"\n}\n' "${REVISION}" > nix/model-catalog.json
-          git add nix/model-catalog.json
+          curl -fsSL "https://github.com/HiveForensics-AI/Knolo-Agents/releases/download/model-catalog/${REVISION}.json" -o nix/models.all.json
+          node -e 'const { createHash } = require("node:crypto"); const { readFileSync } = require("node:fs"); const revision = process.env.REVISION; const digest = createHash("sha256").update(readFileSync("nix/models.all.json")).digest("hex"); if (`sha256-${digest}` !== revision) { console.error(`Downloaded catalog does not match ${revision}`); process.exit(1); }'
+          git add nix/model-catalog.json nix/models.all.json
           if git diff --staged --quiet; then
             echo "Model catalog pin is already ${REVISION}."
             exit 0

@@ -17,6 +17,7 @@ on:
       - 'scripts/model-catalog-minimum-version.mjs'
       - 'scripts/model-catalog-protocol.ts'
       - 'scripts/publish-model-catalog.mjs'
+      - 'scripts/publish-model-catalog-github.mjs'
   # GitHub schedules use UTC. Run hourly candidates across the CET/CEST
   # boundaries; the publish job only uploads at 10:17, 12:17, and 14:17
   # Europe/Vienna time.
@@ -86,6 +87,8 @@ jobs:
     needs: generate
     runs-on: ubuntu-latest
     environment: knolo-model-upload
+    permissions:
+      contents: write
     concurrency:
       group: publish-model-catalog-r2
       cancel-in-progress: true
@@ -155,3 +158,9 @@ jobs:
             --bucket knolo-artifacts \
             --endpoint "$R2_ENDPOINT" \
             --source-commit "$(git rev-parse HEAD)"
+
+      - name: Publish model catalog GitHub assets
+        if: steps.publication-window.outputs.allowed == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/publish-model-catalog-github.mjs --input .artifacts/model-catalog
