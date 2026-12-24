@@ -49,6 +49,7 @@
     "test:scripts": "node --test scripts/*.test.mjs scripts/*.test.ts",
     "test:mcp-conformance": "node packages/coding-agent/test/mcp-conformance/run.ts",
     "pack:packages": "node scripts/pack-packages.mjs",
+    "release:roam:local": "node --disable-warning=ExperimentalWarning apps/roam/scripts/release-local.ts",
     "install-lock:coding-agent": "node scripts/generate-coding-agent-install-lock.mjs",
     "prepare": "node scripts/git-hooks.mjs && node scripts/link-roam-self.mjs && node scripts/write-npm-installed-lock.mjs && node scripts/install-pnpm-cli.mjs"
   },

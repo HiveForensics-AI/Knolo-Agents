@@ -15,7 +15,7 @@ workflow.
 
 ## Publish the harness
 
-The next harness release is **1.11.0**. Do not republish 1.10.0,
+Harness **1.11.0** is published. Do not republish 1.11.0, 1.10.0,
 `@knolo/agents` 0.4.0, `@knolo/spawn` 0.1.0, or crates 0.3.0.
 
 Publish from merged `main`, one package at a time, and wait until each registry
@@ -24,10 +24,10 @@ version is visible before publishing a dependent:
 1. Lockstep libraries: `@knolo/schema`, `@knolo/telemetry`, `@knolo/tui`,
    `@knolo/codemode`, `@knolo/chord`, `@knolo/mcp-client`, `@knolo/ai`,
    `@knolo/agent-core`, `@knolo/durable`, `@knolo/env`.
-2. `@knolo/agent` 1.11.0.
-3. `@knolo/roam` 1.11.0 with Node 26.15.1.
+2. `@knolo/agent`.
+3. `@knolo/roam` with Node 26.15.1.
 4. Model catalog, then the Nix pin.
-5. Tag `v1.11.0` only after npm and the catalog are live.
+5. Tag `vX.Y.Z` only after npm and the catalog are live.
 
 The Agent MCP client stays `@knolo/mcp-client`. `@knolo/env` publish requires
 the release daemons in `packages/env/bin`. Interface and sandbox packages stay
