@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Lockstep with harness 1.11.1.
+
 ## [1.11.0] - 2026-12-23
 
 ### Breaking Changes

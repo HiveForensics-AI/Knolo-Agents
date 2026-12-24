@@ -1,10 +1,10 @@
 {
 	"name": "@knolo/agent-install",
-	"version": "1.11.0",
+	"version": "1.11.1",
 	"private": true,
 	"description": "Lockfile root used by the Knolo installer and updater.",
 	"dependencies": {
-		"@knolo/agent": "1.11.0"
+		"@knolo/agent": "1.11.1"
 	},
 	"overrides": {
 		"protobufjs": "7.6.6"
