@@ -31,8 +31,8 @@ export function radiusGateway(): string {
 	return configuredOrigin("KNOLO_ROAM_RADIUS_GATEWAY", DEFAULT_RADIUS_GATEWAY);
 }
 
-/** Knolo Agents, where live model catalogs come from unless `KNOLO_ROAM_MODEL_CATALOG` names another origin. */
-const KNOLO_DEV = "https://github.com/HiveForensics-AI/Knolo-Agents";
+/** knolo.dev, where live model catalogs come from unless `KNOLO_ROAM_MODEL_CATALOG` names another origin. */
+const KNOLO_DEV = "https://www.knolo.dev";
 
 /**
  * Where this Knolo's server fetches live model catalogs (`ServerRuntime.modelCatalogOrigin`), by `radiusGateway`'s rule:

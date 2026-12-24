@@ -2,8 +2,7 @@ import { compare, valid } from "semver";
 import { getKnoloUserAgent } from "./knolo-user-agent.ts";
 import { fetchWithRetry } from "./management-http.ts";
 
-const LATEST_VERSION_URL =
-	process.env.KNOLO_VERSION_CHECK_URL?.trim() || "https://github.com/HiveForensics-AI/Knolo-Agents/api/latest-version";
+const LATEST_VERSION_URL = process.env.KNOLO_VERSION_CHECK_URL?.trim() || "https://www.knolo.dev/api/latest-version";
 const DEFAULT_VERSION_CHECK_TIMEOUT_MS = 10000;
 
 export interface LatestKnoloRelease {

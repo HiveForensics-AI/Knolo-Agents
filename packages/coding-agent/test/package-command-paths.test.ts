@@ -105,7 +105,7 @@ if (process.platform !== "win32") fs.chmodSync(knoloPath, 0o755);
 			"fetch",
 			vi.fn(async (input: string | URL | Request) => {
 				const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-				if (url === "https://github.com/HiveForensics-AI/Knolo-Agents/api/latest-version") {
+				if (url === "https://www.knolo.dev/api/latest-version") {
 					return Response.json({ packageName: PACKAGE_NAME, version: targetVersion });
 				}
 				const releaseUrl = `https://example.test/api/installer/releases/${targetVersion}`;

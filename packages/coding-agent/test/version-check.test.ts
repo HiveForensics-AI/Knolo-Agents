@@ -48,7 +48,7 @@ describe("version checks", () => {
 
 		await expect(getLatestKnoloVersion("1.2.3")).resolves.toBe("1.2.4");
 		expect(fetchMock).toHaveBeenCalledWith(
-			"https://github.com/HiveForensics-AI/Knolo-Agents/api/latest-version",
+			"https://www.knolo.dev/api/latest-version",
 			expect.objectContaining({
 				headers: expect.objectContaining({
 					"User-Agent": expect.stringMatching(/^knolo\/1\.2\.3 /),

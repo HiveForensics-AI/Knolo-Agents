@@ -11,7 +11,7 @@ import { VERSION } from "../config.ts";
 import { getKnoloUserAgent } from "../utils/knolo-user-agent.ts";
 import { fetchWithRetry } from "../utils/management-http.ts";
 
-const DEFAULT_CATALOG_BASE_URL = "https://github.com/HiveForensics-AI/Knolo-Agents";
+const DEFAULT_CATALOG_BASE_URL = "https://www.knolo.dev";
 const REMOTE_CATALOG_ATTEMPT_TIMEOUT_MS = 4_000;
 export const REMOTE_CATALOG_REFRESH_INTERVAL_MS = 4 * 60 * 60 * 1000;
 /**

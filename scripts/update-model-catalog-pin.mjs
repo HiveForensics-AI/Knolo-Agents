@@ -17,7 +17,7 @@ function sha256(bytes) {
 }
 
 async function fetchRevision(revision) {
-	const response = await fetch(`https://github.com/HiveForensics-AI/Knolo-Agents/api/models/revisions/${revision}?${MODEL_TYPES}`);
+	const response = await fetch(`https://www.knolo.dev/api/models/revisions/${revision}?${MODEL_TYPES}`);
 	if (!response.ok) {
 		const error = new Error(`Catalog revision ${revision} is unavailable: HTTP ${response.status}`);
 		if (response.status === 404) error.code = "CATALOG_UNPUBLISHED";
@@ -35,7 +35,7 @@ async function fetchRevision(revision) {
  * clients, which predates any `MINIMUM_KNOLO_VERSION` bump main depends on.
  */
 async function fetchLiveCatalog() {
-	const response = await fetch(`https://github.com/HiveForensics-AI/Knolo-Agents/api/models?${MODEL_TYPES}`);
+	const response = await fetch(`https://www.knolo.dev/api/models?${MODEL_TYPES}`);
 	if (!response.ok) {
 		const error = new Error(`Catalog discovery failed: HTTP ${response.status}`);
 		if (response.status === 404) error.code = "CATALOG_UNPUBLISHED";

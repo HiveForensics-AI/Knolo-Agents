@@ -99,8 +99,8 @@ test("pins the newest typed catalog after verifying its immutable URL", async ()
 	// No knolo-version: main's version is the last release, which Knolo Agents answers
 	// with the catalog for released clients (#10985).
 	assert.deepEqual(requests, [
-		`https://github.com/HiveForensics-AI/Knolo-Agents/api/models?${typed}`,
-		`https://github.com/HiveForensics-AI/Knolo-Agents/api/models/revisions/${liveRevision}?${typed}`,
+		`https://www.knolo.dev/api/models?${typed}`,
+		`https://www.knolo.dev/api/models/revisions/${liveRevision}?${typed}`,
 	]);
 	assert.equal(readPin(), pinFile(liveRevision));
 });
@@ -112,9 +112,9 @@ test("keeps a pin that still hydrates the checkout and has the live model groups
 		updated: false,
 	});
 	assert.deepEqual(requests, [
-		`https://github.com/HiveForensics-AI/Knolo-Agents/api/models/revisions/${currentRevision}?${typed}`,
-		`https://github.com/HiveForensics-AI/Knolo-Agents/api/models?${typed}`,
-		`https://github.com/HiveForensics-AI/Knolo-Agents/api/models/revisions/${liveRevision}?${typed}`,
+		`https://www.knolo.dev/api/models/revisions/${currentRevision}?${typed}`,
+		`https://www.knolo.dev/api/models?${typed}`,
+		`https://www.knolo.dev/api/models/revisions/${liveRevision}?${typed}`,
 	]);
 	assert.equal(readPin(), pinFile(currentRevision));
 });
