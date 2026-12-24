@@ -140,7 +140,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      workflows: write
     steps:
       # Full history, so git can verify that the push to stable is a fast-forward.
       - name: Checkout
