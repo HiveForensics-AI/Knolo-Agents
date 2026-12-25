@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { captureSnapshot, digestWorkspace } from "../src/core/subagents/snapshot.ts";
 import { resolveDeclaredInputs } from "../src/core/verification/inputs.ts";
+import { captureReviewBaseline, planReviewPacket } from "../src/core/verification/packets.ts";
 import { changedInputs, indexWorkspace } from "../src/core/verification/workspace.ts";
 
 function workspace(): string {
@@ -81,6 +82,28 @@ describe("verification workspace", () => {
 			reviewRequired: true,
 		});
 		expect(added.digest).not.toBe(first.digest);
+	});
+
+	it("marks omitted changed files as incomplete review coverage", async () => {
+		const root = workspace();
+		mkdirSync(join(root, "src"));
+		for (let index = 0; index < 80; index += 1) {
+			writeFileSync(join(root, "src", `f${index}.ts`), `export const n${index} = ${index};\n`);
+		}
+		const baselineIndex = await indexWorkspace(root);
+		const baseline = await captureReviewBaseline(root, baselineIndex);
+		for (let index = 0; index < 80; index += 1) {
+			writeFileSync(join(root, "src", `f${index}.ts`), `export const n${index} = ${index + 1};\n`);
+		}
+		const packet = await planReviewPacket({
+			root,
+			baseline,
+			current: await indexWorkspace(root),
+			declaredPaths: ["src"],
+		});
+		expect(packet.changed).toHaveLength(80);
+		expect(packet.scope.length).toBeLessThanOrEqual(64);
+		expect(packet.unresolved).toContain("coverage_incomplete");
 	});
 
 	it("indexes a non-git dirty baseline without rewriting files", async () => {

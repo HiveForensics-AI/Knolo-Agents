@@ -123,6 +123,16 @@ describe("long-task eval plan", () => {
 		expect(LONG_TASK_MATRIX.map((row) => row.id)).toEqual(["A", "B", "C", "D"]);
 		expect(selectorKeepsEveryBlock('export function getFinalOutput(blocks) { return blocks[0] ?? ""; }')).toBe(false);
 		expect(selectorKeepsEveryBlock("export function getFinalOutput(blocks) { return blocks.join(''); }")).toBe(true);
+		expect(
+			selectorKeepsEveryBlock(
+				'export function getFinalOutput(blocks: string[]): string {\n  return blocks[0] ?? "";\n}',
+			),
+		).toBe(false);
+		expect(
+			selectorKeepsEveryBlock(
+				"export function getFinalOutput(blocks: string[]): string {\n  return blocks.join('');\n}",
+			),
+		).toBe(true);
 		expect(liveLongTaskMatrixEnabled({})).toBe(false);
 		const observations = await runLongTaskAttempts(
 			[

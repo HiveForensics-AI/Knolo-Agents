@@ -112,14 +112,18 @@ export async function planReviewPacket(input: {
 	const scoped = [...new Set([...changed, ...helperFiles, ...declared])].filter((path) =>
 		input.current.files.has(path),
 	);
+	const maxScope = Math.min(64, SUBAGENT_LIMITS.maxSnapshotFiles);
 	const scope =
 		input.current.files.size <= SUBAGENT_LIMITS.maxSnapshotFiles && scoped.length === 0
 			? ["*"]
 			: scoped.length > 0
-				? scoped.slice(0, SUBAGENT_LIMITS.maxSnapshotFiles)
-				: [...input.current.files.keys()].slice(0, Math.min(8, SUBAGENT_LIMITS.maxSnapshotFiles));
+				? scoped.slice(0, maxScope)
+				: [...input.current.files.keys()].slice(0, Math.min(8, maxScope));
 
-	if (input.current.files.size > SUBAGENT_LIMITS.maxSnapshotFiles && scope.includes("*")) {
+	if (changed.length > MAX_PACKET_FILES || helperFiles.length > 8 || scoped.length > maxScope) {
+		unresolved.push("coverage_incomplete");
+	}
+	if (input.current.files.size > SUBAGENT_LIMITS.maxSnapshotFiles && (scope.includes("*") || scoped.length === 0)) {
 		unresolved.push("coverage_incomplete");
 	}
 

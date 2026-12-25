@@ -78,6 +78,52 @@ describe("verification decision", () => {
 		expect(stricterReviewPolicy(undefined, "required")).toBe("required");
 	});
 
+	it("keeps an on-risk reviewer objection after a later passing check", () => {
+		const decision = decideVerification({
+			criteria: [
+				{
+					...required,
+					check: { criterionId: "both-blocks", verdict: "pass", inputDigest: "abc", bound: true },
+					review: {
+						criterionId: "both-blocks",
+						verdict: "fail",
+						inputDigest: "abc",
+						coverage: "workspace",
+					},
+				},
+			],
+			reviewPolicy: "on-risk",
+			pendingRequiredWork: false,
+			currentDigest: "abc",
+		});
+		expect(decision.state).toBe("needs-repair");
+		expect(decision.canClose).toBe(false);
+		expect(decision.reasons[0]?.code).toBe("review_objection");
+	});
+
+	it("keeps an on-risk unknown review after a later passing check", () => {
+		const decision = decideVerification({
+			criteria: [
+				{
+					...required,
+					check: { criterionId: "both-blocks", verdict: "pass", inputDigest: "abc", bound: true },
+					review: {
+						criterionId: "both-blocks",
+						verdict: "unknown",
+						inputDigest: "abc",
+						coverage: "workspace",
+					},
+				},
+			],
+			reviewPolicy: "on-risk",
+			pendingRequiredWork: false,
+			currentDigest: "abc",
+		});
+		expect(decision.state).toBe("blocked");
+		expect(decision.canClose).toBe(false);
+		expect(decision.reasons[0]?.code).toBe("review_unknown");
+	});
+
 	it("allows ordinary completion when there are no criteria", () => {
 		expect(
 			decideVerification({

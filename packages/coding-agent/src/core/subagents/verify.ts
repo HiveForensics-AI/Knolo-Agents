@@ -222,7 +222,7 @@ export class CriterionLedger {
 		row.status = "unknown";
 		row.nextAction = reason;
 		if (reason.includes("review")) row.reviewVerdict = "unknown";
-		else row.checkVerdict = row.checkVerdict ?? "unknown";
+		else row.checkVerdict = "unknown";
 	}
 
 	canRetryProviderFailure(taskId: string): boolean {

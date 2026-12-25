@@ -90,9 +90,18 @@ export function historicalLongTaskVariants(): readonly LongTaskVariant[] {
 	return LONG_TASK_VARIANTS;
 }
 
+function selectorJavaScript(source: string): string {
+	return source
+		.replace(/export\s+function\s+getFinalOutput/, "function getFinalOutput")
+		.replace(
+			/function getFinalOutput\s*\(\s*([A-Za-z_$][\w$]*)\s*(?::\s*[^)]+)?\)\s*(?::\s*[^{]+)?\s*\{/,
+			"function getFinalOutput($1) {",
+		);
+}
+
 export function selectorKeepsEveryBlock(source: string): boolean {
 	const module = { exports: {} as { getFinalOutput?: (blocks: string[]) => string } };
-	const body = source.replace(/export\s+function\s+getFinalOutput/, "function getFinalOutput");
+	const body = selectorJavaScript(source);
 	const load = new Function("module", `${body}\nmodule.exports.getFinalOutput = getFinalOutput;`);
 	load(module);
 	const getFinalOutput = module.exports.getFinalOutput;

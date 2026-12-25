@@ -122,7 +122,12 @@ export function decideVerification(input: DecisionInput): Decision {
 			next.add("replan");
 			continue;
 		}
-		if (!reviewRequired(input.reviewPolicy, criterion)) continue;
+		const recordedReviewBlocks =
+			review !== undefined &&
+			(review.verdict !== "pass" ||
+				review.coverage === "incomplete" ||
+				!current(input.currentDigest, review.inputDigest));
+		if (!reviewRequired(input.reviewPolicy, criterion) && !recordedReviewBlocks) continue;
 		if (!review) {
 			pending = true;
 			reasons.push({ criterionId: criterion.id, code: "review_missing" });

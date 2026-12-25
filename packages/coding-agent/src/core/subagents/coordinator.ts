@@ -58,6 +58,7 @@ export type AttemptRecord = {
 	snapshot?: Snapshot;
 	snapshotDigest?: string;
 	workspaceGeneration?: string;
+	reviewInputDigest?: string;
 	usage?: ChildUsage;
 	deliveryId?: string;
 };
@@ -74,6 +75,7 @@ export type CoordinatorDeps = {
 	persistAcceptance?: (assignment: Assignment, callId: string, inputKey: string) => void;
 	persistOutcome?: (record: AttemptRecord) => void;
 	captureSnapshot?: SnapshotCapture;
+	reviewInputDigest?: (assignment: Assignment) => Promise<string | undefined>;
 };
 
 const DEFAULTS = {
@@ -265,6 +267,7 @@ export class SubagentCoordinator {
 				snapshot,
 				snapshotDigest: digestSnapshot(snapshot),
 				workspaceGeneration: await hostGeneration(this.deps.cwd),
+				reviewInputDigest: await this.deps.reviewInputDigest?.(assignment),
 			};
 			this.attempts.set(assignment.taskId, record);
 			this.queue.push(assignment.taskId);
@@ -315,6 +318,7 @@ export class SubagentCoordinator {
 			record.snapshot = snapshot;
 			record.snapshotDigest = digestSnapshot(snapshot);
 			record.workspaceGeneration = await hostGeneration(this.deps.cwd);
+			record.reviewInputDigest = await this.deps.reviewInputDigest?.(record.assignment);
 			record.reason = undefined;
 			record.outcome = undefined;
 			record.usage = undefined;
@@ -531,6 +535,8 @@ export class SubagentCoordinator {
 			record.snapshot = snapshot;
 			record.snapshotDigest = digestSnapshot(snapshot);
 			record.workspaceGeneration = record.workspaceGeneration ?? (await hostGeneration(this.deps.cwd));
+			record.reviewInputDigest =
+				record.reviewInputDigest ?? (await this.deps.reviewInputDigest?.(record.assignment));
 			const runner = this.deps.runner ?? runManagedChild;
 			if (!this.deps.runner && (!this.deps.model || !this.deps.streamFn)) {
 				record.state = "failed";

@@ -225,6 +225,10 @@ describe("goal state and journal", () => {
 			inputDigest: "abc",
 		});
 		expect(ledger.list()[0]?.status).toBe("passed");
+		ledger.markUnknown("both-blocks", "verifier infrastructure failed");
+		expect(ledger.list()[0]?.status).toBe("unknown");
+		expect(ledger.list()[0]?.checkVerdict).toBe("unknown");
+		expect(ledger.canComplete(false)).toBe(false);
 		ledger.invalidate(new Set(["abc"]));
 		expect(ledger.list()[0]?.status).toBe("open");
 		ledger.recordCheck({

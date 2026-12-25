@@ -1325,6 +1325,7 @@ export class AgentSession {
 				parentSessionId: this.sessionId,
 				runner: this._subagentRunner,
 				captureSnapshot: this._subagentCapture,
+				reviewInputDigest: (assignment) => this._reviewInputDigest(assignment),
 				model: this.model,
 				streamFn: this.agent.streamFunction,
 				remainingModelRequests: () => {
@@ -2085,11 +2086,45 @@ export class AgentSession {
 		);
 	}
 
-	private _reviewMatchesWorkspace(
-		record: { assignment: { goalRevision: number }; snapshot?: Snapshot; workspaceGeneration?: string },
+	private async _reviewInputDigest(assignment: {
+		role: string;
+		criteria: readonly { id: string }[];
+		scope: readonly string[];
+	}): Promise<string | undefined> {
+		if (assignment.role !== "reviewer") return undefined;
+		if (this._verificationMode() !== "incremental") return digestWorkspace(this._cwd);
+		const index = await indexWorkspace(this._cwd);
+		const parts: string[] = [];
+		for (const criterion of assignment.criteria) {
+			const declaration = this._checkDeclarations.get(criterion.id);
+			if (!declaration || declaration.paths.includes("*")) {
+				parts.push(`${criterion.id}:${index.generation}`);
+				continue;
+			}
+			parts.push(`${criterion.id}:${resolveDeclaredInputs(index, declaration).digest}`);
+		}
+		if (parts.length === 0) {
+			parts.push(index.generation);
+			parts.push(...assignment.scope);
+		}
+		return createHash("sha256").update(parts.join("\n")).digest("hex");
+	}
+
+	private async _reviewMatchesWorkspace(
+		record: {
+			assignment: {
+				goalRevision: number;
+				role?: string;
+				criteria?: readonly { id: string }[];
+				scope?: readonly string[];
+			};
+			snapshot?: Snapshot;
+			workspaceGeneration?: string;
+			reviewInputDigest?: string;
+		},
 		reviewedDigest: string | undefined,
 		digest: string,
-	): boolean {
+	): Promise<boolean> {
 		if (!this._goal || record.assignment.goalRevision !== this._goal.revision) return false;
 		if (record.snapshot && record.snapshot.files.size > 0) {
 			for (const file of record.snapshot.files.values()) {
@@ -2100,18 +2135,27 @@ export class AgentSession {
 					return false;
 				}
 			}
-			return true;
 		}
+		if (this._verificationMode() !== "incremental") {
+			if (record.workspaceGeneration) return record.workspaceGeneration === digest;
+			return Boolean(reviewedDigest && reviewedDigest === digest);
+		}
+		const currentInputs = await this._reviewInputDigest({
+			role: record.assignment.role ?? "reviewer",
+			criteria: record.assignment.criteria ?? [],
+			scope: record.assignment.scope ?? [],
+		});
+		if (record.reviewInputDigest && currentInputs) return record.reviewInputDigest === currentInputs;
 		if (record.workspaceGeneration) return record.workspaceGeneration === digest;
 		return Boolean(reviewedDigest && reviewedDigest === digest);
 	}
 
-	private _markReviewedIfCurrent(
+	private async _markReviewedIfCurrent(
 		record: { assignment: { goalRevision: number } },
 		reviewedDigest: string | undefined,
 		digest: string,
-	): void {
-		if (this._reviewMatchesWorkspace(record, reviewedDigest, digest) && this._goal) {
+	): Promise<void> {
+		if ((await this._reviewMatchesWorkspace(record, reviewedDigest, digest)) && this._goal) {
 			const required = this._ledger?.list().filter((row) => row.required && row.status !== "waived") ?? [];
 			if (required.every((row) => row.reviewVerdict === "pass" || row.reviewVerdict === "fail")) {
 				this._reviewedRevision = this._goal.revision;
@@ -2176,7 +2220,7 @@ export class AgentSession {
 			const appliedKey = `${record.assignment.taskId}:${record.assignment.attempt}`;
 			const reviewedDigest = this._reviewedDigest(record);
 			if (this._appliedReviewers.has(appliedKey)) {
-				this._markReviewedIfCurrent(record, reviewedDigest, current);
+				await this._markReviewedIfCurrent(record, reviewedDigest, current);
 				continue;
 			}
 			this._appliedReviewers.add(appliedKey);
@@ -2184,10 +2228,10 @@ export class AgentSession {
 				for (const criterion of record.assignment.criteria) {
 					this._ledger.markUnknown(criterion.id, "reviewer unavailable");
 				}
-				this._markReviewedIfCurrent(record, reviewedDigest, current);
+				await this._markReviewedIfCurrent(record, reviewedDigest, current);
 				continue;
 			}
-			if (!this._reviewMatchesWorkspace(record, reviewedDigest, current)) {
+			if (!(await this._reviewMatchesWorkspace(record, reviewedDigest, current))) {
 				for (const criterion of record.assignment.criteria) {
 					this._ledger.markUnknown(criterion.id, "review snapshot is stale");
 				}
@@ -2207,7 +2251,7 @@ export class AgentSession {
 						? "declared"
 						: "workspace",
 			);
-			this._markReviewedIfCurrent(record, reviewedDigest, current);
+			await this._markReviewedIfCurrent(record, reviewedDigest, current);
 		}
 		this._persistLedger();
 	}
