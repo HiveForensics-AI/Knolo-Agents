@@ -116,6 +116,7 @@ describe("RPC run and interrupted-turn commands", () => {
 
 			rpcIo.lineHandler?.(JSON.stringify({ id: "state", type: "get_state" }));
 			rpcIo.lineHandler?.(JSON.stringify({ id: "status", type: "get_subagent_status" }));
+			rpcIo.lineHandler?.(JSON.stringify({ id: "verification", type: "get_verification_status" }));
 			rpcIo.lineHandler?.(
 				JSON.stringify({ id: "cancel-disabled", type: "cancel_subagent", taskId: "missing", attempt: 1 }),
 			);
@@ -130,6 +131,14 @@ describe("RPC run and interrupted-turn commands", () => {
 					success: true,
 					data: { tasks: [] },
 				});
+				expect(lines).toContainEqual(
+					expect.objectContaining({
+						id: "verification",
+						command: "get_verification_status",
+						success: true,
+						data: expect.objectContaining({ canClose: true, criteria: [] }),
+					}),
+				);
 				expect(lines).toContainEqual({
 					id: "cancel-disabled",
 					type: "response",

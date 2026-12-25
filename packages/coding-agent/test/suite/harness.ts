@@ -131,6 +131,7 @@ export interface HarnessOptions {
 	interruptedTurnRecovery?: boolean;
 	subagents?: import("../../src/core/subagents/coordinator.ts").SubagentOptions;
 	subagentRunner?: import("../../src/core/subagents/child.ts").ChildRunner;
+	subagentCapture?: import("../../src/core/subagents/coordinator.ts").SnapshotCapture;
 }
 
 export interface Harness {
@@ -261,6 +262,7 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
 		interruptedTurnRecovery: options.interruptedTurnRecovery,
 		subagents: options.subagents,
 		subagentRunner: options.subagentRunner,
+		subagentCapture: options.subagentCapture,
 	});
 
 	const events: AgentSessionEvent[] = [];

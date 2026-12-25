@@ -66,6 +66,7 @@ describe("managed child runner", () => {
 			},
 		]);
 
+		const usage: Array<{ input?: number; output?: number }> = [];
 		const outcome = await runManagedChild({
 			assignment,
 			snapshot,
@@ -73,10 +74,13 @@ describe("managed child runner", () => {
 			streamFn: streamSimple,
 			signal: new AbortController().signal,
 			sessionId: "child-session",
+			onUsage: (next) => usage.push(next),
 		});
 		expect(outcome).toMatchObject({
 			kind: "reported",
 			report: { summary: "The selector returns the first block." },
 		});
+		expect(usage.length).toBeGreaterThan(0);
+		expect(usage.at(-1)?.input ?? 0).toBeGreaterThanOrEqual(usage[0]?.input ?? 0);
 	});
 });

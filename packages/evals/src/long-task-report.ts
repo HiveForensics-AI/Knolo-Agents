@@ -23,6 +23,7 @@ export type LongTaskVariantSummary = {
 	falseCompletionRate: number | null;
 	lostResults: number;
 	duplicateResults: number;
+	excluded?: readonly LongTaskObservation[];
 };
 
 function rate(successes: number, total: number): number | null {
@@ -66,14 +67,15 @@ export function summarizeLongTaskObservations(observations: readonly LongTaskObs
 		byVariant.set(observation.variant, list);
 	}
 	return [...byVariant.entries()].map(([variant, runs]) => {
-		const scored = runs.filter((run) => run.outcome === "scored");
+		const started = runs.filter((run) => run.outcome !== "skipped");
 		return {
 			variant,
 			runs: runs.length,
-			verifiedSuccessRate: rate(scored.filter((run) => run.verifiedSuccess).length, scored.length),
-			falseCompletionRate: rate(scored.filter((run) => run.falseCompletion).length, scored.length),
+			verifiedSuccessRate: rate(started.filter((run) => run.verifiedSuccess).length, started.length),
+			falseCompletionRate: rate(started.filter((run) => run.falseCompletion).length, started.length),
 			lostResults: runs.reduce((sum, run) => sum + run.lostResults, 0),
 			duplicateResults: runs.reduce((sum, run) => sum + run.duplicateResults, 0),
+			excluded: runs.filter((run) => run.outcome !== "scored"),
 		};
 	});
 }

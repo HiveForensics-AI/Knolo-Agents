@@ -147,6 +147,13 @@ describe("managed verification and repair limits", () => {
 			subagentRunner: claimingRunner,
 		});
 		harnesses.push(resumed);
+		expect(await resumed.session.getVerificationStatus()).toEqual(
+			expect.objectContaining({
+				state: "blocked",
+				canClose: false,
+			}),
+		);
+		resumed.session.registerCriterionCheck("both-blocks", "grep -q 'blocks.join' selector.ts");
 		resumed.setResponses([fauxAssistantMessage("Rechecking after reopen.")]);
 		await resumed.session.prompt("The selector changed.");
 		expect(resumed.session.getCriterionLedger()?.list()[0]?.status).toBe("failed");
@@ -406,6 +413,83 @@ describe("managed verification and repair limits", () => {
 		]);
 		await harness.session.prompt("The selector changed.");
 		expect(reviews).toBeGreaterThan(1);
+		expect(await harness.session.canCompleteManagedWork()).toBe(false);
+	});
+
+	it("keeps an on-risk reviewer objection after a later passing check", async () => {
+		const cwd = workspace("return blocks[0]\n");
+		const reviewer: ChildRunner = async (request) => {
+			const read = readSnapshot(request.snapshot, "selector.ts");
+			return {
+				kind: "reported",
+				report: {
+					summary: "The selector still returns the first block.",
+					findings: request.assignment.criteria.map((criterion) => ({
+						criterionId: criterion.id,
+						assessment: "contradicts" as const,
+						observation: "selector.ts returns blocks[0].",
+						readIds: [read.readId],
+					})),
+					blockers: [],
+				},
+			};
+		};
+		const harness = await createHarness({
+			cwd,
+			subagents: { enabled: true, review: "on-risk" },
+			subagentRunner: reviewer,
+		});
+		harnesses.push(harness);
+		harness.session.recordGoalCriteria([{ id: "both-blocks", requirement: "Keep both blocks", required: true }]);
+		harness.session.registerCriterionCheck("both-blocks", "exit 1");
+		await harness.session.runCriterionCheck("both-blocks");
+		harness.setResponses([
+			fauxAssistantMessage("Checking the selector."),
+			fauxAssistantMessage("Review recorded."),
+			fauxAssistantMessage("Still blocked."),
+		]);
+		await harness.session.prompt("Keep both text blocks.");
+		expect(harness.session.getCriterionLedger()?.list()[0]?.reviewVerdict).toBe("fail");
+		harness.session.registerCriterionCheck("both-blocks", "exit 0");
+		const passed = await harness.session.runCriterionCheck("both-blocks");
+		expect(passed.checkVerdict).toBe("pass");
+		expect(harness.session.getCriterionLedger()?.list()[0]?.reviewVerdict).toBe("fail");
+		expect(await harness.session.canCompleteManagedWork()).toBe(false);
+	});
+
+	it("rejects a whole-workspace review after a file is added during review", async () => {
+		const cwd = workspace("return blocks.join('')\n");
+		const reviewer: ChildRunner = async (request) => {
+			writeFileSync(join(cwd, "extra.ts"), "added during review\n");
+			const read = readSnapshot(request.snapshot, "selector.ts");
+			return {
+				kind: "reported",
+				report: {
+					summary: "The selector joins both blocks.",
+					findings: request.assignment.criteria.map((criterion) => ({
+						criterionId: criterion.id,
+						assessment: "supports" as const,
+						observation: "selector.ts joins both blocks.",
+						readIds: [read.readId],
+					})),
+					blockers: [],
+				},
+			};
+		};
+		const harness = await createHarness({
+			cwd,
+			subagents: { enabled: true, review: "required" },
+			subagentRunner: reviewer,
+		});
+		harnesses.push(harness);
+		harness.session.recordGoalCriteria([{ id: "both-blocks", requirement: "Keep both blocks", required: true }]);
+		harness.setResponses([
+			fauxAssistantMessage("Reviewing the selector."),
+			fauxAssistantMessage("Review recorded."),
+			fauxAssistantMessage("Still blocked."),
+		]);
+		await harness.session.prompt("Keep both text blocks.");
+		expect(harness.session.getCriterionLedger()?.list()[0]?.status).not.toBe("passed");
 		expect(await harness.session.canCompleteManagedWork()).toBe(false);
 	});
 

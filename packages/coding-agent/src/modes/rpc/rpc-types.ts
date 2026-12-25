@@ -31,6 +31,7 @@ export type RpcCommand =
 	| { id?: string; type: "get_state" }
 	| { id?: string; type: "get_run_status" }
 	| { id?: string; type: "get_subagent_status" }
+	| { id?: string; type: "get_verification_status" }
 	| { id?: string; type: "cancel_subagent"; taskId: string; attempt: number }
 	| { id?: string; type: "inspect_interrupted_turn" }
 	| {
@@ -155,6 +156,13 @@ export type RpcResponse =
 			command: "get_subagent_status";
 			success: true;
 			data: { tasks: import("../../core/subagents/coordinator.ts").SubagentStatus[] };
+	  }
+	| {
+			id?: string;
+			type: "response";
+			command: "get_verification_status";
+			success: true;
+			data: Awaited<ReturnType<import("../../core/agent-session.ts").AgentSession["getVerificationStatus"]>>;
 	  }
 	| {
 			id?: string;

@@ -1,9 +1,19 @@
 import { randomUUID } from "node:crypto";
 import type { StreamFn } from "@knolo/agent-core";
 import type { Model } from "@knolo/ai";
+import { type ReviewPolicy, stricterReviewPolicy } from "../verification/decision.ts";
 import { type ChildClock, type ChildRunner, type ChildUsage, runManagedChild } from "./child.ts";
 import { type Assignment, type AttemptOutcome, type Criterion, type Role, subagentInputKey } from "./contracts.ts";
 import { captureSnapshot, digestSnapshot, type Snapshot } from "./snapshot.ts";
+
+async function hostGeneration(root: string): Promise<string> {
+	const { indexWorkspace } = await import("../verification/workspace.ts");
+	return (await indexWorkspace(root)).generation;
+}
+
+export type SnapshotCapture = (root: string, scope: readonly string[]) => Promise<Snapshot>;
+
+export type VerificationMode = "whole-workspace" | "incremental";
 
 export type SubagentOptions = {
 	enabled: boolean;
@@ -12,7 +22,9 @@ export type SubagentOptions = {
 	maxAttempts?: number;
 	maxChildTurns?: number;
 	childTimeoutMs?: number;
-	review?: "off" | "on-risk" | "required";
+	review?: ReviewPolicy;
+	/** Incremental reuse stays off unless the host opts in. Default is conservative whole-workspace verification. */
+	verification?: VerificationMode;
 };
 
 export type SubagentStatus = {
@@ -45,6 +57,8 @@ export type AttemptRecord = {
 	reason?: string;
 	snapshot?: Snapshot;
 	snapshotDigest?: string;
+	workspaceGeneration?: string;
+	reviewInputDigest?: string;
 	usage?: ChildUsage;
 	deliveryId?: string;
 };
@@ -60,6 +74,8 @@ export type CoordinatorDeps = {
 	reserveModelRequest?: () => boolean;
 	persistAcceptance?: (assignment: Assignment, callId: string, inputKey: string) => void;
 	persistOutcome?: (record: AttemptRecord) => void;
+	captureSnapshot?: SnapshotCapture;
+	reviewInputDigest?: (assignment: Assignment) => Promise<string | undefined>;
 };
 
 const DEFAULTS = {
@@ -100,7 +116,11 @@ export function normalizeSubagentOptions(options: SubagentOptions, host?: Subage
 		maxAttempts: clamp(options.maxAttempts, DEFAULTS.maxAttempts, host?.maxAttempts),
 		maxChildTurns: clamp(options.maxChildTurns, DEFAULTS.maxChildTurns, host?.maxChildTurns),
 		childTimeoutMs: clamp(options.childTimeoutMs, DEFAULTS.childTimeoutMs, host?.childTimeoutMs),
-		review: options.review ?? host?.review ?? "on-risk",
+		review: stricterReviewPolicy(options.review, host?.review),
+		verification:
+			options.verification === "incremental" && host?.verification !== "whole-workspace"
+				? "incremental"
+				: "whole-workspace",
 	};
 }
 
@@ -118,6 +138,7 @@ export class SubagentCoordinator {
 	private listeners = 0;
 	private waiters: Array<() => void> = [];
 	private drainWaiters: Array<() => void> = [];
+	private readonly inflight = new Map<string, { inputKey: string; promise: Promise<SubagentStatus> }>();
 
 	constructor(options: SubagentOptions, deps: CoordinatorDeps, host?: SubagentOptions) {
 		this.options = normalizeSubagentOptions(options, host);
@@ -130,6 +151,10 @@ export class SubagentCoordinator {
 
 	get reviewPolicy(): Required<SubagentOptions>["review"] {
 		return this.options.review;
+	}
+
+	get verificationMode(): Required<SubagentOptions>["verification"] {
+		return this.options.verification;
 	}
 
 	get childTimeoutMs(): number {
@@ -164,25 +189,56 @@ export class SubagentCoordinator {
 		}));
 	}
 
+	peekCall(callId: string, inputKey: string): SubagentStatus | Promise<SubagentStatus> | undefined {
+		const existing = [...this.attempts.values()].find((attempt) => attempt.callId === callId);
+		if (existing) {
+			if (existing.inputKey !== inputKey) {
+				throw Object.assign(new Error("Duplicate call ID with different input"), { code: "conflict" });
+			}
+			return this.status().find((item) => item.taskId === existing.assignment.taskId);
+		}
+		const inflight = this.inflight.get(callId);
+		if (!inflight) return undefined;
+		if (inflight.inputKey !== inputKey) {
+			throw Object.assign(new Error("Duplicate call ID with different input"), { code: "conflict" });
+		}
+		return inflight.promise;
+	}
+
 	async delegate(request: DelegateRequest): Promise<SubagentStatus> {
 		if (!this.options.enabled || !this.admissionOpen) {
 			throw Object.assign(new Error("Managed subagents are disabled"), { code: "disabled" });
 		}
 		const inputKey = subagentInputKey(request);
-		const existing = [...this.attempts.values()].find((attempt) => attempt.callId === request.callId);
-		if (existing) {
-			if (existing.inputKey !== inputKey) {
-				throw Object.assign(new Error("Duplicate call ID with different input"), { code: "conflict" });
-			}
-			return this.status().find((item) => item.taskId === existing.assignment.taskId)!;
-		}
+		const admitted = this.peekCall(request.callId, inputKey);
+		if (admitted) return admitted;
 		this.assertCapacity();
 
 		this.reserveParentBudget();
 		this.attemptsThisRun += 1;
 		this.admitting += 1;
+		let resolve!: (value: SubagentStatus) => void;
+		let reject!: (error: unknown) => void;
+		const promise = new Promise<SubagentStatus>((res, rej) => {
+			resolve = res;
+			reject = rej;
+		});
+		this.inflight.set(request.callId, { inputKey, promise });
+		void this.finishDelegate(request, inputKey).then(resolve, reject);
 		try {
-			const snapshot = await captureSnapshot(this.deps.cwd, request.scope);
+			return await promise;
+		} finally {
+			const current = this.inflight.get(request.callId);
+			if (current?.promise === promise) this.inflight.delete(request.callId);
+			this.admitting -= 1;
+			this.notifyDrain();
+		}
+	}
+
+	private async finishDelegate(request: DelegateRequest, inputKey: string): Promise<SubagentStatus> {
+		try {
+			const capture = this.deps.captureSnapshot ?? captureSnapshot;
+			const snapshot = await capture(this.deps.cwd, request.scope);
 			if (!this.admissionOpen) {
 				throw Object.assign(new Error("Managed subagents are disabled"), { code: "disabled" });
 			}
@@ -210,6 +266,8 @@ export class SubagentCoordinator {
 				controller: new AbortController(),
 				snapshot,
 				snapshotDigest: digestSnapshot(snapshot),
+				workspaceGeneration: await hostGeneration(this.deps.cwd),
+				reviewInputDigest: await this.deps.reviewInputDigest?.(assignment),
 			};
 			this.attempts.set(assignment.taskId, record);
 			this.queue.push(assignment.taskId);
@@ -219,9 +277,6 @@ export class SubagentCoordinator {
 		} catch (error) {
 			this.attemptsThisRun -= 1;
 			throw error;
-		} finally {
-			this.admitting -= 1;
-			this.notifyDrain();
 		}
 	}
 
@@ -250,7 +305,8 @@ export class SubagentCoordinator {
 		};
 		record.state = "queued";
 		try {
-			const snapshot = await captureSnapshot(this.deps.cwd, record.assignment.scope);
+			const capture = this.deps.captureSnapshot ?? captureSnapshot;
+			const snapshot = await capture(this.deps.cwd, record.assignment.scope);
 			if (!this.admissionOpen || this.attempts.get(taskId)?.state === "cancelled") {
 				throw Object.assign(new Error("Managed subagents are disabled"), { code: "disabled" });
 			}
@@ -261,6 +317,8 @@ export class SubagentCoordinator {
 			};
 			record.snapshot = snapshot;
 			record.snapshotDigest = digestSnapshot(snapshot);
+			record.workspaceGeneration = await hostGeneration(this.deps.cwd);
+			record.reviewInputDigest = await this.deps.reviewInputDigest?.(record.assignment);
 			record.reason = undefined;
 			record.outcome = undefined;
 			record.usage = undefined;
@@ -357,13 +415,21 @@ export class SubagentCoordinator {
 		}
 	}
 
-	supersedeStale(goalRevision: number): void {
+	supersedeStale(goalRevision: number, criteria?: readonly Criterion[]): void {
 		for (const record of this.attempts.values()) {
-			if (record.assignment.goalRevision < goalRevision && (record.state === "ready" || record.state === "queued")) {
-				record.state = "superseded";
-				record.reason = "stale-goal";
-				record.controller.abort();
-			}
+			if (record.state !== "ready" && record.state !== "queued") continue;
+			const staleCriteria = criteria
+				? record.assignment.criteria.some((assigned) => {
+						const current = criteria.find((criterion) => criterion.id === assigned.id);
+						return (
+							!current || current.requirement !== assigned.requirement || current.required !== assigned.required
+						);
+					})
+				: record.assignment.goalRevision < goalRevision;
+			if (!staleCriteria) continue;
+			record.state = "superseded";
+			record.reason = "stale-goal";
+			record.controller.abort();
 		}
 	}
 
@@ -464,9 +530,13 @@ export class SubagentCoordinator {
 		this.listeners += 1;
 		const timeout = setTimeout(() => record.controller.abort(), record.assignment.deadlineMs);
 		try {
-			const snapshot = record.snapshot ?? (await captureSnapshot(this.deps.cwd, record.assignment.scope));
+			const capture = this.deps.captureSnapshot ?? captureSnapshot;
+			const snapshot = record.snapshot ?? (await capture(this.deps.cwd, record.assignment.scope));
 			record.snapshot = snapshot;
 			record.snapshotDigest = digestSnapshot(snapshot);
+			record.workspaceGeneration = record.workspaceGeneration ?? (await hostGeneration(this.deps.cwd));
+			record.reviewInputDigest =
+				record.reviewInputDigest ?? (await this.deps.reviewInputDigest?.(record.assignment));
 			const runner = this.deps.runner ?? runManagedChild;
 			if (!this.deps.runner && (!this.deps.model || !this.deps.streamFn)) {
 				record.state = "failed";

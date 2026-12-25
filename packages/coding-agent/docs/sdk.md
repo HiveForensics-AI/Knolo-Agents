@@ -116,6 +116,8 @@ When recovery is enabled, inspect an incomplete tool tail with `session.inspectI
 
 See the checked examples for [run limits](../examples/sdk/15-run-limits.ts), [interrupted-turn recovery](../examples/sdk/16-interrupted-turn.ts), and [managed subagents](../examples/sdk/17-managed-subagents.ts).
 
+Managed sessions can read `session.getVerificationStatus()`. The result includes criterion IDs, check and review verdicts, coverage, generation, reason codes, and outstanding actions. Single-agent sessions keep the previous completion path. Incremental reuse stays off unless `subagents.verification` is `"incremental"`. The default managed verification mode is conservative whole-workspace coverage.
+
 ## Configuring a session
 
 Without overrides, the factory creates a `ModelRuntime`, file-backed `SettingsManager`, persistent `SessionManager`, `DefaultResourceLoader`, and the configured default tools.
@@ -128,7 +130,7 @@ Each boundary can be supplied explicitly:
 - `resourceLoader` supplies extensions, skills, prompt templates, themes, and context files.
 - `tools`, `noTools`, `excludeTools`, and `customTools` control the active tool set.
 - `runLimits` and `interruptedTurnRecovery` control per-run ceilings and opt-in recovery writes.
-- `subagents` enables managed read-only scouts and reviewers. `hostSubagents: { enabled: false }` denies managed work even if settings or `subagents` enable it. `session.getSubagentStatus()` and `session.cancelSubagent(taskId, attempt)` query and cancel that work. `session.runCriterionCheck()`, `session.waiveCriterion()`, `session.canCompleteManagedWork()`, and `session.completeGoal()` record parent verification. `canCompleteManagedWork()` and `completeGoal()` are async and recheck the current workspace digest.
+- `subagents` enables managed read-only scouts and reviewers. `hostSubagents: { enabled: false }` denies managed work even if settings or `subagents` enable it. `subagents.verification: "incremental"` opts into scoped reuse; omitting it keeps whole-workspace verification. `session.getSubagentStatus()` and `session.cancelSubagent(taskId, attempt)` query and cancel that work. `session.runCriterionCheck()`, `session.waiveCriterion()`, `session.canCompleteManagedWork()`, and `session.completeGoal()` record parent verification. `canCompleteManagedWork()` and `completeGoal()` are async and recheck the current workspace digest.
 
 Use `DefaultResourceLoader` when you want standard discovery with selected overrides. Supply a custom `ResourceLoader` when the host owns resource storage and discovery completely.
 

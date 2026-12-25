@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { ChildRunner } from "../src/core/subagents/child.ts";
 import { SubagentCoordinator } from "../src/core/subagents/coordinator.ts";
+import { captureSnapshot } from "../src/core/subagents/snapshot.ts";
 
 function workspace(): string {
 	const root = mkdtempSync(join(tmpdir(), "knolo-coord-"));
@@ -473,6 +474,179 @@ describe("subagent coordinator", () => {
 		}
 		expect(reserved).toBe(3);
 		expect(remaining).toBe(1);
+		await coordinator.drain();
+	});
+
+	it("coalesces identical concurrent calls behind a capture barrier", async () => {
+		const started: string[] = [];
+		const persisted: string[] = [];
+		const barrier = deferred<void>();
+		let captures = 0;
+		const coordinator = new SubagentCoordinator(
+			{ enabled: true, maxActive: 2, maxQueued: 8 },
+			{
+				cwd: workspace(),
+				parentSessionId: "session",
+				captureSnapshot: async (root, scope) => {
+					captures += 1;
+					await barrier.promise;
+					return captureSnapshot(root, scope);
+				},
+				persistAcceptance: (assignment) => persisted.push(assignment.taskId),
+				runner: async (request) => {
+					started.push(request.assignment.taskId);
+					return { kind: "cancelled" };
+				},
+			},
+		);
+		const request = {
+			callId: "same-call",
+			role: "scout" as const,
+			question: "Inspect selector",
+			criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+			scope: ["selector.ts"],
+		};
+		const first = coordinator.delegate(request);
+		const second = coordinator.delegate(request);
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		expect(captures).toBe(1);
+		expect(persisted).toHaveLength(0);
+		barrier.resolve();
+		const [left, right] = await Promise.all([first, second]);
+		expect(left.taskId).toBe(right.taskId);
+		expect(persisted).toEqual([left.taskId]);
+		await coordinator.drain();
+		expect(started).toEqual([left.taskId]);
+	});
+
+	it("rejects a conflicting concurrent payload before mutating admission", async () => {
+		const barrier = deferred<void>();
+		const persisted: string[] = [];
+		const coordinator = new SubagentCoordinator(
+			{ enabled: true },
+			{
+				cwd: workspace(),
+				parentSessionId: "session",
+				captureSnapshot: async (root, scope) => {
+					await barrier.promise;
+					return captureSnapshot(root, scope);
+				},
+				persistAcceptance: (assignment) => persisted.push(assignment.taskId),
+				runner: async () => ({ kind: "cancelled" }),
+			},
+		);
+		const first = coordinator.delegate({
+			callId: "same-call",
+			role: "scout",
+			question: "Inspect selector",
+			criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+			scope: ["selector.ts"],
+		});
+		await expect(
+			coordinator.delegate({
+				callId: "same-call",
+				role: "scout",
+				question: "Inspect something else",
+				criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+				scope: ["selector.ts"],
+			}),
+		).rejects.toMatchObject({ code: "conflict" });
+		expect(persisted).toHaveLength(0);
+		expect(coordinator.status()).toHaveLength(0);
+		barrier.resolve();
+		await first;
+		await coordinator.drain();
+		expect(persisted).toHaveLength(1);
+	});
+
+	it("releases a failed capture reservation", async () => {
+		const coordinator = new SubagentCoordinator(
+			{ enabled: true, maxAttempts: 1 },
+			{
+				cwd: workspace(),
+				parentSessionId: "session",
+				captureSnapshot: async () => {
+					throw new Error("capture failed");
+				},
+				runner: async () => ({ kind: "cancelled" }),
+			},
+		);
+		await expect(
+			coordinator.delegate({
+				callId: "fail-capture",
+				role: "scout",
+				question: "Inspect selector",
+				criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+				scope: ["selector.ts"],
+			}),
+		).rejects.toThrow(/capture failed/);
+		expect(coordinator.status()).toHaveLength(0);
+		await expect(
+			coordinator.delegate({
+				callId: "after-failure",
+				role: "scout",
+				question: "Inspect selector",
+				criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+				scope: ["selector.ts"],
+			}),
+		).rejects.toThrow(/capture failed/);
+	});
+
+	it("refuses admission cancelled during capture", async () => {
+		const barrier = deferred<void>();
+		const coordinator = new SubagentCoordinator(
+			{ enabled: true },
+			{
+				cwd: workspace(),
+				parentSessionId: "session",
+				captureSnapshot: async (root, scope) => {
+					await barrier.promise;
+					return captureSnapshot(root, scope);
+				},
+				runner: async () => ({ kind: "cancelled" }),
+			},
+		);
+		const pending = coordinator.delegate({
+			callId: "cancel-during-admit",
+			role: "scout",
+			question: "Inspect selector",
+			criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+			scope: ["selector.ts"],
+		});
+		coordinator.closeAdmission();
+		barrier.resolve();
+		await expect(pending).rejects.toThrow(/disabled/);
+		expect(coordinator.status()).toHaveLength(0);
+	});
+
+	it("joins a reentrant identical delegate during acceptance", async () => {
+		let nested: Promise<{ taskId: string }> | undefined;
+		const coordinator = new SubagentCoordinator(
+			{ enabled: true },
+			{
+				cwd: workspace(),
+				parentSessionId: "session",
+				persistAcceptance: () => {
+					nested = coordinator.delegate({
+						callId: "reenter",
+						role: "scout",
+						question: "Inspect selector",
+						criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+						scope: ["selector.ts"],
+					});
+				},
+				runner: async () => ({ kind: "cancelled" }),
+			},
+		);
+		const handle = await coordinator.delegate({
+			callId: "reenter",
+			role: "scout",
+			question: "Inspect selector",
+			criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+			scope: ["selector.ts"],
+		});
+		expect(nested).toBeDefined();
+		expect((await nested!).taskId).toBe(handle.taskId);
 		await coordinator.drain();
 	});
 
