@@ -142,7 +142,12 @@ const NO_DAEMONS =
  * its model catalog from the network, which a release of Knolo Roam must not change), else `build`.
  */
 function buildPackage(found: WorkspacePackage): void {
-	const script = Object.hasOwn(found.scripts, "build:offline") ? "build:offline" : "build";
+	const script = Object.hasOwn(found.scripts, "build:offline")
+		? "build:offline"
+		: Object.hasOwn(found.scripts, "build")
+			? "build"
+			: undefined;
+	if (script === undefined) return;
 	execFileSync("npm", ["run", script], { cwd: found.directory, stdio: "inherit" });
 }
 

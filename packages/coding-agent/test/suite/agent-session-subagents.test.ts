@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { GOAL_ENTRY_TYPE } from "../../src/core/goal-state.ts";
 import { SessionManager } from "../../src/core/session-manager.ts";
 import type { ChildRunner } from "../../src/core/subagents/child.ts";
-import { readSnapshot } from "../../src/core/subagents/snapshot.ts";
+import { captureSnapshot, readSnapshot } from "../../src/core/subagents/snapshot.ts";
 import { createHarness, type Harness } from "./harness.ts";
 
 const OBJECTIVE = "GOAL-SUBAGENT-keep both text blocks and every JSONL split.";
@@ -236,6 +236,117 @@ describe("managed subagent session integration", () => {
 			expect.objectContaining({ id: "both-blocks", required: true, status: "open" }),
 		]);
 		expect(await harness.session.canCompleteManagedWork()).toBe(false);
+	});
+
+	it("keeps scout A collectible after independent criterion B arrives", async () => {
+		const cwd = workspace();
+		const harness = await createHarness({
+			cwd,
+			subagents: { enabled: true },
+			subagentRunner: reportingRunner,
+		});
+		harnesses.push(harness);
+		const first = await harness.session.delegateSubagent({
+			callId: "scout-a",
+			role: "scout",
+			question: "Inspect selector",
+			criteria: [{ id: "criterion-a", requirement: "Keep both blocks", required: true }],
+			scope: ["selector.ts"],
+		});
+		const started = Date.now();
+		while (harness.session.getSubagentStatus().some((item) => item.state === "queued" || item.state === "running")) {
+			if (Date.now() - started > 1_000) throw new Error("Scout A did not finish");
+			await new Promise((resolve) => setTimeout(resolve, 10));
+		}
+		expect(harness.session.getSubagentStatus().find((item) => item.taskId === first.taskId)?.state).toBe("ready");
+		await harness.session.delegateSubagent({
+			callId: "scout-b",
+			role: "scout",
+			question: "Inspect jsonl",
+			criteria: [{ id: "criterion-b", requirement: "Keep JSONL framing", required: true }],
+			scope: ["jsonl.ts"],
+		});
+		expect(harness.session.getSubagentStatus().find((item) => item.taskId === first.taskId)?.state).toBe("ready");
+		expect(harness.session.collectSubagents([first.taskId])[0]?.state).toBe("ready");
+		expect(
+			harness.session
+				.getCriterionLedger()
+				?.list()
+				.map((row) => row.id),
+		).toEqual(["criterion-a", "criterion-b"]);
+	});
+
+	it("coalesces identical session delegates and rejects a conflicting payload", async () => {
+		const cwd = workspace();
+		const barrier = { release: () => {} };
+		const held = new Promise<void>((resolve) => {
+			barrier.release = resolve;
+		});
+		let captures = 0;
+		const persisted: string[] = [];
+		const harness = await createHarness({
+			cwd,
+			subagents: { enabled: true },
+			subagentCapture: async (root, scope) => {
+				captures += 1;
+				await held;
+				return captureSnapshot(root, scope);
+			},
+			subagentRunner: async (request) => {
+				persisted.push(request.assignment.taskId);
+				return reportingRunner(request);
+			},
+		});
+		harnesses.push(harness);
+		const request = {
+			callId: "session-same",
+			role: "scout" as const,
+			question: "Inspect selector",
+			criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+			scope: ["selector.ts"],
+		};
+		const first = harness.session.delegateSubagent(request);
+		const second = harness.session.delegateSubagent(request);
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		expect(captures).toBe(1);
+		expect(harness.session.getCriterionLedger()?.list() ?? []).toEqual([]);
+		await expect(
+			harness.session.delegateSubagent({
+				...request,
+				question: "Different question",
+			}),
+		).rejects.toMatchObject({ code: "conflict" });
+		expect(harness.session.getCriterionLedger()?.list() ?? []).toEqual([]);
+		barrier.release();
+		const [left, right] = await Promise.all([first, second]);
+		expect(left.taskId).toBe(right.taskId);
+		expect(harness.session.getCriterionLedger()?.list()).toEqual([
+			expect.objectContaining({ id: "both-blocks", required: true }),
+		]);
+	});
+
+	it("leaves no criterion after a failed capture", async () => {
+		const cwd = workspace();
+		const harness = await createHarness({
+			cwd,
+			subagents: { enabled: true },
+			subagentRunner: reportingRunner,
+			subagentCapture: async () => {
+				throw new Error("capture failed");
+			},
+		});
+		harnesses.push(harness);
+		await expect(
+			harness.session.delegateSubagent({
+				callId: "missing-scope",
+				role: "scout",
+				question: "Inspect missing",
+				criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+				scope: ["selector.ts"],
+			}),
+		).rejects.toThrow(/capture failed/);
+		expect(harness.session.getCriterionLedger()?.list() ?? []).toEqual([]);
+		expect(harness.session.getSubagentStatus()).toEqual([]);
 	});
 
 	it("restores the goal reminder across compaction and omits it after pause", async () => {

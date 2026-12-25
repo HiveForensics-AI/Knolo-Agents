@@ -147,6 +147,13 @@ describe("managed verification and repair limits", () => {
 			subagentRunner: claimingRunner,
 		});
 		harnesses.push(resumed);
+		expect(await resumed.session.getVerificationStatus()).toEqual(
+			expect.objectContaining({
+				state: "blocked",
+				canClose: false,
+			}),
+		);
+		resumed.session.registerCriterionCheck("both-blocks", "grep -q 'blocks.join' selector.ts");
 		resumed.setResponses([fauxAssistantMessage("Rechecking after reopen.")]);
 		await resumed.session.prompt("The selector changed.");
 		expect(resumed.session.getCriterionLedger()?.list()[0]?.status).toBe("failed");

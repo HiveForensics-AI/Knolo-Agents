@@ -15,9 +15,9 @@ workflow.
 
 ## Publish the harness
 
-Harness **1.11.0** is published. The next harness release is **1.11.1**.
-Do not republish 1.11.0, 1.10.0, `@knolo/agents` 0.4.0, `@knolo/spawn` 0.1.0,
-or crates 0.3.0.
+Harness **1.11.1** is published. The next harness release is **1.12.0**.
+Do not republish 1.11.1, 1.11.0, 1.10.0, `@knolo/agents` 0.4.0, `@knolo/spawn` 0.1.0,
+or crates 0.3.0. Publishing 1.12.0 stays a later request.
 
 Publish from merged `main`, one package at a time, and wait until each registry
 version is visible before publishing a dependent:

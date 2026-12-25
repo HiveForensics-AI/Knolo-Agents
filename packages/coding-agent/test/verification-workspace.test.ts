@@ -1,0 +1,93 @@
+import { mkdirSync, mkdtempSync, renameSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { captureSnapshot, digestWorkspace } from "../src/core/subagents/snapshot.ts";
+import { resolveDeclaredInputs } from "../src/core/verification/inputs.ts";
+import { changedInputs, indexWorkspace } from "../src/core/verification/workspace.ts";
+
+function workspace(): string {
+	return mkdtempSync(join(tmpdir(), "knolo-verify-ws-"));
+}
+
+describe("verification workspace", () => {
+	it("indexes more than 256 files without using the child payload cap", async () => {
+		const root = workspace();
+		for (let index = 0; index < 256; index += 1) {
+			writeFileSync(join(root, `file-${index}.txt`), "x");
+		}
+		await expect(captureSnapshot(root, ["*"])).resolves.toMatchObject({ files: expect.any(Map) });
+		writeFileSync(join(root, "file-256.txt"), "x");
+		const indexed = await indexWorkspace(root);
+		expect(indexed.files.size).toBe(257);
+		await expect(digestWorkspace(root)).resolves.toMatch(/^[a-f0-9]{64}$/);
+		await expect(captureSnapshot(root, ["*"])).rejects.toThrow(/file cap/);
+		await expect(captureSnapshot(root, ["file-0.txt"])).resolves.toMatchObject({ files: expect.any(Map) });
+	});
+
+	it("keeps a scoped child view under the byte ceiling", async () => {
+		const root = workspace();
+		writeFileSync(join(root, "small.ts"), "ok\n");
+		writeFileSync(join(root, "huge.bin"), Buffer.alloc(2 * 1024 * 1024 + 1, 1));
+		await expect(captureSnapshot(root, ["small.ts"])).resolves.toBeDefined();
+		await expect(captureSnapshot(root, ["huge.bin"])).rejects.toThrow(/byte cap/);
+		writeFileSync(join(root, "almost.bin"), Buffer.alloc(2 * 1024 * 1024 - 1, 1));
+		await expect(captureSnapshot(root, ["almost.bin"])).resolves.toBeDefined();
+	});
+
+	it("records deleted, renamed, and directory membership changes", async () => {
+		const root = workspace();
+		mkdirSync(join(root, "src"));
+		writeFileSync(join(root, "src", "a.ts"), "a\n");
+		writeFileSync(join(root, "README.md"), "readme\n");
+		const before = await indexWorkspace(root);
+		renameSync(join(root, "src", "a.ts"), join(root, "src", "b.ts"));
+		writeFileSync(join(root, "src", "c.ts"), "c\n");
+		const after = await indexWorkspace(root);
+		const changed = changedInputs(before, after).map((item) => item.path);
+		expect(changed).toEqual(expect.arrayContaining(["src/a.ts", "src/b.ts", "src/c.ts", "src"]));
+	});
+
+	it("resolves declared inputs and treats a new matching file as a membership change", async () => {
+		const root = workspace();
+		mkdirSync(join(root, "pkg"));
+		writeFileSync(join(root, "pkg", "index.ts"), "export {}\n");
+		writeFileSync(join(root, "README.md"), "readme\n");
+		const first = resolveDeclaredInputs(await indexWorkspace(root), {
+			id: "pkg-check",
+			version: "1",
+			paths: ["pkg/**"],
+			directoryMembership: ["pkg"],
+			environmentId: "test",
+			reviewRequired: true,
+		});
+		writeFileSync(join(root, "README.md"), "changed\n");
+		const readmeOnly = resolveDeclaredInputs(await indexWorkspace(root), {
+			id: "pkg-check",
+			version: "1",
+			paths: ["pkg/**"],
+			directoryMembership: ["pkg"],
+			environmentId: "test",
+			reviewRequired: true,
+		});
+		expect(readmeOnly.digest).toBe(first.digest);
+		writeFileSync(join(root, "pkg", "extra.ts"), "extra\n");
+		const added = resolveDeclaredInputs(await indexWorkspace(root), {
+			id: "pkg-check",
+			version: "1",
+			paths: ["pkg/**"],
+			directoryMembership: ["pkg"],
+			environmentId: "test",
+			reviewRequired: true,
+		});
+		expect(added.digest).not.toBe(first.digest);
+	});
+
+	it("indexes a non-git dirty baseline without rewriting files", async () => {
+		const root = workspace();
+		writeFileSync(join(root, "dirty.ts"), "user edit\n");
+		const indexed = await indexWorkspace(root);
+		expect(indexed.files.get("dirty.ts")?.kind).toBe("file");
+		expect(indexed.generation).toMatch(/^[a-f0-9]{64}$/);
+	});
+});

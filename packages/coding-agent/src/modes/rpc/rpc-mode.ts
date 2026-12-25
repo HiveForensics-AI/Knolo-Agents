@@ -498,6 +498,10 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 				return success(id, "get_subagent_status", { tasks: session.getSubagentStatus() });
 			}
 
+			case "get_verification_status": {
+				return success(id, "get_verification_status", await session.getVerificationStatus());
+			}
+
 			case "cancel_subagent": {
 				try {
 					return success(id, "cancel_subagent", session.cancelSubagent(command.taskId, command.attempt));

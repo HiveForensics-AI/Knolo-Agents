@@ -104,6 +104,24 @@ function lastAssistant(agent: Agent) {
 	return [...agent.state.messages].reverse().find((message) => message.role === "assistant");
 }
 
+export function sumChildUsage(agent: Agent): ChildUsage {
+	let input = 0;
+	let output = 0;
+	let estimated = false;
+	let seen = false;
+	for (const message of agent.state.messages) {
+		if (message.role !== "assistant") continue;
+		seen = true;
+		if (!message.usage) {
+			estimated = true;
+			continue;
+		}
+		input += message.usage.input ?? 0;
+		output += message.usage.output ?? 0;
+	}
+	return { input, output, estimated: estimated || !seen };
+}
+
 function toolNamesOf(message: { content: Array<{ type: string; name?: string }> }): string[] {
 	return message.content.filter((part) => part.type === "toolCall").map((part) => part.name ?? "");
 }
@@ -152,12 +170,7 @@ export async function runManagedChild(request: ChildRunRequest): Promise<Attempt
 			if (last.stopReason === "length") return { kind: "failed", reason: "truncated" };
 			if (last.stopReason === "error") return { kind: "failed", reason: "provider" };
 			if (last.stopReason === "aborted") return { kind: "cancelled" };
-			const usage = last.usage;
-			request.onUsage?.({
-				input: usage?.input,
-				output: usage?.output,
-				estimated: usage === undefined,
-			});
+			request.onUsage?.(sumChildUsage(agent));
 			const names = toolNamesOf(last);
 			const acceptance = acceptSubmission(
 				request.assignment,

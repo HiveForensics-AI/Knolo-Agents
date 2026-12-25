@@ -58,6 +58,8 @@ export type KnoloCodingAgentHarnessOptions = {
 	workspaceFiles?: Readonly<Record<string, string>>;
 	transformSystemPrompt?: (defaultPrompt: string) => string;
 	expectedKnoloDocumentation?: boolean;
+	subagents?: CreateAgentSessionOptions["subagents"];
+	hostSubagents?: CreateAgentSessionOptions["subagents"];
 };
 
 export type KnoloCodingAgentHarnessWithOutput<TOutput extends JsonValue> = KnoloCodingAgentHarnessOptions & {
@@ -353,6 +355,8 @@ async function runKnoloCodingAgent<TOutput extends JsonValue>(
 				tools: options.tools,
 				noTools: options.noTools,
 				customTools: options.customTools,
+				subagents: options.subagents,
+				hostSubagents: options.hostSubagents,
 			})
 		).session;
 

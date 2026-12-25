@@ -57,6 +57,19 @@ function inScope(path: string, scope: readonly string[]): boolean {
 	return scope.some((entry) => path === entry || path.startsWith(`${entry.replace(/\/$/, "")}/`));
 }
 
+function directoryMayContainScope(path: string, scope: readonly string[]): boolean {
+	if (scope.length === 0) return true;
+	return scope.some((entry) => {
+		const normalized = entry.replace(/\/$/, "");
+		return (
+			normalized === "*" ||
+			path === normalized ||
+			path.startsWith(`${normalized}/`) ||
+			normalized.startsWith(`${path}/`)
+		);
+	});
+}
+
 async function readAuthorizedFile(
 	root: string,
 	relativePath: string,
@@ -97,6 +110,7 @@ async function walk(
 		const absolute = join(current, entry.name);
 		const relativePath = toPosix(relative(root, absolute));
 		if (entry.isDirectory()) {
+			if (!directoryMayContainScope(relativePath, options.scope)) continue;
 			await walk(root, absolute, options, files, total);
 			continue;
 		}
@@ -114,6 +128,13 @@ async function walk(
 			throw new Error(`Refusing secret path: ${relativePath}`);
 		}
 		if (files.size >= SUBAGENT_LIMITS.maxSnapshotFiles) throw new Error(options.fileCapError);
+		const preview = await lstat(absolute);
+		if (
+			preview.size > SUBAGENT_LIMITS.maxSnapshotBytes ||
+			total.bytes + preview.size > SUBAGENT_LIMITS.maxSnapshotBytes
+		) {
+			throw new Error(options.byteCapError);
+		}
 		const file = await readAuthorizedFile(root, relativePath, options.retainBytes);
 		total.bytes += file.size;
 		if (total.bytes > SUBAGENT_LIMITS.maxSnapshotBytes) throw new Error(options.byteCapError);
@@ -132,22 +153,8 @@ function digestFiles(files: Map<string, SnapshotFile>): string {
 }
 
 export async function digestWorkspace(root: string): Promise<string> {
-	const resolvedRoot = await realpath(root);
-	const files = new Map<string, SnapshotFile>();
-	await walk(
-		resolvedRoot,
-		resolvedRoot,
-		{
-			scope: [],
-			refuseRestricted: false,
-			retainBytes: false,
-			fileCapError: "Workspace digest file cap exceeded",
-			byteCapError: "Workspace digest byte cap exceeded",
-		},
-		files,
-		{ bytes: 0 },
-	);
-	return digestFiles(files);
+	const { indexWorkspace } = await import("../verification/workspace.ts");
+	return (await indexWorkspace(root)).generation;
 }
 
 export function digestSnapshot(snapshot: Snapshot): string {

@@ -17,6 +17,11 @@ export type CriterionRow = {
 	repairCycles: number;
 	lastFailureKey?: string;
 	unchangedFailures: number;
+	checkVerdict?: "pass" | "fail" | "unknown";
+	checkDigest?: string;
+	reviewVerdict?: "pass" | "fail" | "unknown";
+	reviewDigest?: string;
+	reviewCoverage?: "declared" | "workspace" | "incomplete";
 };
 
 export type CheckRecord = {
@@ -77,6 +82,11 @@ export class CriterionLedger {
 			current.repairCycles = row.repairCycles;
 			current.lastFailureKey = row.lastFailureKey;
 			current.unchangedFailures = row.unchangedFailures;
+			current.checkVerdict = row.checkVerdict;
+			current.checkDigest = row.checkDigest;
+			current.reviewVerdict = row.reviewVerdict;
+			current.reviewDigest = row.reviewDigest;
+			current.reviewCoverage = row.reviewCoverage;
 		}
 		this.checks.push(...checks);
 		for (const [taskId, count] of Object.entries(providerRetries)) {
@@ -109,6 +119,11 @@ export class CriterionLedger {
 		const row = this.rows.get(check.criterionId);
 		if (!row || row.status === "waived") return;
 		row.snapshotDigest = check.inputDigest;
+		row.checkDigest = check.inputDigest;
+		row.checkVerdict = check.exitStatus === 0 ? "pass" : "fail";
+		if (row.reviewVerdict === "fail" || row.reviewVerdict === "unknown") {
+			return;
+		}
 		if (row.verifier === "reviewer" && (row.status === "failed" || row.status === "unknown")) {
 			return;
 		}
@@ -129,6 +144,8 @@ export class CriterionLedger {
 				if (row.status === "passed" || row.status === "failed" || row.status === "unknown") {
 					row.status = "open";
 					row.nextAction = "recheck";
+					row.checkVerdict = undefined;
+					row.reviewVerdict = undefined;
 				}
 			}
 		}
@@ -143,6 +160,19 @@ export class CriterionLedger {
 		if (stale.size > 0) this.invalidate(stale);
 	}
 
+	invalidateCriteria(ids: ReadonlySet<string>): void {
+		for (const row of this.rows.values()) {
+			if (!ids.has(row.id) || row.status === "waived") continue;
+			if (row.status === "passed" || row.status === "failed" || row.status === "unknown") {
+				row.status = "open";
+				row.nextAction = "recheck";
+				row.checkVerdict = undefined;
+				row.reviewVerdict = undefined;
+			}
+		}
+		this.blockingFinding = this.hasBlockingFinding();
+	}
+
 	recordReview(finding: ReviewFinding): void {
 		const row = this.rows.get(finding.criterionId);
 		if (!row) return;
@@ -154,18 +184,32 @@ export class CriterionLedger {
 		}
 		this.noteFailure(row, `${finding.criterionId}:${finding.objection}:${finding.evidence}`);
 		row.verifier = "reviewer";
+		row.reviewVerdict = "fail";
 		if (row.required) this.blockingFinding = true;
 	}
 
-	recordReviewPass(criterionId: string, evidence: string, inputDigest: string): void {
+	recordReviewPass(
+		criterionId: string,
+		evidence: string,
+		inputDigest: string,
+		options: { registeredCheck?: boolean; coverage?: CriterionRow["reviewCoverage"] } = {},
+	): void {
 		const row = this.rows.get(criterionId);
 		if (!row || row.status === "waived") return;
 		if (!evidence.trim()) {
 			this.markUnknown(criterionId, "reviewer pass lacked evidence");
 			return;
 		}
+		row.reviewDigest = inputDigest;
+		row.reviewVerdict = "pass";
+		row.reviewCoverage = options.coverage ?? row.reviewCoverage ?? "workspace";
+		if (options.registeredCheck && row.checkVerdict !== "pass") {
+			row.nextAction = row.nextAction ?? "check";
+			this.blockingFinding = this.hasBlockingFinding();
+			return;
+		}
 		row.status = "passed";
-		row.verifier = "reviewer";
+		row.verifier = options.registeredCheck ? "deterministic" : "reviewer";
 		row.snapshotDigest = inputDigest;
 		row.nextAction = undefined;
 		row.unchangedFailures = 0;
@@ -177,6 +221,8 @@ export class CriterionLedger {
 		if (!row || row.status === "waived") return;
 		row.status = "unknown";
 		row.nextAction = reason;
+		if (reason.includes("review")) row.reviewVerdict = "unknown";
+		else row.checkVerdict = row.checkVerdict ?? "unknown";
 	}
 
 	canRetryProviderFailure(taskId: string): boolean {
@@ -262,6 +308,7 @@ export function applyReviewerSubmission(
 	}>,
 	inputDigest: string,
 	registeredChecks: ReadonlySet<string>,
+	coverage: CriterionRow["reviewCoverage"] = "workspace",
 ): void {
 	for (const finding of findings) {
 		const evidence = finding.readIds.length > 0 ? `${finding.observation} [${finding.readIds.join(", ")}]` : "";
@@ -277,8 +324,10 @@ export function applyReviewerSubmission(
 			ledger.markUnknown(finding.criterionId, "reviewer evidence missing");
 			continue;
 		}
-		if (registeredChecks.has(finding.criterionId)) continue;
-		ledger.recordReviewPass(finding.criterionId, evidence, inputDigest);
+		ledger.recordReviewPass(finding.criterionId, evidence, inputDigest, {
+			registeredCheck: registeredChecks.has(finding.criterionId),
+			coverage,
+		});
 	}
 }
 

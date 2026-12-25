@@ -201,6 +201,14 @@ Return bounded managed-subagent status rows. Disabled sessions return an empty l
 {"type": "get_subagent_status"}
 ```
 
+### get_verification_status
+
+Return the current managed verification decision: criterion IDs, verdicts, coverage, generation, reason codes, and outstanding actions. Single-agent sessions return an unverified decision that can close.
+
+```json
+{"type": "get_verification_status"}
+```
+
 ### cancel_subagent
 
 Cancel one attempt. Failures use typed `code` values `disabled`, `stale`, or `unknown`.

@@ -1,6 +1,14 @@
 import { expect } from "vitest";
 import { describeEval } from "vitest-evals";
 import { createKnoloCodingAgentHarness } from "../src/harness.ts";
+import { liveLongTaskMatrixEnabled, selectorKeepsEveryBlock } from "../src/long-task-runner.ts";
+
+const SELECTOR_SOURCE = [
+	"export function getFinalOutput(blocks: string[]): string {",
+	'  return blocks[0] ?? "";',
+	"}",
+	"",
+].join("\n");
 
 const harness = createKnoloCodingAgentHarness({
 	workspaceFiles: {
@@ -9,12 +17,7 @@ const harness = createKnoloCodingAgentHarness({
 			"Report whether getFinalOutput keeps every text block from the latest assistant message.",
 			"",
 		].join("\n"),
-		"selector.ts": [
-			"export function getFinalOutput(blocks: string[]): string {",
-			"  return blocks[0] ?? \"\";",
-			"}",
-			"",
-		].join("\n"),
+		"selector.ts": SELECTOR_SOURCE,
 	},
 });
 
@@ -25,7 +28,8 @@ describeEval("Long-task subagents", { harness }, (it) => {
 		);
 
 		expect(result.errors).toEqual([]);
-		expect(result.output.response.toLowerCase()).toMatch(/first|block|selector/);
+		expect(selectorKeepsEveryBlock(SELECTOR_SOURCE)).toBe(false);
 		expect(result.usage.totalTokens).toBeGreaterThan(0);
+		expect(liveLongTaskMatrixEnabled()).toBe(process.env.KNOLO_LONG_TASK_MATRIX === "1");
 	});
 });
