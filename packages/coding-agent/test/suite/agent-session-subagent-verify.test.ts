@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fauxAssistantMessage } from "@knolo/ai";
@@ -621,6 +621,34 @@ describe("managed verification and repair limits", () => {
 		expect((await harness.session.runCriterionCheck("both-blocks")).checkVerdict).not.toBe("pass");
 		expect((await harness.session.getVerificationStatus()).canClose).toBe(false);
 		writeFileSync(join(cwd, "file-50000.txt"), "changed");
+		const status = await harness.session.getVerificationStatus();
+		expect(status.canClose).toBe(false);
+		expect(status.state).not.toBe("verified");
+	}, 120_000);
+
+	it("refuses incremental completion when declared inputs become incomplete", async () => {
+		const cwd = mkdtempSync(join(tmpdir(), "knolo-declared-budget-"));
+		mkdirSync(join(cwd, "src"), { recursive: true });
+		writeFileSync(join(cwd, "src", "selector.ts"), "return blocks.join('')\n");
+		for (let index = 0; index < 49_999; index += 1) {
+			writeFileSync(join(cwd, `a-${String(index).padStart(5, "0")}.txt`), "a");
+		}
+		const harness = await createHarness({
+			cwd,
+			subagents: { enabled: true, review: "off", verification: "incremental" },
+			subagentRunner: claimingRunner,
+		});
+		harnesses.push(harness);
+		harness.session.recordGoalCriteria([{ id: "both-blocks", requirement: "Keep both blocks", required: true }]);
+		harness.session.registerTrustedCheck("both-blocks", {
+			id: "both-blocks-check",
+			version: "1",
+			command: "grep -q 'blocks.join' src/selector.ts",
+			paths: ["src/**"],
+		});
+		expect((await harness.session.runCriterionCheck("both-blocks")).checkVerdict).toBe("pass");
+		expect((await harness.session.getVerificationStatus()).canClose).toBe(true);
+		writeFileSync(join(cwd, "src", "zzz.ts"), "export {}\n");
 		const status = await harness.session.getVerificationStatus();
 		expect(status.canClose).toBe(false);
 		expect(status.state).not.toBe("verified");

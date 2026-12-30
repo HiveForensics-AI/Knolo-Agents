@@ -197,7 +197,7 @@ import { runTrustedCheck } from "./verification/checks.ts";
 import { reviewPacket } from "./verification/controller.ts";
 import { type CheckDeclaration, resolveDeclaredInputs } from "./verification/inputs.ts";
 import { captureReviewBaseline, planReviewPacket, type ReviewBaseline } from "./verification/packets.ts";
-import { indexWorkspace } from "./verification/workspace.ts";
+import { digestInputs, indexWorkspace } from "./verification/workspace.ts";
 import {
 	findLatestResponse,
 	getBranchSelection,
@@ -2185,11 +2185,40 @@ export class AgentSession {
 		criterionId: string,
 		index: Awaited<ReturnType<typeof indexWorkspace>>,
 		workspaceDigest: string,
+		scope?: readonly string[],
 	): string {
 		if (this._verificationMode() !== "incremental") return workspaceDigest;
 		const declaration = this._checkDeclarations.get(criterionId);
-		if (!declaration || declaration.paths.includes("*")) return workspaceDigest;
-		return resolveDeclaredInputs(index, declaration).digest;
+		const declared =
+			!declaration || declaration.paths.includes("*")
+				? workspaceDigest
+				: (() => {
+						const resolved = resolveDeclaredInputs(index, declaration);
+						return `${resolved.coverage}:${resolved.digest}`;
+					})();
+		if (!scope || scope.length === 0) return declared;
+		return createHash("sha256")
+			.update(`${declared}\n${this._reviewedScopeDigest(index, scope)}`)
+			.digest("hex");
+	}
+
+	private _reviewedScopeDigest(index: Awaited<ReturnType<typeof indexWorkspace>>, scope: readonly string[]): string {
+		if (scope.includes("*")) return index.generation;
+		return digestInputs(
+			scope.map((path) => index.files.get(path) ?? { path, kind: "absent" as const, digest: `absent:${path}` }),
+		);
+	}
+
+	private _reviewScopeFor(criterionId: string): readonly string[] | undefined {
+		const records = this._coordinator?.records() ?? [];
+		for (let index = records.length - 1; index >= 0; index -= 1) {
+			const record = records[index];
+			if (record?.assignment.role !== "reviewer") continue;
+			if (record.assignment.criteria.some((criterion) => criterion.id === criterionId)) {
+				return record.assignment.scope;
+			}
+		}
+		return undefined;
 	}
 
 	private async _reviewInputDigest(assignment: {
@@ -2207,12 +2236,13 @@ export class AgentSession {
 				parts.push(`${criterion.id}:${index.generation}`);
 				continue;
 			}
-			parts.push(`${criterion.id}:${resolveDeclaredInputs(index, declaration).digest}`);
+			const resolved = resolveDeclaredInputs(index, declaration);
+			parts.push(`${criterion.id}:${resolved.coverage}:${resolved.digest}`);
 		}
 		if (parts.length === 0) {
 			parts.push(index.generation);
-			parts.push(...assignment.scope);
 		}
+		parts.push(this._reviewedScopeDigest(index, assignment.scope));
 		return createHash("sha256").update(parts.join("\n")).digest("hex");
 	}
 
@@ -2307,11 +2337,21 @@ export class AgentSession {
 				if (incremental && declaration && !declaration.paths.includes("*")) {
 					const resolved = resolveDeclaredInputs(index, declaration);
 					const previous = row.checkDigest ?? row.snapshotDigest;
-					if (previous && previous !== resolved.digest) staleIds.add(row.id);
-				} else if (row.snapshotDigest && row.snapshotDigest !== current && row.checkDigest !== current) {
+					if (resolved.coverage === "incomplete" || (previous && previous !== resolved.digest)) {
+						staleIds.add(row.id);
+					}
+				} else if (
+					row.snapshotDigest &&
+					row.snapshotDigest !== current &&
+					row.checkDigest !== current &&
+					row.reviewDigest !== row.snapshotDigest
+				) {
 					staleIds.add(row.id);
 				}
-				if (row.reviewDigest && row.reviewDigest !== this._reviewBinding(row.id, index, current)) {
+				if (
+					row.reviewDigest &&
+					row.reviewDigest !== this._reviewBinding(row.id, index, current, this._reviewScopeFor(row.id))
+				) {
 					staleReviews.add(row.id);
 				}
 			}
@@ -2401,7 +2441,7 @@ export class AgentSession {
 			applyReviewerSubmission(
 				this._ledger,
 				record.outcome.report.findings,
-				(criterionId) => this._reviewBinding(criterionId, reviewIndex, current),
+				(criterionId) => this._reviewBinding(criterionId, reviewIndex, current, record.assignment.scope),
 				new Set(this._criterionChecks.keys()),
 				this._reviewCoverageFor(record),
 			);

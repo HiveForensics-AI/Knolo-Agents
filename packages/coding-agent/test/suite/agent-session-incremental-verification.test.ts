@@ -280,6 +280,62 @@ describe("incremental verification acceptance", () => {
 		expect(harness.session.getCriterionLedger()?.list()[0]?.reviewVerdict).not.toBe("pass");
 	});
 
+	it("does not keep a review current after a reviewed helper changes", async () => {
+		const cwd = mkdtempSync(join(tmpdir(), "knolo-review-helper-"));
+		writeFileSync(join(cwd, "selector.ts"), "return blocks[0]\n");
+		writeFileSync(join(cwd, "helper.ts"), "export const joinBlocks = (blocks: string[]) => blocks.join('')\n");
+		let lastQuestion = "";
+		const runner: ChildRunner = async (request) => {
+			if (request.assignment.role === "reviewer") lastQuestion = request.assignment.question;
+			const selector = request.snapshot.files.has("selector.ts")
+				? readSnapshot(request.snapshot, "selector.ts")
+				: undefined;
+			return {
+				kind: "reported",
+				report: {
+					summary: "Reviewed the selector.",
+					findings: request.assignment.criteria.map((criterion) => ({
+						criterionId: criterion.id,
+						assessment: "supports" as const,
+						observation: "Selector holds.",
+						readIds: selector ? [selector.readId] : [],
+					})),
+					blockers: [],
+				},
+			};
+		};
+		const harness = await createHarness({
+			cwd,
+			subagents: { enabled: true, review: "required", verification: "incremental" },
+			subagentRunner: runner,
+		});
+		harnesses.push(harness);
+		harness.session.recordGoalCriteria([{ id: "selector", requirement: "Keep both blocks", required: true }]);
+		harness.session.registerTrustedCheck("selector", {
+			id: "selector-check",
+			version: "1",
+			command: "grep -q 'blocks' selector.ts",
+			paths: ["selector.ts"],
+		});
+		harness.setResponses([fauxAssistantMessage("Capturing the review baseline.")]);
+		await harness.session.prompt("Keep both text blocks.");
+		writeFileSync(join(cwd, "selector.ts"), "import { joinBlocks } from './helper.ts'\nreturn joinBlocks(blocks)\n");
+		expect((await harness.session.runCriterionCheck("selector")).checkVerdict).toBe("pass");
+		harness.setResponses([
+			fauxAssistantMessage("Reviewing the selector."),
+			fauxAssistantMessage("Review recorded."),
+			fauxAssistantMessage("Ready."),
+		]);
+		await harness.session.prompt("The selector now joins both blocks.");
+		expect(lastQuestion).toContain("Helper helper.ts");
+		expect(await harness.session.canCompleteManagedWork()).toBe(true);
+
+		writeFileSync(join(cwd, "helper.ts"), "export const joinBlocks = () => ''\n");
+		const status = await harness.session.getVerificationStatus();
+		expect(status.canClose).toBe(false);
+		expect(status.state).not.toBe("verified");
+	});
+
 	it("rejects a review plan that exceeds the hunk budget", async () => {
 		const cwd = mkdtempSync(join(tmpdir(), "knolo-review-cap-"));
 		writeFileSync(join(cwd, "selector.ts"), "return blocks[0]\n");
