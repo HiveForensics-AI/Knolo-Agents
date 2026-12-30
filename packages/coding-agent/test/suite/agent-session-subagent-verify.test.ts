@@ -63,6 +63,44 @@ describe("managed verification and repair limits", () => {
 		await expect(harness.session.completeGoal()).rejects.toThrow(/cannot complete/);
 	});
 
+	it("does not complete waived work while a required child is still pending", async () => {
+		const cwd = workspace();
+		const slowRunner: ChildRunner = async (request) => {
+			await new Promise((resolve) => setTimeout(resolve, 400));
+			return claimingRunner(request);
+		};
+		const harness = await createHarness({
+			cwd,
+			subagents: { enabled: true, review: "off" },
+			subagentRunner: slowRunner,
+		});
+		harnesses.push(harness);
+		harness.setResponses([fauxAssistantMessage("Ready.")]);
+		await harness.session.prompt("Keep both text blocks.");
+		await harness.session.delegateSubagent({
+			callId: "pending-scout",
+			role: "scout",
+			question: "Inspect selector",
+			criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+			scope: ["selector.ts"],
+		});
+		const started = Date.now();
+		while (!harness.session.getSubagentStatus().some((item) => item.state === "queued" || item.state === "running")) {
+			if (Date.now() - started > 1_000) throw new Error("Child did not start");
+			await new Promise((resolve) => setTimeout(resolve, 10));
+		}
+		harness.session.waiveCriterion("both-blocks");
+		expect(await harness.session.canCompleteManagedWork()).toBe(false);
+		await expect(harness.session.completeGoal()).rejects.toThrow(/cannot complete/);
+		const finished = Date.now();
+		while (harness.session.getSubagentStatus().some((item) => item.state === "queued" || item.state === "running")) {
+			if (Date.now() - finished > 2_000) throw new Error("Child did not finish");
+			await new Promise((resolve) => setTimeout(resolve, 10));
+		}
+		harness.session.collectReadyReports();
+		expect(await harness.session.canCompleteManagedWork()).toBe(true);
+	});
+
 	it("records a parent check, rejects a seeded defect, and accepts a clean fix", async () => {
 		const cwd = workspace("return blocks[0]\n");
 		const harness = await createHarness({

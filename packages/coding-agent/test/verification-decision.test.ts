@@ -56,6 +56,17 @@ describe("verification decision", () => {
 		expect(decision.reasons).toEqual([{ criterionId: "both-blocks", code: "user_waived" }]);
 	});
 
+	it("keeps waived criteria from closing while required children are pending", () => {
+		const decision = decideVerification({
+			criteria: [{ ...required, waived: true }],
+			reviewPolicy: "required",
+			pendingRequiredWork: true,
+		});
+		expect(decision.canClose).toBe(false);
+		expect(decision.state).toBe("pending");
+		expect(decision.reasons).toContainEqual({ criterionId: "*", code: "required_work_pending" });
+	});
+
 	it("blocks an unbound restored check", () => {
 		const decision = decideVerification({
 			criteria: [

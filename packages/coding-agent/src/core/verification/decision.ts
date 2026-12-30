@@ -77,9 +77,18 @@ export function decideVerification(input: DecisionInput): Decision {
 
 	const required = input.criteria.filter((criterion) => criterion.required);
 	if (required.length > 0 && required.every((criterion) => criterion.waived)) {
+		const reasons = required.map((criterion) => ({ criterionId: criterion.id, code: "user_waived" }));
+		if (input.pendingRequiredWork) {
+			return {
+				state: "pending",
+				reasons: [...reasons, { criterionId: "*", code: "required_work_pending" }],
+				next: ["check"],
+				canClose: false,
+			};
+		}
 		return {
 			state: "unverified",
-			reasons: required.map((criterion) => ({ criterionId: criterion.id, code: "user_waived" })),
+			reasons,
 			next: [],
 			canClose: true,
 		};
