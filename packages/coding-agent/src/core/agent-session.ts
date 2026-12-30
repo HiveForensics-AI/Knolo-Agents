@@ -1919,6 +1919,7 @@ export class AgentSession {
 		});
 		this._verificationCounters.reviewPages += 1;
 		this._lastReviewPacket = packet;
+		const question = this._reviewQuestion(packet);
 		if (
 			packet.unresolved.some(
 				(item) => item === "hunk_budget" || item === "coverage_incomplete" || item === "byte_budget",
@@ -1932,23 +1933,45 @@ export class AgentSession {
 		const handle = await this.delegateSubagent({
 			callId: `review-${this._goal.revision}-${this._goal.criterionRevision ?? 0}-${this._goal.intentRevision ?? this._goal.revision}-${digest.slice(0, 12)}`,
 			role: "reviewer",
-			question: reviewerPrompt({
-				objective: this._goal.objective,
-				constraints: this._goal.constraints,
-				criteria: this._goal.criteria,
-				diff: reviewPacket({
-					objective: this._goal.objective,
-					constraints: this._goal.constraints,
-					criteria: this._goal.criteria,
-					hunks: packet.hunks,
-					checks: this._ledger.checksRun().map((check) => `${check.criterionId}:${check.exitStatus}`),
-					unresolved: packet.unresolved,
-				}),
-			}),
+			question,
 			criteria: this._goal.criteria,
 			scope: packet.scope,
 		});
 		return handle;
+	}
+
+	private _reviewQuestion(packet: { hunks: string[]; unresolved: string[] }): string {
+		if (!this._goal || !this._ledger) return "";
+		const checks = this._ledger.checksRun().map((check) => `${check.criterionId}:${check.exitStatus}`);
+		const hunks = [...packet.hunks];
+		const unresolved = [...packet.unresolved];
+		const build = () =>
+			reviewerPrompt({
+				objective: this._goal!.objective,
+				constraints: this._goal!.constraints,
+				criteria: this._goal!.criteria,
+				diff: reviewPacket({
+					objective: this._goal!.objective,
+					constraints: this._goal!.constraints,
+					criteria: this._goal!.criteria,
+					hunks,
+					checks,
+					unresolved,
+				}),
+			});
+		let question = build();
+		while (question.length > SUBAGENT_LIMITS.maxQuestionChars && hunks.length > 0) {
+			hunks.pop();
+			if (!unresolved.includes("hunk_budget")) unresolved.push("hunk_budget");
+			question = build();
+		}
+		if (question.length > SUBAGENT_LIMITS.maxQuestionChars) {
+			question = question.slice(0, SUBAGENT_LIMITS.maxQuestionChars);
+			if (!unresolved.includes("hunk_budget")) unresolved.push("hunk_budget");
+		}
+		packet.hunks = hunks;
+		packet.unresolved = unresolved;
+		return question;
 	}
 
 	private async _verificationDecision(): Promise<import("./verification/decision.ts").Decision> {
@@ -2089,6 +2112,17 @@ export class AgentSession {
 		);
 	}
 
+	private _reviewBinding(
+		criterionId: string,
+		index: Awaited<ReturnType<typeof indexWorkspace>>,
+		workspaceDigest: string,
+	): string {
+		if (this._verificationMode() !== "incremental") return workspaceDigest;
+		const declaration = this._checkDeclarations.get(criterionId);
+		if (!declaration || declaration.paths.includes("*")) return workspaceDigest;
+		return resolveDeclaredInputs(index, declaration).digest;
+	}
+
 	private async _reviewInputDigest(assignment: {
 		role: string;
 		criteria: readonly { id: string }[];
@@ -2191,6 +2225,7 @@ export class AgentSession {
 				this._verificationCounters.bytesRead += index.bytesRead;
 			}
 			const staleIds = new Set<string>();
+			const staleReviews = new Set<string>();
 			const incremental = this._verificationMode() === "incremental";
 			for (const row of this._ledger.list()) {
 				const declaration = this._checkDeclarations.get(row.id);
@@ -2198,17 +2233,25 @@ export class AgentSession {
 					const resolved = resolveDeclaredInputs(index, declaration);
 					const previous = row.checkDigest ?? row.snapshotDigest;
 					if (previous && previous !== resolved.digest) staleIds.add(row.id);
-					continue;
-				}
-				if (row.snapshotDigest && row.snapshotDigest !== current && row.checkDigest !== current) {
+				} else if (row.snapshotDigest && row.snapshotDigest !== current && row.checkDigest !== current) {
 					staleIds.add(row.id);
+				}
+				if (row.reviewDigest && row.reviewDigest !== this._reviewBinding(row.id, index, current)) {
+					staleReviews.add(row.id);
 				}
 			}
 			if (staleIds.size > 0) {
 				this._ledger.invalidateCriteria(staleIds);
 				this._reviewedRevision = 0;
 				if (record) this._verificationCounters.rejectedStale += staleIds.size;
-			} else if (record) {
+			}
+			for (const criterionId of staleReviews) {
+				if (staleIds.has(criterionId)) continue;
+				this._ledger.clearReview(criterionId);
+				this._reviewedRevision = 0;
+				if (record) this._verificationCounters.rejectedStale += 1;
+			}
+			if (staleIds.size === 0 && staleReviews.size === 0 && record) {
 				this._verificationCounters.reusedResults += this._ledger
 					.list()
 					.filter((row) => row.status === "passed").length;
@@ -2252,10 +2295,11 @@ export class AgentSession {
 				this._verificationCounters.rejectedStale += 1;
 				continue;
 			}
+			const reviewIndex = await indexWorkspace(this._cwd);
 			applyReviewerSubmission(
 				this._ledger,
 				record.outcome.report.findings,
-				current,
+				(criterionId) => this._reviewBinding(criterionId, reviewIndex, current),
 				new Set(this._criterionChecks.keys()),
 				this._lastReviewPacket?.unresolved.some(
 					(item) => item === "hunk_budget" || item === "coverage_incomplete" || item === "byte_budget",

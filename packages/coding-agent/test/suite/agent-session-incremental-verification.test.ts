@@ -231,6 +231,55 @@ describe("incremental verification acceptance", () => {
 		expect(await harness.session.canCompleteManagedWork()).toBe(false);
 	}, 240_000);
 
+	it("does not keep an earlier review current after a declared input change and check rerun", async () => {
+		const cwd = mkdtempSync(join(tmpdir(), "knolo-review-rebind-"));
+		writeFileSync(join(cwd, "selector.ts"), "return blocks.join('')\n");
+		const runner: ChildRunner = async (request) => {
+			const read = readSnapshot(request.snapshot, "selector.ts");
+			return {
+				kind: "reported",
+				report: {
+					summary: "Reviewed the selector.",
+					findings: request.assignment.criteria.map((criterion) => ({
+						criterionId: criterion.id,
+						assessment: "supports" as const,
+						observation: "Selector holds.",
+						readIds: [read.readId],
+					})),
+					blockers: [],
+				},
+			};
+		};
+		const harness = await createHarness({
+			cwd,
+			subagents: { enabled: true, review: "required", verification: "incremental" },
+			subagentRunner: runner,
+		});
+		harnesses.push(harness);
+		harness.session.recordGoalCriteria([{ id: "selector", requirement: "Keep both blocks", required: true }]);
+		harness.session.registerTrustedCheck("selector", {
+			id: "selector-check",
+			version: "1",
+			command: "grep -q 'blocks.join' selector.ts",
+			paths: ["selector.ts"],
+		});
+		expect((await harness.session.runCriterionCheck("selector")).checkVerdict).toBe("pass");
+		harness.setResponses([
+			fauxAssistantMessage("Reviewing the selector."),
+			fauxAssistantMessage("Review recorded."),
+			fauxAssistantMessage("Ready."),
+		]);
+		await harness.session.prompt("Keep both text blocks.");
+		expect(await harness.session.canCompleteManagedWork()).toBe(true);
+
+		writeFileSync(join(cwd, "selector.ts"), "return blocks.join('') + ''\n");
+		expect((await harness.session.runCriterionCheck("selector")).checkVerdict).toBe("pass");
+		const status = await harness.session.getVerificationStatus();
+		expect(status.canClose).toBe(false);
+		expect(status.state).not.toBe("verified");
+		expect(harness.session.getCriterionLedger()?.list()[0]?.reviewVerdict).not.toBe("pass");
+	});
+
 	it("rejects a review plan that exceeds the hunk budget", async () => {
 		const cwd = mkdtempSync(join(tmpdir(), "knolo-review-cap-"));
 		writeFileSync(join(cwd, "selector.ts"), "return blocks[0]\n");

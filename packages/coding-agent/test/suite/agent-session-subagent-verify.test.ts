@@ -580,6 +580,70 @@ describe("managed verification and repair limits", () => {
 		expect(harness.session.getCriterionLedger()?.list()[0]?.status).toBe("open");
 	});
 
+	it("restores a reviewer whose packet question exceeds the original journal limit", async () => {
+		const cwd = workspace("return blocks.join('')\n");
+		const sessionDir = mkdtempSync(join(tmpdir(), "knolo-review-question-"));
+		const sessionManager = SessionManager.create(cwd, sessionDir);
+		let lastQuestion = "";
+		const reviewer: ChildRunner = async (request) => {
+			lastQuestion = request.assignment.question;
+			const read = readSnapshot(request.snapshot, "selector.ts");
+			return {
+				kind: "reported",
+				report: {
+					summary: "Reviewed the selector.",
+					findings: request.assignment.criteria.map((criterion) => ({
+						criterionId: criterion.id,
+						assessment: "supports" as const,
+						observation: "Selector holds.",
+						readIds: [read.readId],
+					})),
+					blockers: [],
+				},
+			};
+		};
+		const first = await createHarness({
+			cwd,
+			sessionManager,
+			subagents: { enabled: true, review: "required" },
+			subagentRunner: reviewer,
+		});
+		harnesses.push(first);
+		first.session.recordGoalCriteria([{ id: "both-blocks", requirement: "Keep both blocks", required: true }]);
+		first.session.registerCriterionCheck("both-blocks", "grep -q 'blocks.join' selector.ts");
+		first.setResponses([
+			fauxAssistantMessage("Reviewing the selector."),
+			fauxAssistantMessage("Review recorded."),
+			fauxAssistantMessage("Ready."),
+		]);
+		await first.session.prompt("Keep both text blocks.");
+		writeFileSync(join(cwd, "selector.ts"), `${"keep both blocks\n".repeat(400)}return blocks.join('')\n`);
+		await first.session.runCriterionCheck("both-blocks");
+		await first.session.requestFreshReview();
+		const started = Date.now();
+		while (first.session.getSubagentStatus().some((item) => item.state === "queued" || item.state === "running")) {
+			if (Date.now() - started > 2_000) throw new Error("Reviewer did not finish");
+			await new Promise((resolve) => setTimeout(resolve, 10));
+		}
+		expect(lastQuestion.length).toBeGreaterThan(4000);
+		const reviewersBefore = first.session.getSubagentStatus().filter((item) => item.role === "reviewer");
+		expect(reviewersBefore.length).toBeGreaterThan(1);
+		const sessionFile = first.sessionManager.getSessionFile();
+		first.cleanup();
+		harnesses.pop();
+
+		const resumed = await createHarness({
+			cwd,
+			sessionManager: SessionManager.open(sessionFile!, sessionDir),
+			subagents: { enabled: true, review: "required" },
+			subagentRunner: reviewer,
+		});
+		harnesses.push(resumed);
+		expect(resumed.session.getSubagentStatus().filter((item) => item.role === "reviewer")).toHaveLength(
+			reviewersBefore.length,
+		);
+	});
+
 	it("emits sanitized telemetry for admission and completion", async () => {
 		const cwd = workspace();
 		const harness = await createHarness({

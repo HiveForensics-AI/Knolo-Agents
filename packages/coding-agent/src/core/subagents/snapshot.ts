@@ -30,6 +30,10 @@ const SECRET_NAME =
 	/(^|\/)(\.env(\..+)?|credentials|secrets?|id_rsa|id_dsa|id_ecdsa|id_ed25519|.*\.(pem|key|p12|pfx)|.*\.npmrc|\.netrc|\.git-credentials)$/i;
 const EMPTY_BYTES = Buffer.alloc(0);
 
+export function isRestrictedSnapshotPath(path: string): boolean {
+	return SECRET_NAME.test(path);
+}
+
 type WalkOptions = {
 	scope: readonly string[];
 	refuseRestricted: boolean;
@@ -123,7 +127,7 @@ async function walk(
 			if (!options.refuseRestricted) continue;
 			throw new Error(`Refusing special file: ${relativePath}`);
 		}
-		if (SECRET_NAME.test(relativePath)) {
+		if (isRestrictedSnapshotPath(relativePath)) {
 			if (!options.refuseRestricted) continue;
 			throw new Error(`Refusing secret path: ${relativePath}`);
 		}

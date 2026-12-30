@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { SUBAGENT_LIMITS } from "../subagents/contracts.ts";
+import { isRestrictedSnapshotPath } from "../subagents/snapshot.ts";
 import { generateUnifiedPatch } from "../tools/edit-diff.ts";
 import { changedInputs, HOST_INDEX_LIMITS, type WorkspaceIndex } from "./workspace.ts";
 
@@ -37,6 +38,7 @@ export async function captureReviewBaseline(root: string, index: WorkspaceIndex)
 	const contents = new Map<string, string>();
 	let bytes = 0;
 	for (const path of [...index.files.keys()].sort()) {
+		if (isRestrictedSnapshotPath(path)) continue;
 		try {
 			const text = await readFile(join(root, path), "utf8");
 			const size = Buffer.byteLength(text);
@@ -68,6 +70,10 @@ export async function planReviewPacket(input: {
 	let hunkChars = 0;
 
 	for (const path of changed.slice(0, MAX_PACKET_FILES)) {
+		if (isRestrictedSnapshotPath(path)) {
+			hunks.push(`Restricted path changed: ${path}`);
+			continue;
+		}
 		const before = input.baseline?.contents.get(path) ?? "";
 		let after = "";
 		try {
@@ -94,12 +100,15 @@ export async function planReviewPacket(input: {
 				(file) => file === path || file.startsWith(`${path.replace(/\/\*\*$/, "").replace(/\/$/, "")}/`),
 			);
 			for (const file of matches.slice(0, 8)) {
+				if (isRestrictedSnapshotPath(file)) continue;
 				const text = await readFile(join(input.root, file), "utf8").catch(() => "");
 				if (text) hunks.push(`Declared ${file}:\n${text.slice(0, 2_000)}`);
 			}
 		}
 	}
-	const helperFiles = [...helpers].filter((path) => input.current.files.has(path) && !changed.includes(path));
+	const helperFiles = [...helpers].filter(
+		(path) => input.current.files.has(path) && !changed.includes(path) && !isRestrictedSnapshotPath(path),
+	);
 	for (const path of helperFiles.slice(0, 8)) {
 		const text =
 			input.baseline?.contents.get(path) ?? (await readFile(join(input.root, path), "utf8").catch(() => ""));
@@ -109,8 +118,8 @@ export async function planReviewPacket(input: {
 	}
 
 	const declared = (input.declaredPaths ?? []).filter((path) => path !== "*");
-	const scoped = [...new Set([...changed, ...helperFiles, ...declared])].filter((path) =>
-		input.current.files.has(path),
+	const scoped = [...new Set([...changed, ...helperFiles, ...declared])].filter(
+		(path) => input.current.files.has(path) && !isRestrictedSnapshotPath(path),
 	);
 	const maxScope = Math.min(64, SUBAGENT_LIMITS.maxSnapshotFiles);
 	const scope =

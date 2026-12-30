@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -104,6 +104,24 @@ describe("verification workspace", () => {
 		expect(packet.changed).toHaveLength(80);
 		expect(packet.scope.length).toBeLessThanOrEqual(64);
 		expect(packet.unresolved).toContain("coverage_incomplete");
+	});
+
+	it("keeps restricted file contents out of review packets", async () => {
+		const root = workspace();
+		writeFileSync(join(root, "selector.ts"), "return blocks[0]\n");
+		writeFileSync(join(root, ".env"), "KNOLLO_PACKET_SECRET=do-not-leak\n");
+		const baseline = await captureReviewBaseline(root, await indexWorkspace(root));
+		expect([...baseline.contents.values()].join("\n")).not.toContain("KNOLLO_PACKET_SECRET");
+		unlinkSync(join(root, ".env"));
+		writeFileSync(join(root, "selector.ts"), "return blocks.join('')\n");
+		const packet = await planReviewPacket({
+			root,
+			baseline,
+			current: await indexWorkspace(root),
+			declaredPaths: ["selector.ts"],
+		});
+		expect(packet.hunks.join("\n")).not.toContain("KNOLLO_PACKET_SECRET");
+		expect(packet.scope).not.toContain(".env");
 	});
 
 	it("indexes a non-git dirty baseline without rewriting files", async () => {

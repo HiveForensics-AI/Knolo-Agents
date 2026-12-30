@@ -3,7 +3,14 @@ import type { StreamFn } from "@knolo/agent-core";
 import type { Model } from "@knolo/ai";
 import { type ReviewPolicy, stricterReviewPolicy } from "../verification/decision.ts";
 import { type ChildClock, type ChildRunner, type ChildUsage, runManagedChild } from "./child.ts";
-import { type Assignment, type AttemptOutcome, type Criterion, type Role, subagentInputKey } from "./contracts.ts";
+import {
+	type Assignment,
+	type AttemptOutcome,
+	type Criterion,
+	parseAssignment,
+	type Role,
+	subagentInputKey,
+} from "./contracts.ts";
 import { captureSnapshot, digestSnapshot, type Snapshot } from "./snapshot.ts";
 
 async function hostGeneration(root: string): Promise<string> {
@@ -242,7 +249,7 @@ export class SubagentCoordinator {
 			if (!this.admissionOpen) {
 				throw Object.assign(new Error("Managed subagents are disabled"), { code: "disabled" });
 			}
-			const assignment: Assignment = {
+			const assignment = parseAssignment({
 				taskId: randomUUID(),
 				attempt: 1,
 				parentSessionId: this.deps.parentSessionId,
@@ -255,7 +262,7 @@ export class SubagentCoordinator {
 				scope: request.scope,
 				deadlineMs: this.options.childTimeoutMs,
 				maxTurns: this.options.maxChildTurns,
-			};
+			});
 			this.deps.persistAcceptance?.(assignment, request.callId, inputKey);
 			const record: AttemptRecord = {
 				assignment,

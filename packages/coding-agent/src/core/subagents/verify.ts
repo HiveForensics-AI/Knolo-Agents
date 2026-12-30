@@ -146,6 +146,7 @@ export class CriterionLedger {
 					row.nextAction = "recheck";
 					row.checkVerdict = undefined;
 					row.reviewVerdict = undefined;
+					row.reviewDigest = undefined;
 				}
 			}
 		}
@@ -160,6 +161,19 @@ export class CriterionLedger {
 		if (stale.size > 0) this.invalidate(stale);
 	}
 
+	clearReview(criterionId: string): void {
+		const row = this.rows.get(criterionId);
+		if (!row || row.status === "waived") return;
+		row.reviewVerdict = undefined;
+		row.reviewDigest = undefined;
+		row.reviewCoverage = undefined;
+		if (row.checkVerdict !== "pass") {
+			row.status = "open";
+			row.nextAction = "review";
+		}
+		this.blockingFinding = this.hasBlockingFinding();
+	}
+
 	invalidateCriteria(ids: ReadonlySet<string>): void {
 		for (const row of this.rows.values()) {
 			if (!ids.has(row.id) || row.status === "waived") continue;
@@ -168,12 +182,13 @@ export class CriterionLedger {
 				row.nextAction = "recheck";
 				row.checkVerdict = undefined;
 				row.reviewVerdict = undefined;
+				row.reviewDigest = undefined;
 			}
 		}
 		this.blockingFinding = this.hasBlockingFinding();
 	}
 
-	recordReview(finding: ReviewFinding): void {
+	recordReview(finding: ReviewFinding, inputDigest?: string): void {
 		const row = this.rows.get(finding.criterionId);
 		if (!row) return;
 		if (!finding.evidence.trim()) {
@@ -185,6 +200,7 @@ export class CriterionLedger {
 		this.noteFailure(row, `${finding.criterionId}:${finding.objection}:${finding.evidence}`);
 		row.verifier = "reviewer";
 		row.reviewVerdict = "fail";
+		if (inputDigest) row.reviewDigest = inputDigest;
 		if (row.required) this.blockingFinding = true;
 	}
 
@@ -306,28 +322,36 @@ export function applyReviewerSubmission(
 		observation: string;
 		readIds: readonly string[];
 	}>,
-	inputDigest: string,
+	inputDigest: string | ((criterionId: string) => string),
 	registeredChecks: ReadonlySet<string>,
 	coverage: CriterionRow["reviewCoverage"] = "workspace",
 ): void {
 	for (const finding of findings) {
 		const evidence = finding.readIds.length > 0 ? `${finding.observation} [${finding.readIds.join(", ")}]` : "";
 		if (finding.assessment === "contradicts") {
-			ledger.recordReview({
-				criterionId: finding.criterionId,
-				objection: finding.observation,
-				evidence,
-			});
+			ledger.recordReview(
+				{
+					criterionId: finding.criterionId,
+					objection: finding.observation,
+					evidence,
+				},
+				typeof inputDigest === "function" ? inputDigest(finding.criterionId) : inputDigest,
+			);
 			continue;
 		}
 		if (finding.assessment === "unknown" || !evidence) {
 			ledger.markUnknown(finding.criterionId, "reviewer evidence missing");
 			continue;
 		}
-		ledger.recordReviewPass(finding.criterionId, evidence, inputDigest, {
-			registeredCheck: registeredChecks.has(finding.criterionId),
-			coverage,
-		});
+		ledger.recordReviewPass(
+			finding.criterionId,
+			evidence,
+			typeof inputDigest === "function" ? inputDigest(finding.criterionId) : inputDigest,
+			{
+				registeredCheck: registeredChecks.has(finding.criterionId),
+				coverage,
+			},
+		);
 	}
 }
 
