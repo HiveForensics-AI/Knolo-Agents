@@ -270,6 +270,11 @@ export class SubagentCoordinator {
 				deadlineMs: this.options.childTimeoutMs,
 				maxTurns: this.options.maxChildTurns,
 			});
+			const workspaceGeneration = await hostGeneration(this.deps.cwd);
+			const reviewInputDigest = await this.deps.reviewInputDigest?.(assignment);
+			if (!this.admissionOpen) {
+				throw Object.assign(new Error("Managed subagents are disabled"), { code: "disabled" });
+			}
 			this.deps.persistAcceptance?.(assignment, request.callId, inputKey, request.reviewCoverage);
 			const record: AttemptRecord = {
 				assignment,
@@ -280,8 +285,8 @@ export class SubagentCoordinator {
 				controller: new AbortController(),
 				snapshot,
 				snapshotDigest: digestSnapshot(snapshot),
-				workspaceGeneration: await hostGeneration(this.deps.cwd),
-				reviewInputDigest: await this.deps.reviewInputDigest?.(assignment),
+				workspaceGeneration,
+				reviewInputDigest,
 				reviewCoverage: request.reviewCoverage,
 			};
 			this.attempts.set(assignment.taskId, record);
@@ -334,6 +339,9 @@ export class SubagentCoordinator {
 			record.snapshotDigest = digestSnapshot(snapshot);
 			record.workspaceGeneration = await hostGeneration(this.deps.cwd);
 			record.reviewInputDigest = await this.deps.reviewInputDigest?.(record.assignment);
+			if (!this.admissionOpen || this.attempts.get(taskId)?.state === "cancelled") {
+				throw Object.assign(new Error("Managed subagents are disabled"), { code: "disabled" });
+			}
 			record.reason = undefined;
 			record.outcome = undefined;
 			record.usage = undefined;

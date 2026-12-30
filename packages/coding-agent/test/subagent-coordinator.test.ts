@@ -364,6 +364,37 @@ describe("subagent coordinator", () => {
 		expect(coordinator.pending()).toBe(false);
 	});
 
+	it("does not admit a child after drain during input fingerprinting", async () => {
+		const fingerprintStarted = deferred<void>();
+		const releaseFingerprint = deferred<string>();
+		const coordinator = new SubagentCoordinator(
+			{ enabled: true, maxActive: 1 },
+			{
+				cwd: workspace(),
+				parentSessionId: "session",
+				runner: async () => ({ kind: "cancelled" }),
+				reviewInputDigest: async () => {
+					fingerprintStarted.resolve();
+					return releaseFingerprint.promise;
+				},
+			},
+		);
+		const pending = coordinator.delegate({
+			callId: "drain-fingerprint",
+			role: "reviewer",
+			question: "Inspect selector",
+			criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+			scope: ["selector.ts"],
+		});
+		await fingerprintStarted.promise;
+		const drained = coordinator.drain();
+		releaseFingerprint.resolve("digest");
+		await expect(pending).rejects.toThrow(/disabled/);
+		await drained;
+		expect(coordinator.status()).toEqual([]);
+		expect(coordinator.pending()).toBe(false);
+	});
+
 	it("does not resurrect a retry after drain during snapshot capture", async () => {
 		const coordinator = new SubagentCoordinator(
 			{ enabled: true, maxActive: 1, maxAttempts: 4 },
@@ -387,6 +418,46 @@ describe("subagent coordinator", () => {
 		}
 		const retrying = coordinator.retry(first.taskId, first.attempt);
 		const drained = coordinator.drain();
+		await expect(retrying).rejects.toThrow(/disabled/);
+		await drained;
+		expect(coordinator.status()[0]?.state).toBe("cancelled");
+		expect(coordinator.pending()).toBe(false);
+	});
+
+	it("does not resurrect a retry after drain during input fingerprinting", async () => {
+		const fingerprintStarted = deferred<void>();
+		const releaseFingerprint = deferred<string>();
+		let fingerprints = 0;
+		const coordinator = new SubagentCoordinator(
+			{ enabled: true, maxActive: 1, maxAttempts: 4 },
+			{
+				cwd: workspace(),
+				parentSessionId: "session",
+				runner: async () => ({ kind: "failed", reason: "provider" }),
+				reviewInputDigest: async () => {
+					fingerprints += 1;
+					if (fingerprints === 1) return "digest";
+					fingerprintStarted.resolve();
+					return releaseFingerprint.promise;
+				},
+			},
+		);
+		const first = await coordinator.delegate({
+			callId: "retry-fingerprint",
+			role: "reviewer",
+			question: "Inspect selector",
+			criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+			scope: ["selector.ts"],
+		});
+		const started = Date.now();
+		while (coordinator.pending()) {
+			if (Date.now() - started > 1_000) throw new Error("Child did not finish");
+			await new Promise((resolve) => setTimeout(resolve, 10));
+		}
+		const retrying = coordinator.retry(first.taskId, first.attempt);
+		await fingerprintStarted.promise;
+		const drained = coordinator.drain();
+		releaseFingerprint.resolve("digest");
 		await expect(retrying).rejects.toThrow(/disabled/);
 		await drained;
 		expect(coordinator.status()[0]?.state).toBe("cancelled");
