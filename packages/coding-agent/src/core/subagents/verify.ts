@@ -174,6 +174,21 @@ export class CriterionLedger {
 		this.blockingFinding = this.hasBlockingFinding();
 	}
 
+	clearCheck(criterionId: string): void {
+		const row = this.rows.get(criterionId);
+		if (!row || row.status === "waived") return;
+		row.checkVerdict = undefined;
+		row.checkDigest = undefined;
+		row.snapshotDigest = undefined;
+		if (row.reviewVerdict === "fail" || row.reviewVerdict === "unknown") {
+			this.blockingFinding = this.hasBlockingFinding();
+			return;
+		}
+		row.status = "open";
+		row.nextAction = "recheck";
+		this.blockingFinding = this.hasBlockingFinding();
+	}
+
 	invalidateCriteria(ids: ReadonlySet<string>): void {
 		for (const row of this.rows.values()) {
 			if (!ids.has(row.id) || row.status === "waived") continue;

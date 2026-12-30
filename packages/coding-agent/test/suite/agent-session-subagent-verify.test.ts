@@ -84,6 +84,43 @@ describe("managed verification and repair limits", () => {
 		await harness.session.completeGoal();
 	});
 
+	it("invalidates previous evidence when a trusted check is replaced", async () => {
+		const cwd = workspace("return blocks.join('')\n");
+		const harness = await createHarness({
+			cwd,
+			subagents: { enabled: true, review: "off" },
+			subagentRunner: claimingRunner,
+		});
+		harnesses.push(harness);
+		harness.session.recordGoalCriteria([{ id: "both-blocks", requirement: "Keep both blocks", required: true }]);
+		harness.session.registerTrustedCheck("both-blocks", {
+			id: "both-blocks-check",
+			version: "1",
+			command: "true",
+			paths: ["*"],
+		});
+		expect((await harness.session.runCriterionCheck("both-blocks")).checkVerdict).toBe("pass");
+		expect((await harness.session.getVerificationStatus()).canClose).toBe(true);
+		harness.session.registerTrustedCheck("both-blocks", {
+			id: "both-blocks-check",
+			version: "1",
+			command: "true",
+			paths: ["*"],
+		});
+		expect((await harness.session.getVerificationStatus()).canClose).toBe(true);
+		harness.session.registerTrustedCheck("both-blocks", {
+			id: "both-blocks-check",
+			version: "2",
+			command: "false",
+			paths: ["*"],
+		});
+		const status = await harness.session.getVerificationStatus();
+		expect(status.canClose).toBe(false);
+		expect(status.state).not.toBe("verified");
+		expect(harness.session.getCriterionLedger()?.list()[0]?.checkVerdict).not.toBe("pass");
+		expect((await harness.session.runCriterionCheck("both-blocks")).checkVerdict).toBe("fail");
+	});
+
 	it("refuses completion after the workspace changes", async () => {
 		const cwd = workspace("return blocks.join('')\n");
 		const harness = await createHarness({

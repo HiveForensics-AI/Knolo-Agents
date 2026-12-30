@@ -1798,17 +1798,30 @@ export class AgentSession {
 		if (!this._ledger?.list().some((row) => row.id === criterionId)) {
 			throw new Error(`Unknown criterion ${criterionId}`);
 		}
+		const previousTrusted = this._trustedChecks.get(criterionId);
+		const previousCommand = this._criterionChecks.get(criterionId);
+		const previousDeclaration = this._checkDeclarations.get(criterionId);
+		const paths = check.paths ?? ["*"];
+		const replaced =
+			(previousTrusted !== undefined &&
+				(previousTrusted.checkId !== check.id || previousTrusted.version !== check.version)) ||
+			(previousCommand !== undefined && previousCommand !== check.command) ||
+			(previousDeclaration !== undefined &&
+				(JSON.stringify(previousDeclaration.paths) !== JSON.stringify(paths) ||
+					JSON.stringify(previousDeclaration.directoryMembership ?? []) !==
+						JSON.stringify(check.directoryMembership ?? [])));
 		this._criterionChecks.set(criterionId, check.command);
 		this._trustedChecks.set(criterionId, { checkId: check.id, version: check.version });
 		this._checkDeclarations.set(criterionId, {
 			id: check.id,
 			version: check.version,
-			paths: check.paths ?? ["*"],
+			paths,
 			directoryMembership: check.directoryMembership,
 			environmentId: "host",
 			reviewRequired: (this._coordinator?.reviewPolicy ?? this._subagentOptions?.review) === "required",
 		});
 		this._unboundChecks.delete(criterionId);
+		if (replaced) this._ledger.clearCheck(criterionId);
 		this._persistLedger();
 	}
 
