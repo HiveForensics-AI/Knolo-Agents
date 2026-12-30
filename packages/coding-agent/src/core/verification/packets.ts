@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { SUBAGENT_LIMITS } from "../subagents/contracts.ts";
 import { isRestrictedSnapshotPath } from "../subagents/snapshot.ts";
 import { generateUnifiedPatch } from "../tools/edit-diff.ts";
+import { matchesDeclaredPath } from "./inputs.ts";
 import { changedInputs, HOST_INDEX_LIMITS, type WorkspaceIndex } from "./workspace.ts";
 
 const MAX_HUNK_CHARS = 24_000;
@@ -94,16 +95,12 @@ export async function planReviewPacket(input: {
 		hunkChars += patch.length;
 	}
 
+	const declaredFiles = expandDeclaredFiles(input.current, input.declaredPaths);
 	if (hunks.length === 0) {
-		for (const path of (input.declaredPaths ?? []).filter((item) => item !== "*").slice(0, 8)) {
-			const matches = [...input.current.files.keys()].filter(
-				(file) => file === path || file.startsWith(`${path.replace(/\/\*\*$/, "").replace(/\/$/, "")}/`),
-			);
-			for (const file of matches.slice(0, 8)) {
-				if (isRestrictedSnapshotPath(file)) continue;
-				const text = await readFile(join(input.root, file), "utf8").catch(() => "");
-				if (text) hunks.push(`Declared ${file}:\n${text.slice(0, 2_000)}`);
-			}
+		for (const file of declaredFiles.slice(0, 8)) {
+			if (isRestrictedSnapshotPath(file)) continue;
+			const text = await readFile(join(input.root, file), "utf8").catch(() => "");
+			if (text) hunks.push(`Declared ${file}:\n${text.slice(0, 2_000)}`);
 		}
 	}
 	const helperFiles = [...helpers].filter(
@@ -117,8 +114,7 @@ export async function planReviewPacket(input: {
 		hunks.push(`Helper ${path}:\n${excerpt}`);
 	}
 
-	const declared = (input.declaredPaths ?? []).filter((path) => path !== "*");
-	const scoped = [...new Set([...changed, ...helperFiles, ...declared])].filter(
+	const scoped = [...new Set([...changed, ...helperFiles, ...declaredFiles])].filter(
 		(path) => input.current.files.has(path) && !isRestrictedSnapshotPath(path),
 	);
 	const maxScope = Math.min(64, SUBAGENT_LIMITS.maxSnapshotFiles);
@@ -137,4 +133,16 @@ export async function planReviewPacket(input: {
 	}
 
 	return { scope, hunks, helpers: helperFiles, unresolved, changed };
+}
+
+function expandDeclaredFiles(index: WorkspaceIndex, declaredPaths: readonly string[] | undefined): string[] {
+	const files = [...index.files.keys()];
+	const matched: string[] = [];
+	for (const pattern of declaredPaths ?? []) {
+		if (pattern === "*") continue;
+		for (const file of files) {
+			if (matchesDeclaredPath(file, pattern) && !matched.includes(file)) matched.push(file);
+		}
+	}
+	return matched;
 }

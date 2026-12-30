@@ -238,6 +238,78 @@ describe("managed subagent session integration", () => {
 		expect(await harness.session.canCompleteManagedWork()).toBe(false);
 	});
 
+	it("stamps the post-merge revision on a changed-criterion delegation", async () => {
+		const cwd = workspace();
+		let release: (() => void) | undefined;
+		const gate = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		const reviewer: ChildRunner = async (request) => {
+			await gate;
+			const read = readSnapshot(request.snapshot, "selector.ts");
+			return {
+				kind: "reported",
+				report: {
+					summary: "Reviewed the selector.",
+					findings: request.assignment.criteria.map((criterion) => ({
+						criterionId: criterion.id,
+						assessment: "supports" as const,
+						observation: "Selector holds.",
+						readIds: [read.readId],
+					})),
+					blockers: [],
+				},
+			};
+		};
+		const harness = await createHarness({
+			cwd,
+			subagents: { enabled: true, review: "required" },
+			subagentRunner: reviewer,
+		});
+		harnesses.push(harness);
+		harness.session.recordGoalCriteria([{ id: "both-blocks", requirement: "Keep both blocks", required: true }]);
+		const pending = harness.session.delegateSubagent({
+			callId: "changed-criterion-review",
+			role: "reviewer",
+			question: "Inspect selector",
+			criteria: [{ id: "both-blocks", requirement: "Keep both text blocks", required: true }],
+			scope: ["selector.ts"],
+		});
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		const goals = harness.sessionManager
+			.getEntries()
+			.filter((entry) => entry.type === "custom" && entry.customType === GOAL_ENTRY_TYPE);
+		const latest = goals.at(-1);
+		const currentRevision =
+			latest && latest.type === "custom" && latest.data && typeof latest.data === "object"
+				? (latest.data as { revision?: number }).revision
+				: undefined;
+		const attempt = harness.sessionManager
+			.getEntries()
+			.find((entry) => entry.type === "custom" && entry.customType === "knolo.subagent.v1");
+		const assignedRevision =
+			attempt && attempt.type === "custom" && attempt.data && typeof attempt.data === "object"
+				? (attempt.data as { assignment?: { goalRevision?: number } }).assignment?.goalRevision
+				: undefined;
+		expect(assignedRevision).toBe(currentRevision);
+		expect(harness.session.getSubagentStatus()[0]?.state).not.toBe("superseded");
+		release?.();
+		await pending;
+		const started = Date.now();
+		while (harness.session.getSubagentStatus().some((item) => item.state === "queued" || item.state === "running")) {
+			if (Date.now() - started > 2_000) throw new Error("Reviewer did not finish");
+			await new Promise((resolve) => setTimeout(resolve, 10));
+		}
+		harness.setResponses([
+			fauxAssistantMessage("Applying the review."),
+			fauxAssistantMessage("Review recorded."),
+			fauxAssistantMessage("Ready."),
+		]);
+		await harness.session.prompt("Apply the review.");
+		expect(harness.session.getCriterionLedger()?.list()[0]?.nextAction).not.toBe("review snapshot is stale");
+		expect(harness.session.getCriterionLedger()?.list()[0]?.reviewVerdict).toBe("pass");
+	});
+
 	it("keeps scout A collectible after independent criterion B arrives", async () => {
 		const cwd = workspace();
 		const harness = await createHarness({

@@ -644,6 +644,76 @@ describe("managed verification and repair limits", () => {
 		);
 	});
 
+	it("keeps incomplete review coverage after reopen before apply", async () => {
+		const cwd = workspace("return blocks.join('')\n");
+		const sessionDir = mkdtempSync(join(tmpdir(), "knolo-review-coverage-"));
+		const sessionManager = SessionManager.create(cwd, sessionDir);
+		const reviewer: ChildRunner = async (request) => {
+			const read = readSnapshot(request.snapshot, "selector.ts");
+			return {
+				kind: "reported",
+				report: {
+					summary: "Reviewed the selector.",
+					findings: request.assignment.criteria.map((criterion) => ({
+						criterionId: criterion.id,
+						assessment: "supports" as const,
+						observation: "Selector holds.",
+						readIds: [read.readId],
+					})),
+					blockers: [],
+				},
+			};
+		};
+		const first = await createHarness({
+			cwd,
+			sessionManager,
+			subagents: { enabled: true, review: "required" },
+			subagentRunner: reviewer,
+		});
+		harnesses.push(first);
+		first.session.recordGoalCriteria([{ id: "both-blocks", requirement: "Keep both blocks", required: true }]);
+		first.session.registerCriterionCheck("both-blocks", "grep -q 'blocks.join' selector.ts");
+		first.setResponses([
+			fauxAssistantMessage("Reviewing the selector."),
+			fauxAssistantMessage("Review recorded."),
+			fauxAssistantMessage("Ready."),
+		]);
+		await first.session.prompt("Keep both text blocks.");
+		writeFileSync(join(cwd, "selector.ts"), `${"x".repeat(30_000)}\nreturn blocks.join('')\n`);
+		await first.session.runCriterionCheck("both-blocks");
+		await first.session.requestFreshReview();
+		const started = Date.now();
+		while (first.session.getSubagentStatus().some((item) => item.state === "queued" || item.state === "running")) {
+			if (Date.now() - started > 2_000) throw new Error("Reviewer did not finish");
+			await new Promise((resolve) => setTimeout(resolve, 10));
+		}
+		expect(first.session.getCriterionLedger()?.list()[0]?.reviewCoverage).toBe("incomplete");
+		const sessionFile = first.sessionManager.getSessionFile();
+		first.cleanup();
+		harnesses.pop();
+
+		const resumed = await createHarness({
+			cwd,
+			sessionManager: SessionManager.open(sessionFile!, sessionDir),
+			subagents: { enabled: true, review: "required" },
+			subagentRunner: reviewer,
+		});
+		harnesses.push(resumed);
+		resumed.session.registerCriterionCheck("both-blocks", "grep -q 'blocks.join' selector.ts");
+		resumed.setResponses([
+			fauxAssistantMessage("Applying the restored review."),
+			fauxAssistantMessage("Review recorded."),
+			fauxAssistantMessage("Ready."),
+		]);
+		await resumed.session.prompt("Apply the restored review.");
+		const status = await resumed.session.getVerificationStatus();
+		expect(status.canClose).toBe(false);
+		expect(
+			status.reasons.some((reason) => reason.code === "coverage_incomplete") ||
+				resumed.session.getCriterionLedger()?.list()[0]?.reviewCoverage === "incomplete",
+		).toBe(true);
+	});
+
 	it("emits sanitized telemetry for admission and completion", async () => {
 		const cwd = workspace();
 		const harness = await createHarness({

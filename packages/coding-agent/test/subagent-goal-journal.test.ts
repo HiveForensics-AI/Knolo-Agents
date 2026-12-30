@@ -107,6 +107,35 @@ describe("goal state and journal", () => {
 		);
 	});
 
+	it("restores review coverage from the journal record", () => {
+		const manager = SessionManager.inMemory();
+		manager.appendCustomEntry(SUBAGENT_ENTRY_TYPE, {
+			kind: "result",
+			assignment: {
+				taskId: "task-1",
+				attempt: 1,
+				parentSessionId: manager.getSessionId(),
+				anchorEntryId: "call-1",
+				goalRevision: 1,
+				snapshotId: "snap-1",
+				role: "reviewer",
+				question: "Inspect selector",
+				criteria: [{ id: "both-blocks", requirement: "Keep both blocks", required: true }],
+				scope: ["selector.ts"],
+				deadlineMs: 120000,
+				maxTurns: 6,
+			},
+			callId: "call-1",
+			state: "ready",
+			writerId: manager.getSessionId(),
+			revision: 1,
+			reviewCoverage: "incomplete",
+		});
+		expect(
+			foldSubagentJournal(manager.getBranch(), { writerId: manager.getSessionId() }).records[0]?.reviewCoverage,
+		).toBe("incomplete");
+	});
+
 	it("flags a competing writer that still has an in-flight attempt", () => {
 		const manager = SessionManager.inMemory();
 		manager.appendCustomEntry(SUBAGENT_ENTRY_TYPE, {

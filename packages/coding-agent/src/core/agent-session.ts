@@ -1335,7 +1335,7 @@ export class AgentSession {
 					return Math.max(0, limits - used);
 				},
 				reserveModelRequest: () => this._sessionRun?.control.reserveModelRequest() ?? true,
-				persistAcceptance: (assignment, callId, inputKey) => {
+				persistAcceptance: (assignment, callId, inputKey, reviewCoverage) => {
 					this._journalRevision += 1;
 					this.sessionManager.appendCustomEntry(
 						SUBAGENT_ENTRY_TYPE,
@@ -1347,6 +1347,7 @@ export class AgentSession {
 								state: "queued",
 								startedAt: Date.now(),
 								controller: new AbortController(),
+								reviewCoverage,
 							},
 							"attempt",
 							this.sessionId,
@@ -1545,11 +1546,22 @@ export class AgentSession {
 		this._assertDelegatedCriteria(request.criteria);
 		const handle = await this._coordinator.delegate({
 			...request,
-			goalRevision: this._goal?.revision ?? 1,
+			goalRevision: this._delegatedGoalRevision(request.criteria),
 			anchorEntryId: this.sessionManager.getLeafId() ?? request.callId,
 		});
 		this._mergeDelegatedCriteria(request.criteria);
 		return handle;
+	}
+
+	private _delegatedGoalRevision(criteria: DelegateRequest["criteria"]): number {
+		if (!this._goal) return 1;
+		const changedExisting = criteria.some((criterion) => {
+			const previous = this._goal?.criteria.find((item) => item.id === criterion.id);
+			return Boolean(
+				previous && (previous.requirement !== criterion.requirement || previous.required !== criterion.required),
+			);
+		});
+		return changedExisting ? this._goal.revision + 1 : this._goal.revision;
 	}
 
 	private _assertDelegatedCriteria(criteria: DelegateRequest["criteria"]): void {
@@ -1920,11 +1932,14 @@ export class AgentSession {
 		this._verificationCounters.reviewPages += 1;
 		this._lastReviewPacket = packet;
 		const question = this._reviewQuestion(packet);
-		if (
-			packet.unresolved.some(
-				(item) => item === "hunk_budget" || item === "coverage_incomplete" || item === "byte_budget",
-			)
-		) {
+		const reviewCoverage = packet.unresolved.some(
+			(item) => item === "hunk_budget" || item === "coverage_incomplete" || item === "byte_budget",
+		)
+			? ("incomplete" as const)
+			: this._verificationMode() === "incremental"
+				? ("declared" as const)
+				: ("workspace" as const);
+		if (reviewCoverage === "incomplete") {
 			for (const row of this._ledger.list()) {
 				row.reviewCoverage = "incomplete";
 			}
@@ -1936,6 +1951,7 @@ export class AgentSession {
 			question,
 			criteria: this._goal.criteria,
 			scope: packet.scope,
+			reviewCoverage,
 		});
 		return handle;
 	}
@@ -2269,6 +2285,28 @@ export class AgentSession {
 		}
 	}
 
+	private _reviewCoverageFor(record: {
+		reviewCoverage?: CriterionRow["reviewCoverage"];
+		assignment: { criteria: readonly { id: string }[] };
+	}): CriterionRow["reviewCoverage"] {
+		if (record.reviewCoverage) return record.reviewCoverage;
+		if (
+			this._lastReviewPacket?.unresolved.some(
+				(item) => item === "hunk_budget" || item === "coverage_incomplete" || item === "byte_budget",
+			)
+		) {
+			return "incomplete";
+		}
+		if (
+			record.assignment.criteria.some(
+				(criterion) => this._ledger?.list().find((row) => row.id === criterion.id)?.reviewCoverage === "incomplete",
+			)
+		) {
+			return "incomplete";
+		}
+		return this._verificationMode() === "incremental" ? "declared" : "workspace";
+	}
+
 	private async _applyDeliveredReviewer(digest?: string): Promise<void> {
 		if (!this._ledger || !this._coordinator) return;
 		const current = digest ?? (await this._workspaceDigest().catch(() => ""));
@@ -2301,13 +2339,7 @@ export class AgentSession {
 				record.outcome.report.findings,
 				(criterionId) => this._reviewBinding(criterionId, reviewIndex, current),
 				new Set(this._criterionChecks.keys()),
-				this._lastReviewPacket?.unresolved.some(
-					(item) => item === "hunk_budget" || item === "coverage_incomplete" || item === "byte_budget",
-				)
-					? "incomplete"
-					: this._verificationMode() === "incremental"
-						? "declared"
-						: "workspace",
+				this._reviewCoverageFor(record),
 			);
 			await this._markReviewedIfCurrent(record, reviewedDigest, current);
 		}

@@ -18,7 +18,7 @@ export type ResolvedInputs = {
 	missing: readonly string[];
 };
 
-function matches(path: string, pattern: string): boolean {
+export function matchesDeclaredPath(path: string, pattern: string): boolean {
 	if (pattern === "*" || pattern === path) return true;
 	if (pattern.endsWith("/**")) return path === pattern.slice(0, -3) || path.startsWith(pattern.slice(0, -2));
 	if (pattern.endsWith("/*")) {
@@ -41,7 +41,7 @@ export function resolveDeclaredInputs(index: WorkspaceIndex, declaration: CheckD
 	const refs: InputRef[] = [];
 	const missing: string[] = [];
 	for (const pattern of declaration.paths) {
-		const matched = [...index.files.values()].filter((item) => matches(item.path, pattern));
+		const matched = [...index.files.values()].filter((item) => matchesDeclaredPath(item.path, pattern));
 		if (matched.length === 0) {
 			missing.push(pattern);
 			refs.push({ path: pattern, kind: "absent", digest: `absent:${pattern}` });

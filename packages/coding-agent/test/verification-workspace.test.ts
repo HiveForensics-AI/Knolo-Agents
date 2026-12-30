@@ -106,6 +106,23 @@ describe("verification workspace", () => {
 		expect(packet.unresolved).toContain("coverage_incomplete");
 	});
 
+	it("expands declared globs into snapshot files for a large workspace", async () => {
+		const root = workspace();
+		mkdirSync(join(root, "src"));
+		writeFileSync(join(root, "src", "only.ts"), "export const n = 1;\n");
+		for (let index = 0; index < 260; index += 1) {
+			writeFileSync(join(root, `bulk-${index}.txt`), "x");
+		}
+		const packet = await planReviewPacket({
+			root,
+			current: await indexWorkspace(root),
+			declaredPaths: ["src/**"],
+		});
+		expect(packet.scope).toContain("src/only.ts");
+		expect(packet.scope.some((path) => path.startsWith("bulk-"))).toBe(false);
+		expect(packet.unresolved).not.toContain("coverage_incomplete");
+	});
+
 	it("keeps restricted file contents out of review packets", async () => {
 		const root = workspace();
 		writeFileSync(join(root, "selector.ts"), "return blocks[0]\n");

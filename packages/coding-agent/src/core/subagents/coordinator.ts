@@ -51,6 +51,7 @@ export type DelegateRequest = {
 	scope: string[];
 	goalRevision?: number;
 	anchorEntryId?: string;
+	reviewCoverage?: "declared" | "workspace" | "incomplete";
 };
 
 export type AttemptRecord = {
@@ -66,6 +67,7 @@ export type AttemptRecord = {
 	snapshotDigest?: string;
 	workspaceGeneration?: string;
 	reviewInputDigest?: string;
+	reviewCoverage?: "declared" | "workspace" | "incomplete";
 	usage?: ChildUsage;
 	deliveryId?: string;
 };
@@ -79,7 +81,12 @@ export type CoordinatorDeps = {
 	streamFn?: StreamFn;
 	remainingModelRequests?: () => number | undefined;
 	reserveModelRequest?: () => boolean;
-	persistAcceptance?: (assignment: Assignment, callId: string, inputKey: string) => void;
+	persistAcceptance?: (
+		assignment: Assignment,
+		callId: string,
+		inputKey: string,
+		reviewCoverage?: AttemptRecord["reviewCoverage"],
+	) => void;
 	persistOutcome?: (record: AttemptRecord) => void;
 	captureSnapshot?: SnapshotCapture;
 	reviewInputDigest?: (assignment: Assignment) => Promise<string | undefined>;
@@ -263,7 +270,7 @@ export class SubagentCoordinator {
 				deadlineMs: this.options.childTimeoutMs,
 				maxTurns: this.options.maxChildTurns,
 			});
-			this.deps.persistAcceptance?.(assignment, request.callId, inputKey);
+			this.deps.persistAcceptance?.(assignment, request.callId, inputKey, request.reviewCoverage);
 			const record: AttemptRecord = {
 				assignment,
 				callId: request.callId,
@@ -275,6 +282,7 @@ export class SubagentCoordinator {
 				snapshotDigest: digestSnapshot(snapshot),
 				workspaceGeneration: await hostGeneration(this.deps.cwd),
 				reviewInputDigest: await this.deps.reviewInputDigest?.(assignment),
+				reviewCoverage: request.reviewCoverage,
 			};
 			this.attempts.set(assignment.taskId, record);
 			this.queue.push(assignment.taskId);
@@ -331,7 +339,7 @@ export class SubagentCoordinator {
 			record.usage = undefined;
 			record.controller = new AbortController();
 			record.startedAt = this.now();
-			this.deps.persistAcceptance?.(record.assignment, record.callId, record.inputKey);
+			this.deps.persistAcceptance?.(record.assignment, record.callId, record.inputKey, record.reviewCoverage);
 			this.queue.push(taskId);
 			this.pump();
 			this.notify();
