@@ -33,11 +33,17 @@ export class TrustedCheckRegistry {
 	}
 }
 
+function checkIndexScope(check: TrustedCheck): readonly string[] | undefined {
+	if (check.paths.includes("*")) return undefined;
+	const membership = check.directoryMembership ?? [];
+	return membership.length === 0 ? check.paths : [...check.paths, ...membership];
+}
+
 export async function runTrustedCheck(
 	check: TrustedCheck,
 	options: { signal?: AbortSignal; shellPath?: string; prefix?: string } = {},
 ): Promise<CheckRunResult> {
-	const beforeIndex = await indexWorkspace(check.cwd, { scope: check.paths.includes("*") ? undefined : check.paths });
+	const beforeIndex = await indexWorkspace(check.cwd, { scope: checkIndexScope(check) });
 	const before = resolveDeclaredInputs(beforeIndex, check);
 	if (options.signal?.aborted) {
 		return {
@@ -74,7 +80,7 @@ export async function runTrustedCheck(
 			outputRef: "infrastructure",
 		};
 	}
-	const afterIndex = await indexWorkspace(check.cwd, { scope: check.paths.includes("*") ? undefined : check.paths });
+	const afterIndex = await indexWorkspace(check.cwd, { scope: checkIndexScope(check) });
 	const after = resolveDeclaredInputs(afterIndex, check);
 	const stable = before.digest === after.digest && before.coverage === after.coverage;
 	if (cancelled || exitStatus === undefined || !stable || before.coverage === "incomplete") {

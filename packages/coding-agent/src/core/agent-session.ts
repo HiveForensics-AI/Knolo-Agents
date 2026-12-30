@@ -1703,6 +1703,9 @@ export class AgentSession {
 		});
 		const previousRevision = this._goal?.revision;
 		const previousReviewed = this._reviewedRevision;
+		const addedRequired = criteria.some(
+			(criterion) => criterion.required && !previousCriteria.some((item) => item.id === criterion.id),
+		);
 		this._goal = nextGoalRecord({
 			previous: this._goal,
 			originatingUserEntry: this._goal?.originatingUserEntry ?? this.sessionManager.getLeafId() ?? "sdk",
@@ -1717,7 +1720,7 @@ export class AgentSession {
 		this._ledger = new CriterionLedger(criteria, this._goal.originatingUserEntry);
 		this._ledger.restore(previousRows, [], previousRetries);
 		this._coordinator?.supersedeStale(this._goal.revision, this._goal.criteria);
-		this._reviewedRevision = changedExisting ? 0 : previousReviewed;
+		this._reviewedRevision = changedExisting || addedRequired ? 0 : previousReviewed;
 		this.sessionManager.appendCustomEntry(GOAL_ENTRY_TYPE, this._goal);
 		this._persistLedger();
 	}
@@ -1728,7 +1731,6 @@ export class AgentSession {
 
 	async canCompleteManagedWork(): Promise<boolean> {
 		if (!this._ledger) return true;
-		await this._invalidateStaleEvidence();
 		return (await this.getVerificationStatus()).canClose;
 	}
 
@@ -1747,6 +1749,7 @@ export class AgentSession {
 			};
 		}
 	> {
+		await this._invalidateStaleEvidence(undefined, false);
 		const decision = await this._verificationDecision();
 		const generation = await this._workspaceDigest().catch(() => undefined);
 		const coverage: Record<string, string> = {};
@@ -1927,7 +1930,7 @@ export class AgentSession {
 			this._persistLedger();
 		}
 		const handle = await this.delegateSubagent({
-			callId: `review-${this._goal.revision}-${this._goal.intentRevision ?? this._goal.revision}-${digest.slice(0, 12)}`,
+			callId: `review-${this._goal.revision}-${this._goal.criterionRevision ?? 0}-${this._goal.intentRevision ?? this._goal.revision}-${digest.slice(0, 12)}`,
 			role: "reviewer",
 			question: reviewerPrompt({
 				objective: this._goal.objective,
@@ -2174,13 +2177,19 @@ export class AgentSession {
 		return true;
 	}
 
-	private async _invalidateStaleEvidence(digest?: string): Promise<void> {
+	private async _invalidateStaleEvidence(digest?: string, record = true): Promise<void> {
 		if (!this._ledger) return;
+		const before = JSON.stringify({
+			rows: this._ledger.list(),
+			reviewedRevision: this._reviewedRevision,
+		});
 		try {
 			const current = digest ?? (await this._workspaceDigest());
 			const index = await indexWorkspace(this._cwd);
-			this._verificationCounters.filesScanned += index.filesScanned;
-			this._verificationCounters.bytesRead += index.bytesRead;
+			if (record) {
+				this._verificationCounters.filesScanned += index.filesScanned;
+				this._verificationCounters.bytesRead += index.bytesRead;
+			}
 			const staleIds = new Set<string>();
 			const incremental = this._verificationMode() === "incremental";
 			for (const row of this._ledger.list()) {
@@ -2198,13 +2207,18 @@ export class AgentSession {
 			if (staleIds.size > 0) {
 				this._ledger.invalidateCriteria(staleIds);
 				this._reviewedRevision = 0;
-				this._verificationCounters.rejectedStale += staleIds.size;
-			} else {
+				if (record) this._verificationCounters.rejectedStale += staleIds.size;
+			} else if (record) {
 				this._verificationCounters.reusedResults += this._ledger
 					.list()
 					.filter((row) => row.status === "passed").length;
 			}
-			this._persistLedger();
+			const changed =
+				JSON.stringify({
+					rows: this._ledger.list(),
+					reviewedRevision: this._reviewedRevision,
+				}) !== before;
+			if (record || changed) this._persistLedger();
 		} catch {
 			this._ledger.invalidate(new Set());
 			this._reviewedRevision = 0;

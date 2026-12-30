@@ -493,6 +493,93 @@ describe("managed verification and repair limits", () => {
 		expect(await harness.session.canCompleteManagedWork()).toBe(false);
 	});
 
+	it("requests a fresh review after a new required criterion is added", async () => {
+		const cwd = workspace("return blocks.join('')\n");
+		writeFileSync(join(cwd, "lockfile"), "ok\n");
+		let reviews = 0;
+		const reviewer: ChildRunner = async (request) => {
+			reviews += 1;
+			const read = readSnapshot(request.snapshot, "selector.ts");
+			return {
+				kind: "reported",
+				report: {
+					summary: "Reviewed the current criteria.",
+					findings: request.assignment.criteria.map((criterion) => ({
+						criterionId: criterion.id,
+						assessment: "supports" as const,
+						observation: `${criterion.id} holds.`,
+						readIds: [read.readId],
+					})),
+					blockers: [],
+				},
+			};
+		};
+		const harness = await createHarness({
+			cwd,
+			subagents: { enabled: true, review: "required" },
+			subagentRunner: reviewer,
+		});
+		harnesses.push(harness);
+		harness.session.recordGoalCriteria([{ id: "both-blocks", requirement: "Keep both blocks", required: true }]);
+		harness.session.registerCriterionCheck("both-blocks", "grep -q 'blocks.join' selector.ts");
+		harness.setResponses([
+			fauxAssistantMessage("Reviewing the first criterion."),
+			fauxAssistantMessage("Review recorded."),
+			fauxAssistantMessage("Ready."),
+		]);
+		await harness.session.prompt("Keep both text blocks.");
+		expect(reviews).toBe(1);
+		expect(await harness.session.canCompleteManagedWork()).toBe(true);
+
+		harness.session.recordGoalCriteria([
+			{ id: "both-blocks", requirement: "Keep both blocks", required: true },
+			{ id: "lockfile", requirement: "Keep the lockfile", required: true },
+		]);
+		expect(
+			harness.session
+				.getCriterionLedger()
+				?.list()
+				.find((row) => row.id === "both-blocks")?.reviewVerdict,
+		).toBe("pass");
+		harness.session.registerCriterionCheck("lockfile", "test -f lockfile");
+		const passed = await harness.session.runCriterionCheck("lockfile");
+		expect(passed.checkVerdict).toBe("pass");
+		expect(await harness.session.canCompleteManagedWork()).toBe(false);
+
+		harness.setResponses([
+			fauxAssistantMessage("Reviewing the added criterion."),
+			fauxAssistantMessage("Review recorded."),
+			fauxAssistantMessage("Ready."),
+		]);
+		await harness.session.prompt("Also keep the lockfile.");
+		expect(reviews).toBeGreaterThan(1);
+		expect(
+			harness.session
+				.getCriterionLedger()
+				?.list()
+				.find((row) => row.id === "lockfile")?.reviewVerdict,
+		).toBe("pass");
+		expect(await harness.session.canCompleteManagedWork()).toBe(true);
+	});
+
+	it("invalidates stale evidence before returning verification status", async () => {
+		const cwd = workspace("return blocks.join('')\n");
+		const harness = await createHarness({
+			cwd,
+			subagents: { enabled: true, review: "off" },
+			subagentRunner: claimingRunner,
+		});
+		harnesses.push(harness);
+		harness.session.recordGoalCriteria([{ id: "both-blocks", requirement: "Keep both blocks", required: true }]);
+		await harness.session.runCriterionCheck("both-blocks", "grep -q 'blocks.join' selector.ts");
+		expect((await harness.session.getVerificationStatus()).canClose).toBe(true);
+		writeFileSync(join(cwd, "selector.ts"), "return blocks[0]\n");
+		const status = await harness.session.getVerificationStatus();
+		expect(status.canClose).toBe(false);
+		expect(status.state).not.toBe("verified");
+		expect(harness.session.getCriterionLedger()?.list()[0]?.status).toBe("open");
+	});
+
 	it("emits sanitized telemetry for admission and completion", async () => {
 		const cwd = workspace();
 		const harness = await createHarness({
