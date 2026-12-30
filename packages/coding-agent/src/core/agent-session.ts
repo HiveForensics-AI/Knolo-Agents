@@ -1885,10 +1885,16 @@ export class AgentSession {
 			} else if (result.verdict === "unknown") {
 				this._ledger.markUnknown(criterionId, "verifier infrastructure failed");
 			} else {
-				const inputDigest =
-					this._verificationMode() !== "incremental" || declaration.paths.includes("*")
-						? await this._workspaceDigest()
-						: result.inputDigest;
+				const bindsWorkspace = this._verificationMode() !== "incremental" || declaration.paths.includes("*");
+				if (bindsWorkspace) {
+					const index = await indexWorkspace(this._cwd);
+					if (index.incomplete.length > 0) {
+						this._ledger.markUnknown(criterionId, "workspace index incomplete");
+						this._persistLedger();
+						return this._ledger.list().find((row) => row.id === criterionId)!;
+					}
+				}
+				const inputDigest = bindsWorkspace ? await this._workspaceDigest() : result.inputDigest;
 				this._ledger.recordCheck({
 					criterionId,
 					invocation: `${declaration.id}@${declaration.version}`,
@@ -1947,7 +1953,11 @@ export class AgentSession {
 		this._lastReviewPacket = packet;
 		const question = this._reviewQuestion(packet);
 		const reviewCoverage = packet.unresolved.some(
-			(item) => item === "hunk_budget" || item === "coverage_incomplete" || item === "byte_budget",
+			(item) =>
+				item === "hunk_budget" ||
+				item === "coverage_incomplete" ||
+				item === "byte_budget" ||
+				item === "file_budget",
 		)
 			? ("incomplete" as const)
 			: this._verificationMode() === "incremental"
@@ -2257,6 +2267,12 @@ export class AgentSession {
 			const staleIds = new Set<string>();
 			const staleReviews = new Set<string>();
 			const incremental = this._verificationMode() === "incremental";
+			if (index.incomplete.length > 0) {
+				for (const row of this._ledger.list()) {
+					const declaration = this._checkDeclarations.get(row.id);
+					if (!incremental || !declaration || declaration.paths.includes("*")) staleIds.add(row.id);
+				}
+			}
 			for (const row of this._ledger.list()) {
 				const declaration = this._checkDeclarations.get(row.id);
 				if (incremental && declaration && !declaration.paths.includes("*")) {
@@ -2306,7 +2322,11 @@ export class AgentSession {
 		if (record.reviewCoverage) return record.reviewCoverage;
 		if (
 			this._lastReviewPacket?.unresolved.some(
-				(item) => item === "hunk_budget" || item === "coverage_incomplete" || item === "byte_budget",
+				(item) =>
+					item === "hunk_budget" ||
+					item === "coverage_incomplete" ||
+					item === "byte_budget" ||
+					item === "file_budget",
 			)
 		) {
 			return "incomplete";

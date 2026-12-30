@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 import { SUBAGENT_LIMITS } from "../subagents/contracts.ts";
 import { isRestrictedSnapshotPath } from "../subagents/snapshot.ts";
 import { generateUnifiedPatch } from "../tools/edit-diff.ts";
@@ -28,8 +28,9 @@ function importTargets(path: string, text: string): string[] {
 	for (const match of text.matchAll(pattern)) {
 		const spec = match[1];
 		if (!spec) continue;
-		const base = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
-		const joined = `${base ? `${base}/` : ""}${spec.replace(/^\.\//, "")}`.replace(/\/+/g, "/");
+		const base = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : ".";
+		const joined = posix.normalize(`${base}/${spec}`);
+		if (joined.startsWith("../") || joined === ".." || posix.isAbsolute(joined)) continue;
 		targets.push(joined, `${joined}.ts`, `${joined}.js`, `${joined}/index.ts`);
 	}
 	return targets;

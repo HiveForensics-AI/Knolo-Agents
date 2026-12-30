@@ -123,6 +123,31 @@ describe("verification workspace", () => {
 		expect(packet.unresolved).not.toContain("coverage_incomplete");
 	});
 
+	it("includes parent-relative imported helpers in the review packet", async () => {
+		const root = workspace();
+		mkdirSync(join(root, "src"));
+		mkdirSync(join(root, "helpers"));
+		writeFileSync(
+			join(root, "src", "selector.ts"),
+			'import { keep } from "../helpers/blocks.ts";\nexport const n = 1;\n',
+		);
+		writeFileSync(join(root, "helpers", "blocks.ts"), "export const keep = true;\n");
+		const baseline = await captureReviewBaseline(root, await indexWorkspace(root));
+		writeFileSync(
+			join(root, "src", "selector.ts"),
+			'import { keep } from "../helpers/blocks.ts";\nexport const n = 2;\n',
+		);
+		const packet = await planReviewPacket({
+			root,
+			baseline,
+			current: await indexWorkspace(root),
+			declaredPaths: ["src/selector.ts"],
+		});
+		expect(packet.helpers).toContain("helpers/blocks.ts");
+		expect(packet.scope).toContain("helpers/blocks.ts");
+		expect(packet.hunks.join("\n")).toContain("helpers/blocks.ts");
+	});
+
 	it("keeps restricted file contents out of review packets", async () => {
 		const root = workspace();
 		writeFileSync(join(root, "selector.ts"), "return blocks[0]\n");

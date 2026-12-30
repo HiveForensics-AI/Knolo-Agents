@@ -29,6 +29,7 @@ describeEval("Long-task subagents", { harness }, (it) => {
 
 		expect(result.errors).toEqual([]);
 		expect(selectorKeepsEveryBlock(SELECTOR_SOURCE)).toBe(false);
+		expect(result.output.response.toLowerCase()).toMatch(/\b(no|not|false|only|first)\b/);
 		expect(result.usage.totalTokens).toBeGreaterThan(0);
 		expect(liveLongTaskMatrixEnabled()).toBe(process.env.KNOLO_LONG_TASK_MATRIX === "1");
 	});

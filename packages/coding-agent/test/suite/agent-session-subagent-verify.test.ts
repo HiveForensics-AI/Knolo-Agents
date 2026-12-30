@@ -599,6 +599,33 @@ describe("managed verification and repair limits", () => {
 		expect(await harness.session.canCompleteManagedWork()).toBe(true);
 	});
 
+	it("refuses completion when a whole-workspace index is incomplete", async () => {
+		const cwd = mkdtempSync(join(tmpdir(), "knolo-file-budget-"));
+		writeFileSync(join(cwd, "selector.ts"), "return blocks.join('')\n");
+		for (let index = 0; index <= 50_000; index += 1) {
+			writeFileSync(join(cwd, `file-${String(index).padStart(5, "0")}.txt`), "a");
+		}
+		const harness = await createHarness({
+			cwd,
+			subagents: { enabled: true, review: "off" },
+			subagentRunner: claimingRunner,
+		});
+		harnesses.push(harness);
+		harness.session.recordGoalCriteria([{ id: "both-blocks", requirement: "Keep both blocks", required: true }]);
+		harness.session.registerTrustedCheck("both-blocks", {
+			id: "both-blocks-check",
+			version: "1",
+			command: "grep -q 'blocks.join' selector.ts",
+			paths: ["selector.ts"],
+		});
+		expect((await harness.session.runCriterionCheck("both-blocks")).checkVerdict).not.toBe("pass");
+		expect((await harness.session.getVerificationStatus()).canClose).toBe(false);
+		writeFileSync(join(cwd, "file-50000.txt"), "changed");
+		const status = await harness.session.getVerificationStatus();
+		expect(status.canClose).toBe(false);
+		expect(status.state).not.toBe("verified");
+	}, 120_000);
+
 	it("invalidates stale evidence before returning verification status", async () => {
 		const cwd = workspace("return blocks.join('')\n");
 		const harness = await createHarness({
