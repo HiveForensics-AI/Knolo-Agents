@@ -62,6 +62,9 @@ export type SubagentJournalRecord = {
 	revision: number;
 	reads?: SnapshotRead[];
 	snapshotDigest?: string;
+	workspaceGeneration?: string;
+	reviewInputDigest?: string;
+	reviewCoverage?: "declared" | "workspace" | "incomplete";
 };
 
 const JournalValidator = compile(
@@ -117,6 +120,18 @@ export function parseJournalRecord(value: unknown): SubagentJournalRecord | unde
 		reads,
 		snapshotDigest:
 			typeof raw.snapshotDigest === "string" && raw.snapshotDigest.length > 0 ? raw.snapshotDigest : undefined,
+		workspaceGeneration:
+			typeof raw.workspaceGeneration === "string" && raw.workspaceGeneration.length > 0
+				? raw.workspaceGeneration
+				: undefined,
+		reviewInputDigest:
+			typeof raw.reviewInputDigest === "string" && raw.reviewInputDigest.length > 0
+				? raw.reviewInputDigest
+				: undefined,
+		reviewCoverage:
+			raw.reviewCoverage === "declared" || raw.reviewCoverage === "workspace" || raw.reviewCoverage === "incomplete"
+				? raw.reviewCoverage
+				: undefined,
 	};
 }
 
@@ -207,6 +222,9 @@ export function foldSubagentJournal(
 						}
 					: undefined,
 			snapshotDigest: record.snapshotDigest,
+			workspaceGeneration: record.workspaceGeneration,
+			reviewInputDigest: record.reviewInputDigest,
+			reviewCoverage: record.reviewCoverage,
 		});
 	}
 	return { records, receipts, writerConflict };
@@ -233,6 +251,9 @@ export function journalPayload(
 			? [...record.snapshot.reads.values()].slice(0, SUBAGENT_LIMITS.maxSnapshotReads)
 			: undefined,
 		snapshotDigest: record.snapshotDigest,
+		workspaceGeneration: record.workspaceGeneration,
+		reviewInputDigest: record.reviewInputDigest,
+		reviewCoverage: record.reviewCoverage,
 	};
 }
 

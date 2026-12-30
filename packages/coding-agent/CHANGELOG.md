@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Added incremental managed verification: trusted check IDs, independent check and review decisions, scoped workspace indexing, and `session.getVerificationStatus()` plus RPC `get_verification_status`. Managed mode stays off by default. Incremental reuse requires `subagents.verification: "incremental"`; the default managed mode stays whole-workspace. Session files stay version 3. Reopened sessions rebind checks from current host configuration and do not execute persisted command strings.
+
 ### Changed
 
 - Default model catalog and latest-version checks now use `https://www.knolo.dev`. Session files stay version 3.

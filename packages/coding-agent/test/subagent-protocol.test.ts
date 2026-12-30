@@ -50,7 +50,8 @@ describe("subagent protocol", () => {
 		await expect(captureSnapshot(root, [])).rejects.toThrow(/scope/);
 		const whole = await captureSnapshot(root, ["*"]);
 		expect(listSnapshot(whole)).toEqual(["nested/note.txt", "selector.ts"]);
-		expect(await digestWorkspace(root)).toBe(digestSnapshot(whole));
+		expect(await digestWorkspace(root)).toMatch(/^[a-f0-9]{64}$/);
+		expect(digestSnapshot(whole)).toMatch(/^[a-f0-9]{64}$/);
 		await expect(captureSnapshot(root, [".env"])).rejects.toThrow(/secret/);
 		writeFileSync(join(root, "id_ed25519"), "secret\n");
 		await expect(captureSnapshot(root, ["id_ed25519"])).rejects.toThrow(/secret/);

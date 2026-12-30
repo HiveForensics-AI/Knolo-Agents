@@ -264,6 +264,13 @@ export class RpcClient {
 		return this.getData<{ tasks: import("../../core/subagents/coordinator.ts").SubagentStatus[] }>(response).tasks;
 	}
 
+	async getVerificationStatus(): Promise<
+		Awaited<ReturnType<import("../../core/agent-session.ts").AgentSession["getVerificationStatus"]>>
+	> {
+		const response = await this.send({ type: "get_verification_status" });
+		return this.getData(response);
+	}
+
 	async cancelSubagent(
 		taskId: string,
 		attempt: number,

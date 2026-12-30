@@ -1,4 +1,4 @@
-import { arr, compile, int, lit, obj, type Static, str, union } from "@knolo/schema";
+import { arr, compile, int, lit, obj, opt, type Static, str, union } from "@knolo/schema";
 import type { SessionEntry } from "./session-manager.ts";
 import { type Criterion, CriterionSchema } from "./subagents/contracts.ts";
 
@@ -13,6 +13,8 @@ export const GoalRecordSchema = obj({
 	state: union([lit("active"), lit("paused"), lit("completed")]),
 	criteria: arr(CriterionSchema, { maxItems: 8 }),
 	supersededIds: arr(str({ minLength: 1 }), { maxItems: 32 }),
+	intentRevision: opt(int({ minimum: 1 })),
+	criterionRevision: opt(int({ minimum: 0 })),
 });
 export type GoalRecord = Static<typeof GoalRecordSchema>;
 
@@ -61,8 +63,17 @@ export function nextGoalRecord(input: {
 	constraints?: string[];
 	criteria?: Criterion[];
 	state?: GoalRecord["state"];
+	intentChanged?: boolean;
+	criteriaChanged?: boolean;
 }): GoalRecord {
 	const previous = input.previous;
+	const criteria = input.criteria ?? previous?.criteria ?? [];
+	if (criteria.length > 8) {
+		throw new Error("Managed work supports at most 8 criteria");
+	}
+	const criteriaChanged =
+		input.criteriaChanged ?? JSON.stringify(criteria) !== JSON.stringify(previous?.criteria ?? []);
+	const intentChanged = input.intentChanged ?? (!previous || input.objective !== previous.objective);
 	return {
 		goalId: previous?.goalId ?? `goal-${input.originatingUserEntry}`,
 		revision: (previous?.revision ?? 0) + 1,
@@ -70,7 +81,9 @@ export function nextGoalRecord(input: {
 		objective: input.objective,
 		constraints: input.constraints ?? previous?.constraints ?? [],
 		state: input.state ?? previous?.state ?? "active",
-		criteria: input.criteria ?? previous?.criteria ?? [],
+		criteria,
 		supersededIds: previous ? [...previous.supersededIds, `${previous.goalId}:${previous.revision}`] : [],
+		intentRevision: (previous?.intentRevision ?? previous?.revision ?? 0) + (intentChanged || !previous ? 1 : 0) || 1,
+		criterionRevision: (previous?.criterionRevision ?? 0) + (criteriaChanged ? 1 : 0),
 	};
 }

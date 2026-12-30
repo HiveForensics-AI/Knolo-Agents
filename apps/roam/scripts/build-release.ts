@@ -255,21 +255,121 @@ export type WorkspacePackage = {
 	readonly scripts: Readonly<Record<string, string>>;
 };
 
-/**
- * The workspace package `name`, or `undefined` when it is not one: npm links a workspace package into the root's
- * `node_modules`, so its real path lies outside every `node_modules`.
- */
-export async function workspacePackage(name: string): Promise<WorkspacePackage | undefined> {
-	const directory = await realpath(join(REPOSITORY, "node_modules", name)).catch(() => undefined);
-	if (directory === undefined || relative(REPOSITORY, directory).split(sep).includes("node_modules")) return undefined;
-	const manifest = JSON.parse(await readFile(join(directory, "package.json"), "utf8")) as Partial<WorkspacePackage>;
-	return {
-		name,
-		version: manifest.version ?? "",
-		directory,
-		dependencies: manifest.dependencies ?? {},
-		scripts: manifest.scripts ?? {},
+const workspaceIndexCache = new Map<string, Promise<ReadonlyMap<string, WorkspacePackage>>>();
+
+/** Patterns declared under `packages:` in `pnpm-workspace.yaml`. */
+export function parseWorkspacePatterns(yaml: string): string[] {
+	const patterns: string[] = [];
+	let inPackages = false;
+	for (const raw of yaml.split(/\r?\n/)) {
+		const line = raw.replace(/#.*$/, "");
+		if (/^packages:\s*$/.test(line)) {
+			inPackages = true;
+			continue;
+		}
+		if (!inPackages) continue;
+		const match = line.match(/^\s+-\s+(.+?)\s*$/);
+		if (match) {
+			patterns.push(match[1]!.replace(/^['"]|['"]$/g, ""));
+			continue;
+		}
+		if (line.trim() !== "") break;
+	}
+	return patterns;
+}
+
+async function expandWorkspacePattern(repository: string, pattern: string): Promise<string[]> {
+	if (pattern.endsWith("/*")) {
+		const parent = join(repository, pattern.slice(0, -2));
+		const entries = await readdir(parent, { withFileTypes: true }).catch(() => []);
+		return entries.filter((entry) => entry.isDirectory()).map((entry) => join(parent, entry.name));
+	}
+	return [join(repository, pattern)];
+}
+
+async function readWorkspacePackage(directory: string): Promise<WorkspacePackage | undefined> {
+	const canonical = await realpath(directory).catch(() => undefined);
+	if (canonical === undefined) return undefined;
+	const manifestPath = join(canonical, "package.json");
+	const raw = await readFile(manifestPath, "utf8").catch(() => undefined);
+	if (raw === undefined) return undefined;
+	const manifest = JSON.parse(raw) as {
+		name?: unknown;
+		version?: unknown;
+		dependencies?: unknown;
+		scripts?: unknown;
 	};
+	if (typeof manifest.name !== "string" || manifest.name.length === 0) {
+		throw new Error(`build-release: ${manifestPath} is missing a package name`);
+	}
+	if (typeof manifest.version !== "string" || manifest.version.length === 0) {
+		throw new Error(`build-release: ${manifest.name} is missing a version`);
+	}
+	return {
+		name: manifest.name,
+		version: manifest.version,
+		directory: canonical,
+		dependencies:
+			manifest.dependencies && typeof manifest.dependencies === "object"
+				? (manifest.dependencies as Record<string, string>)
+				: {},
+		scripts:
+			manifest.scripts && typeof manifest.scripts === "object" ? (manifest.scripts as Record<string, string>) : {},
+	};
+}
+
+/**
+ * Index every declared pnpm workspace package by name. Discovery uses manifests, not root `node_modules` hoisting.
+ */
+export async function loadWorkspaceIndex(
+	repository: string = REPOSITORY,
+): Promise<ReadonlyMap<string, WorkspacePackage>> {
+	const cached = workspaceIndexCache.get(repository);
+	if (cached) return cached;
+	const pending = (async () => {
+		const yaml = await readFile(join(repository, "pnpm-workspace.yaml"), "utf8");
+		const patterns = parseWorkspacePatterns(yaml);
+		if (patterns.length === 0) throw new Error("build-release: pnpm-workspace.yaml declares no packages");
+		const index = new Map<string, WorkspacePackage>();
+		for (const pattern of patterns) {
+			for (const directory of await expandWorkspacePattern(repository, pattern)) {
+				const found = await readWorkspacePackage(directory);
+				if (found === undefined) continue;
+				const previous = index.get(found.name);
+				if (previous !== undefined) {
+					throw new Error(
+						`build-release: duplicate workspace package ${found.name} in ${previous.directory} and ${found.directory}`,
+					);
+				}
+				index.set(found.name, found);
+			}
+		}
+		return index;
+	})();
+	workspaceIndexCache.set(repository, pending);
+	try {
+		return await pending;
+	} catch (error) {
+		workspaceIndexCache.delete(repository);
+		throw error;
+	}
+}
+
+/** Drop a cached workspace index. Tests use this after writing a fixture repository. */
+export function clearWorkspaceIndexCache(repository?: string): void {
+	if (repository === undefined) workspaceIndexCache.clear();
+	else workspaceIndexCache.delete(repository);
+}
+
+/**
+ * The workspace package `name`, or `undefined` when it is not one. Resolution uses the declared pnpm workspace,
+ * so a package linked only under the consuming app is still found.
+ */
+export async function workspacePackage(
+	name: string,
+	repository: string = REPOSITORY,
+): Promise<WorkspacePackage | undefined> {
+	return (await loadWorkspaceIndex(repository)).get(name);
 }
 
 /** Those of `names` that are workspace packages. */

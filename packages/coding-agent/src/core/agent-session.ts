@@ -13,8 +13,9 @@
  * Modes use this class and add their own I/O layer on top.
  */
 
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { basename, dirname } from "node:path";
+import { basename, dirname, join } from "node:path";
 import {
 	type AfterToolCallContext,
 	type AfterToolCallResult,
@@ -155,6 +156,7 @@ import {
 import type { SlashCommandInfo } from "./slash-commands.ts";
 import { BUILTIN_PATH_PREFIX, createSyntheticSourceInfo, isSyntheticPath, type SourceInfo } from "./source-info.ts";
 import type { ChildRunner } from "./subagents/child.ts";
+import { SUBAGENT_LIMITS, subagentInputKey } from "./subagents/contracts.ts";
 import {
 	type DelegateRequest,
 	SubagentCoordinator,
@@ -191,6 +193,11 @@ import { type BashOperations, createLocalBashOperations } from "./tools/bash.ts"
 import { createAllToolDefinitions } from "./tools/index.ts";
 import { createToolDefinitionFromAgentTool } from "./tools/tool-definition-wrapper.ts";
 import { addUsageToTotals, combineUsage, createUsageTotals } from "./usage-totals.ts";
+import { runTrustedCheck } from "./verification/checks.ts";
+import { reviewPacket } from "./verification/controller.ts";
+import { type CheckDeclaration, resolveDeclaredInputs } from "./verification/inputs.ts";
+import { captureReviewBaseline, planReviewPacket, type ReviewBaseline } from "./verification/packets.ts";
+import { digestInputs, indexWorkspace } from "./verification/workspace.ts";
 import {
 	findLatestResponse,
 	getBranchSelection,
@@ -361,6 +368,8 @@ export interface AgentSessionConfig {
 	subagentHost?: SubagentOptions;
 	/** Test-only child runner. Production sessions use the managed Agent child. */
 	subagentRunner?: ChildRunner;
+	/** Test-only snapshot capture. Production sessions read the workspace. */
+	subagentCapture?: import("./subagents/coordinator.ts").SnapshotCapture;
 }
 
 export interface ExtensionBindings {
@@ -589,6 +598,7 @@ export class AgentSession {
 	private readonly _subagentOptions?: SubagentOptions;
 	private readonly _subagentHost?: SubagentOptions;
 	private readonly _subagentRunner?: ChildRunner;
+	private readonly _subagentCapture?: import("./subagents/coordinator.ts").SnapshotCapture;
 	private _coordinator?: SubagentCoordinator;
 	private _goal?: GoalRecord;
 	private _ledger?: CriterionLedger;
@@ -597,9 +607,24 @@ export class AgentSession {
 	private _appliedReviewers = new Set<string>();
 	private _remindersEnabled = true;
 	private readonly _criterionChecks = new Map<string, string>();
+	private readonly _trustedChecks = new Map<string, { checkId: string; version: string }>();
+	private readonly _checkDeclarations = new Map<string, CheckDeclaration>();
+	private readonly _unboundChecks = new Set<string>();
 	private readonly _subagentTelemetry: SubagentTelemetryEvent[] = [];
 	private _reviewedRevision = 0;
 	private _verificationContinues = 0;
+	private _reviewBaseline?: ReviewBaseline;
+	private _reviewBaselineUnavailable = false;
+	private _criteriaTail: Promise<void> = Promise.resolve();
+	private readonly _reservedDelegatedCriteria = new Map<string, DelegateRequest["criteria"]>();
+	private _lastReviewPacket?: { unresolved: string[] };
+	private _verificationCounters = {
+		filesScanned: 0,
+		bytesRead: 0,
+		reviewPages: 0,
+		reusedResults: 0,
+		rejectedStale: 0,
+	};
 	/** Declared tools whose declarations requests leave out, from `prepareLoadout` hooks. */
 	private _hiddenDeclarations: ReadonlySet<string> = new Set();
 	private _toolDefinitions: Map<string, ToolDefinitionEntry> = new Map();
@@ -641,6 +666,7 @@ export class AgentSession {
 		this._subagentOptions =
 			config.subagentHost?.enabled === false ? { ...config.subagents, enabled: false } : config.subagents;
 		this._subagentRunner = config.subagentRunner;
+		this._subagentCapture = config.subagentCapture;
 		if (this._subagentOptions?.enabled) {
 			const reserved = new Set<string>(MANAGED_SUBAGENT_TOOL_NAMES);
 			const conflict = this._customTools.find((tool) => reserved.has(tool.name));
@@ -668,6 +694,7 @@ export class AgentSession {
 		});
 		if (this._usesDefaultTools) this._restoreToolsFromTranscript(this._defaultToolModifiers);
 		this._restoreManagedState();
+		if (this._subagentsEnabled()) void this._ensureReviewBaseline().catch(() => undefined);
 	}
 
 	get modelRuntime(): ModelRuntime {
@@ -1288,6 +1315,10 @@ export class AgentSession {
 		return this._subagentOptions?.enabled === true;
 	}
 
+	private _verificationMode(): "whole-workspace" | "incremental" {
+		return this._coordinator?.verificationMode ?? this._subagentOptions?.verification ?? "whole-workspace";
+	}
+
 	private _ensureCoordinator(): void {
 		if (this._coordinator || !this._subagentsEnabled()) return;
 		this._coordinator = new SubagentCoordinator(
@@ -1296,6 +1327,8 @@ export class AgentSession {
 				cwd: this._cwd,
 				parentSessionId: this.sessionId,
 				runner: this._subagentRunner,
+				captureSnapshot: this._subagentCapture,
+				reviewInputDigest: (assignment) => this._reviewInputDigest(assignment),
 				model: this.model,
 				streamFn: this.agent.streamFunction,
 				remainingModelRequests: () => {
@@ -1305,7 +1338,7 @@ export class AgentSession {
 					return Math.max(0, limits - used);
 				},
 				reserveModelRequest: () => this._sessionRun?.control.reserveModelRequest() ?? true,
-				persistAcceptance: (assignment, callId, inputKey) => {
+				persistAcceptance: (assignment, callId, inputKey, reviewCoverage) => {
 					this._journalRevision += 1;
 					this.sessionManager.appendCustomEntry(
 						SUBAGENT_ENTRY_TYPE,
@@ -1317,6 +1350,7 @@ export class AgentSession {
 								state: "queued",
 								startedAt: Date.now(),
 								controller: new AbortController(),
+								reviewCoverage,
 							},
 							"attempt",
 							this.sessionId,
@@ -1372,7 +1406,8 @@ export class AgentSession {
 					checks?: ReturnType<CriterionLedger["checksRun"]>;
 					appliedReviewers?: string[];
 					providerRetries?: Record<string, number>;
-					registeredChecks?: Record<string, string>;
+					registeredChecks?: Record<string, string | { checkId?: string; version?: string }>;
+					reviewedRevision?: number;
 				};
 				if (Array.isArray(data.rows))
 					this._ledger.restore(
@@ -1383,10 +1418,19 @@ export class AgentSession {
 				if (Array.isArray(data.appliedReviewers)) {
 					this._appliedReviewers = new Set(data.appliedReviewers.filter((item) => typeof item === "string"));
 				}
+				if (typeof data.reviewedRevision === "number") this._reviewedRevision = data.reviewedRevision;
 				if (data.registeredChecks && typeof data.registeredChecks === "object") {
-					for (const [criterionId, command] of Object.entries(data.registeredChecks)) {
-						if (typeof command === "string" && command.length > 0)
-							this._criterionChecks.set(criterionId, command);
+					for (const [criterionId, stored] of Object.entries(data.registeredChecks)) {
+						this._unboundChecks.add(criterionId);
+						if (stored && typeof stored === "object" && "checkId" in stored && "version" in stored) {
+							const descriptor = stored as { checkId?: unknown; version?: unknown };
+							if (typeof descriptor.checkId === "string" && typeof descriptor.version === "string") {
+								this._trustedChecks.set(criterionId, {
+									checkId: descriptor.checkId,
+									version: descriptor.version,
+								});
+							}
+						}
 					}
 				}
 			}
@@ -1398,6 +1442,12 @@ export class AgentSession {
 		}
 		this._coordinator?.restore(folded.records);
 		this._claimedDeliveries = folded.receipts;
+		void indexWorkspace(this._cwd)
+			.then((index) => captureReviewBaseline(this._cwd, index))
+			.then((baseline) => {
+				this._reviewBaseline ??= baseline;
+			})
+			.catch(() => undefined);
 	}
 
 	private _recordGoalFromUser(prompt: string): void {
@@ -1415,6 +1465,7 @@ export class AgentSession {
 		this._goal = {
 			...this._goal,
 			constraints: [...this._goal.constraints, prompt].slice(-16),
+			intentRevision: (this._goal.intentRevision ?? this._goal.revision) + 1,
 		};
 		this.sessionManager.appendCustomEntry(GOAL_ENTRY_TYPE, this._goal);
 	}
@@ -1449,7 +1500,7 @@ export class AgentSession {
 		if (!this._coordinator || this._agentRunAbortRequested) return false;
 		const inspection = this.inspectInterruptedTurn();
 		if (inspection.status !== "clean") return false;
-		if (this._goal) this._coordinator.supersedeStale(this._goal.revision);
+		if (this._goal) this._coordinator.supersedeStale(this._goal.revision, this._goal.criteria);
 		const ready = this._coordinator.undelivered().filter((record) => !this._isRetryableProviderFailure(record));
 		if (ready.length === 0) return false;
 		const deliveryIds: string[] = [];
@@ -1492,12 +1543,63 @@ export class AgentSession {
 		if (!this._coordinator) {
 			throw Object.assign(new Error("Managed subagents are disabled"), { code: "disabled" });
 		}
-		this._mergeDelegatedCriteria(request.criteria);
-		return this._coordinator.delegate({
-			...request,
-			goalRevision: this._goal?.revision ?? 1,
-			anchorEntryId: this.sessionManager.getLeafId() ?? request.callId,
+		const inputKey = subagentInputKey(request);
+		const admitted = this._coordinator.peekCall(request.callId, inputKey);
+		if (admitted) return admitted;
+		await this._reserveDelegatedCriteria(request.callId, request.criteria);
+		try {
+			const handle = await this._coordinator.delegate({
+				...request,
+				goalRevision: this._delegatedGoalRevision(request.criteria),
+				anchorEntryId: this.sessionManager.getLeafId() ?? request.callId,
+			});
+			this._mergeDelegatedCriteria(request.criteria);
+			return handle;
+		} finally {
+			this._reservedDelegatedCriteria.delete(request.callId);
+		}
+	}
+
+	private async _reserveDelegatedCriteria(callId: string, criteria: DelegateRequest["criteria"]): Promise<void> {
+		const run = this._criteriaTail.then(() => {
+			this._assertDelegatedCriteria(criteria);
+			this._reservedDelegatedCriteria.set(callId, criteria);
 		});
+		this._criteriaTail = run.then(
+			() => undefined,
+			() => undefined,
+		);
+		await run;
+	}
+
+	private _delegatedGoalRevision(criteria: DelegateRequest["criteria"]): number {
+		if (!this._goal) return 1;
+		const changedExisting = criteria.some((criterion) => {
+			const previous = this._goal?.criteria.find((item) => item.id === criterion.id);
+			return Boolean(
+				previous && (previous.requirement !== criterion.requirement || previous.required !== criterion.required),
+			);
+		});
+		return changedExisting ? this._goal.revision + 1 : this._goal.revision;
+	}
+
+	private _assertDelegatedCriteria(criteria: DelegateRequest["criteria"]): void {
+		const merged = new Map((this._goal?.criteria ?? []).map((criterion) => [criterion.id, criterion]));
+		for (const reserved of this._reservedDelegatedCriteria.values()) {
+			for (const criterion of reserved) merged.set(criterion.id, criterion);
+		}
+		for (const criterion of criteria) {
+			const existing = merged.get(criterion.id);
+			if (existing?.required && !criterion.required) {
+				throw Object.assign(new Error(`Criterion ${criterion.id} cannot be weakened`), { code: "conflict" });
+			}
+			merged.set(criterion.id, criterion);
+		}
+		if (merged.size > SUBAGENT_LIMITS.maxCriteria) {
+			throw Object.assign(new Error(`Managed work supports at most ${SUBAGENT_LIMITS.maxCriteria} criteria`), {
+				code: "limit",
+			});
+		}
 	}
 
 	private _mergeDelegatedCriteria(criteria: DelegateRequest["criteria"]): void {
@@ -1511,7 +1613,7 @@ export class AgentSession {
 				changed = true;
 			}
 		}
-		if (changed) this.recordGoalCriteria([...merged.values()].slice(0, 8));
+		if (changed) this.recordGoalCriteria([...merged.values()]);
 	}
 
 	collectSubagents(ids?: string[]): SubagentStatus[] {
@@ -1618,19 +1720,41 @@ export class AgentSession {
 
 	recordGoalCriteria(criteria: GoalRecord["criteria"]): void {
 		if (!this._subagentsEnabled()) return;
+		if (criteria.length > SUBAGENT_LIMITS.maxCriteria) {
+			throw Object.assign(new Error(`Managed work supports at most ${SUBAGENT_LIMITS.maxCriteria} criteria`), {
+				code: "limit",
+			});
+		}
 		const objective = this._goal?.objective ?? "Complete the current user task.";
 		const previousRows = this._ledger?.list() ?? [];
 		const previousRetries = this._ledger?.providerRetryCounts() ?? {};
+		const previousCriteria = this._goal?.criteria ?? [];
+		const changedExisting = criteria.some((criterion) => {
+			const previous = previousCriteria.find((item) => item.id === criterion.id);
+			return Boolean(
+				previous && (previous.requirement !== criterion.requirement || previous.required !== criterion.required),
+			);
+		});
+		const previousRevision = this._goal?.revision;
+		const previousReviewed = this._reviewedRevision;
+		const addedRequired = criteria.some(
+			(criterion) => criterion.required && !previousCriteria.some((item) => item.id === criterion.id),
+		);
 		this._goal = nextGoalRecord({
 			previous: this._goal,
 			originatingUserEntry: this._goal?.originatingUserEntry ?? this.sessionManager.getLeafId() ?? "sdk",
 			objective,
 			criteria,
+			intentChanged: false,
+			criteriaChanged: true,
 		});
+		if (!changedExisting && previousRevision !== undefined) {
+			this._goal = { ...this._goal, revision: previousRevision };
+		}
 		this._ledger = new CriterionLedger(criteria, this._goal.originatingUserEntry);
 		this._ledger.restore(previousRows, [], previousRetries);
-		this._coordinator?.supersedeStale(this._goal.revision);
-		this._reviewedRevision = 0;
+		this._coordinator?.supersedeStale(this._goal.revision, this._goal.criteria);
+		this._reviewedRevision = changedExisting || addedRequired ? 0 : previousReviewed;
 		this.sessionManager.appendCustomEntry(GOAL_ENTRY_TYPE, this._goal);
 		this._persistLedger();
 	}
@@ -1641,52 +1765,223 @@ export class AgentSession {
 
 	async canCompleteManagedWork(): Promise<boolean> {
 		if (!this._ledger) return true;
-		await this._invalidateStaleEvidence();
-		return this._ledger.canComplete(requiredChildPending(this._coordinator?.records() ?? []));
+		return (await this.getVerificationStatus()).canClose;
+	}
+
+	async getVerificationStatus(): Promise<
+		import("./verification/decision.ts").Decision & {
+			criteria: string[];
+			generation?: string;
+			coverage: Record<string, string>;
+			verdicts: Record<string, { check?: string; review?: string }>;
+			counters: {
+				filesScanned: number;
+				bytesRead: number;
+				reviewPages: number;
+				reusedResults: number;
+				rejectedStale: number;
+			};
+		}
+	> {
+		await this._invalidateStaleEvidence(undefined, false);
+		const decision = await this._verificationDecision();
+		const generation = await this._workspaceDigest().catch(() => undefined);
+		const coverage: Record<string, string> = {};
+		const verdicts: Record<string, { check?: string; review?: string }> = {};
+		for (const row of this._ledger?.list() ?? []) {
+			coverage[row.id] =
+				row.reviewCoverage ?? (this._checkDeclarations.get(row.id)?.paths.includes("*") ? "workspace" : "declared");
+			verdicts[row.id] = { check: row.checkVerdict, review: row.reviewVerdict };
+		}
+		return {
+			...decision,
+			criteria: this._ledger?.list().map((row) => row.id) ?? [],
+			generation,
+			coverage,
+			verdicts,
+			counters: { ...this._verificationCounters },
+		};
 	}
 
 	registerCriterionCheck(criterionId: string, command: string): void {
+		this.registerTrustedCheck(criterionId, { id: criterionId, version: "sdk-1", command, paths: ["*"] });
+	}
+
+	registerTrustedCheck(
+		criterionId: string,
+		check: {
+			id: string;
+			version: string;
+			command: string;
+			paths?: readonly string[];
+			directoryMembership?: readonly string[];
+		},
+	): void {
 		if (!this._ledger?.list().some((row) => row.id === criterionId)) {
 			throw new Error(`Unknown criterion ${criterionId}`);
 		}
-		this._criterionChecks.set(criterionId, command);
+		const previousTrusted = this._trustedChecks.get(criterionId);
+		const previousCommand = this._criterionChecks.get(criterionId);
+		const previousDeclaration = this._checkDeclarations.get(criterionId);
+		const paths = check.paths ?? ["*"];
+		const replaced =
+			(previousTrusted !== undefined &&
+				(previousTrusted.checkId !== check.id || previousTrusted.version !== check.version)) ||
+			(previousCommand !== undefined && previousCommand !== check.command) ||
+			(previousDeclaration !== undefined &&
+				(JSON.stringify(previousDeclaration.paths) !== JSON.stringify(paths) ||
+					JSON.stringify(previousDeclaration.directoryMembership ?? []) !==
+						JSON.stringify(check.directoryMembership ?? [])));
+		this._criterionChecks.set(criterionId, check.command);
+		this._trustedChecks.set(criterionId, { checkId: check.id, version: check.version });
+		this._checkDeclarations.set(criterionId, {
+			id: check.id,
+			version: check.version,
+			paths,
+			directoryMembership: check.directoryMembership,
+			environmentId: "host",
+			reviewRequired: (this._coordinator?.reviewPolicy ?? this._subagentOptions?.review) === "required",
+		});
+		this._unboundChecks.delete(criterionId);
+		if (replaced) this._ledger.clearCheck(criterionId);
 		this._persistLedger();
+	}
+
+	bindHostChecks(
+		checks: Record<
+			string,
+			{
+				id: string;
+				version: string;
+				command: string;
+				paths?: readonly string[];
+				directoryMembership?: readonly string[];
+			}
+		>,
+	): void {
+		for (const [criterionId, check] of Object.entries(checks)) {
+			if (!this._ledger?.list().some((row) => row.id === criterionId)) continue;
+			const expected = this._trustedChecks.get(criterionId);
+			if (expected && (expected.checkId !== check.id || expected.version !== check.version)) continue;
+			this.registerTrustedCheck(criterionId, check);
+		}
 	}
 
 	async runCriterionCheck(criterionId: string, command?: string): Promise<CriterionRow> {
 		if (!this._ledger) throw new Error("No criterion ledger is active");
+		if (this._unboundChecks.has(criterionId) && command === undefined) {
+			this._ledger.markUnknown(criterionId, "check_unbound");
+			this._persistLedger();
+			return this._ledger.list().find((row) => row.id === criterionId)!;
+		}
 		const invocation = command ?? this._criterionChecks.get(criterionId);
 		if (!invocation) {
 			this._ledger.markUnknown(criterionId, "required verifier unavailable");
 			this._persistLedger();
 			return this._ledger.list().find((row) => row.id === criterionId)!;
 		}
+		const registered = this._snapshotRegisteredCheck(criterionId);
+		const declaration = this._checkDeclarations.get(criterionId) ?? {
+			id: criterionId,
+			version: "sdk-1",
+			paths: ["*"],
+			environmentId: "host",
+			reviewRequired: false,
+		};
 		try {
-			const prefix = this.settingsManager.getShellCommandPrefix();
-			const shellPath = this.settingsManager.getShellPath();
-			const result = await executeBashWithOperations(
-				prefix ? `${prefix}\n${invocation}` : invocation,
-				this._cwd,
-				createLocalBashOperations({ shellPath }),
+			const result = await runTrustedCheck(
+				{
+					...declaration,
+					command: invocation,
+					cwd: this._cwd,
+				},
+				{
+					shellPath: this.settingsManager.getShellPath(),
+					prefix: this.settingsManager.getShellCommandPrefix(),
+					signal: this._sessionRun?.control.signal,
+				},
 			);
-			const digest = await this._workspaceDigest();
-			if (result.cancelled || result.exitCode === undefined) {
+			this._verificationCounters.filesScanned += 1;
+			if (!this._registeredCheckUnchanged(criterionId, registered)) {
+				this._verificationCounters.rejectedStale += 1;
+				return this._ledger.list().find((row) => row.id === criterionId)!;
+			}
+			if (!result.stable) {
+				this._verificationCounters.rejectedStale += 1;
+				this._ledger.markUnknown(criterionId, "input-drift");
+			} else if (result.verdict === "unknown") {
 				this._ledger.markUnknown(criterionId, "verifier infrastructure failed");
 			} else {
+				const bindsWorkspace = this._verificationMode() !== "incremental" || declaration.paths.includes("*");
+				if (bindsWorkspace) {
+					const index = await indexWorkspace(this._cwd);
+					if (!this._registeredCheckUnchanged(criterionId, registered)) {
+						this._verificationCounters.rejectedStale += 1;
+						return this._ledger.list().find((row) => row.id === criterionId)!;
+					}
+					if (index.incomplete.length > 0) {
+						this._ledger.markUnknown(criterionId, "workspace index incomplete");
+						this._persistLedger();
+						return this._ledger.list().find((row) => row.id === criterionId)!;
+					}
+				}
+				const inputDigest = bindsWorkspace ? await this._workspaceDigest() : result.inputDigest;
+				if (!this._registeredCheckUnchanged(criterionId, registered)) {
+					this._verificationCounters.rejectedStale += 1;
+					return this._ledger.list().find((row) => row.id === criterionId)!;
+				}
 				this._ledger.recordCheck({
 					criterionId,
-					invocation,
+					invocation: `${declaration.id}@${declaration.version}`,
 					cwd: this._cwd,
-					exitStatus: result.exitCode,
-					outputRef: `check-${this._ledger.checksRun().length + 1}`,
-					inputDigest: digest,
+					exitStatus: result.exitStatus ?? 1,
+					outputRef: result.outputRef,
+					inputDigest,
 				});
 			}
 		} catch {
+			if (!this._registeredCheckUnchanged(criterionId, registered)) {
+				this._verificationCounters.rejectedStale += 1;
+				return this._ledger.list().find((row) => row.id === criterionId)!;
+			}
 			this._ledger.markUnknown(criterionId, "verifier infrastructure failed");
 		}
 		this._persistLedger();
 		return this._ledger.list().find((row) => row.id === criterionId)!;
+	}
+
+	private _snapshotRegisteredCheck(criterionId: string): {
+		trusted?: { checkId: string; version: string };
+		command?: string;
+		declaration?: CheckDeclaration;
+	} {
+		return {
+			trusted: this._trustedChecks.get(criterionId),
+			command: this._criterionChecks.get(criterionId),
+			declaration: this._checkDeclarations.get(criterionId),
+		};
+	}
+
+	private _registeredCheckUnchanged(
+		criterionId: string,
+		snapshot: {
+			trusted?: { checkId: string; version: string };
+			command?: string;
+			declaration?: CheckDeclaration;
+		},
+	): boolean {
+		const trusted = this._trustedChecks.get(criterionId);
+		const declaration = this._checkDeclarations.get(criterionId);
+		return (
+			trusted?.checkId === snapshot.trusted?.checkId &&
+			trusted?.version === snapshot.trusted?.version &&
+			this._criterionChecks.get(criterionId) === snapshot.command &&
+			declaration?.id === snapshot.declaration?.id &&
+			declaration?.version === snapshot.declaration?.version &&
+			JSON.stringify(declaration?.paths ?? []) === JSON.stringify(snapshot.declaration?.paths ?? []) &&
+			JSON.stringify(declaration?.directoryMembership ?? []) ===
+				JSON.stringify(snapshot.declaration?.directoryMembership ?? [])
+		);
 	}
 
 	waiveCriterion(criterionId: string): void {
@@ -1716,19 +2011,145 @@ export class AgentSession {
 	async requestFreshReview(): Promise<SubagentStatus | undefined> {
 		if (!this._goal || !this._ledger) return undefined;
 		const digest = await this._workspaceDigest();
+		const current = await indexWorkspace(this._cwd);
+		this._verificationCounters.filesScanned += current.filesScanned;
+		this._verificationCounters.bytesRead += current.bytesRead;
+		await this._ensureReviewBaseline();
+		const declared = [...this._checkDeclarations.values()].flatMap((item) => [...item.paths]);
+		const packet = await planReviewPacket({
+			root: this._cwd,
+			baseline: this._reviewBaseline,
+			current,
+			declaredPaths: declared,
+		});
+		this._verificationCounters.reviewPages += 1;
+		this._lastReviewPacket = packet;
+		const question = this._reviewQuestion(packet);
+		const reviewCoverage =
+			this._reviewBaselineUnavailable ||
+			packet.unresolved.some(
+				(item) =>
+					item === "hunk_budget" ||
+					item === "coverage_incomplete" ||
+					item === "byte_budget" ||
+					item === "file_budget",
+			)
+				? ("incomplete" as const)
+				: this._verificationMode() === "incremental"
+					? ("declared" as const)
+					: ("workspace" as const);
+		if (reviewCoverage === "incomplete") {
+			for (const row of this._ledger.list()) {
+				row.reviewCoverage = "incomplete";
+			}
+			this._persistLedger();
+		}
 		const handle = await this.delegateSubagent({
-			callId: `review-${this._goal.revision}-${digest.slice(0, 12)}`,
+			callId: `review-${this._goal.revision}-${this._goal.criterionRevision ?? 0}-${this._goal.intentRevision ?? this._goal.revision}-${digest.slice(0, 12)}`,
 			role: "reviewer",
-			question: reviewerPrompt({
-				objective: this._goal.objective,
-				constraints: this._goal.constraints,
-				criteria: this._goal.criteria,
-				diff: `Current workspace digest ${digest}`,
-			}),
+			question,
 			criteria: this._goal.criteria,
-			scope: ["*"],
+			scope: packet.scope,
+			reviewCoverage,
 		});
 		return handle;
+	}
+
+	private _reviewQuestion(packet: { hunks: string[]; unresolved: string[] }): string {
+		if (!this._goal || !this._ledger) return "";
+		const checks = this._ledger.checksRun().map((check) => `${check.criterionId}:${check.exitStatus}`);
+		const hunks = [...packet.hunks];
+		const unresolved = [...packet.unresolved];
+		const build = () =>
+			reviewerPrompt({
+				objective: this._goal!.objective,
+				constraints: this._goal!.constraints,
+				criteria: this._goal!.criteria,
+				diff: reviewPacket({
+					objective: this._goal!.objective,
+					constraints: this._goal!.constraints,
+					criteria: this._goal!.criteria,
+					hunks,
+					checks,
+					unresolved,
+				}),
+			});
+		let question = build();
+		while (question.length > SUBAGENT_LIMITS.maxQuestionChars && hunks.length > 0) {
+			hunks.pop();
+			if (!unresolved.includes("hunk_budget")) unresolved.push("hunk_budget");
+			question = build();
+		}
+		if (question.length > SUBAGENT_LIMITS.maxQuestionChars) {
+			question = question.slice(0, SUBAGENT_LIMITS.maxQuestionChars);
+			if (!unresolved.includes("hunk_budget")) unresolved.push("hunk_budget");
+		}
+		packet.hunks = hunks;
+		packet.unresolved = unresolved;
+		return question;
+	}
+
+	private async _verificationDecision(): Promise<import("./verification/decision.ts").Decision> {
+		const { decideVerification } = await import("./verification/decision.ts");
+		if (!this._ledger) {
+			return { state: "unverified", reasons: [], next: [], canClose: true };
+		}
+		const policy = this._coordinator?.reviewPolicy ?? this._subagentOptions?.review ?? "on-risk";
+		const reviewed = this._goal !== undefined && this._reviewedRevision === this._goal.revision;
+		return decideVerification({
+			criteria: this._ledger.list().map((row) => {
+				const checkRegistered = this._criterionChecks.has(row.id) || this._unboundChecks.has(row.id);
+				const checkVerdict =
+					row.checkVerdict ??
+					(row.verifier === "deterministic" || row.status === "passed" || row.status === "failed"
+						? row.status === "passed"
+							? "pass"
+							: row.status === "failed"
+								? "fail"
+								: "unknown"
+						: undefined);
+				const check =
+					row.verifier === "deterministic" || checkRegistered || checkVerdict
+						? {
+								criterionId: row.id,
+								verdict: checkVerdict ?? ("unknown" as const),
+								inputDigest: row.checkDigest ?? row.snapshotDigest,
+								bound: !this._unboundChecks.has(row.id),
+							}
+						: undefined;
+				const reviewVerdict =
+					row.reviewVerdict ??
+					(reviewed
+						? row.verifier === "reviewer" && row.status === "passed"
+							? "pass"
+							: row.status === "failed"
+								? "fail"
+								: row.status === "unknown"
+									? "unknown"
+									: undefined
+						: undefined);
+				const review =
+					policy === "off"
+						? undefined
+						: reviewVerdict
+							? {
+									criterionId: row.id,
+									verdict: reviewVerdict,
+									inputDigest: row.reviewDigest ?? row.snapshotDigest,
+									coverage: row.reviewCoverage ?? ("workspace" as const),
+								}
+							: undefined;
+				return {
+					id: row.id,
+					required: row.required,
+					waived: row.status === "waived",
+					check,
+					review,
+				};
+			}),
+			reviewPolicy: policy,
+			pendingRequiredWork: requiredChildPending(this._coordinator?.records() ?? []),
+		});
 	}
 
 	private _persistLedger(): void {
@@ -1738,7 +2159,10 @@ export class AgentSession {
 			checks: this._ledger.checksRun(),
 			appliedReviewers: [...this._appliedReviewers],
 			providerRetries: this._ledger.providerRetryCounts(),
-			registeredChecks: Object.fromEntries(this._criterionChecks),
+			registeredChecks: Object.fromEntries(
+				[...this._trustedChecks.entries()].map(([criterionId, descriptor]) => [criterionId, descriptor]),
+			),
+			reviewedRevision: this._reviewedRevision,
 		});
 	}
 
@@ -1781,37 +2205,148 @@ export class AgentSession {
 		});
 	}
 
+	private async _ensureReviewBaseline(): Promise<void> {
+		if (this._reviewBaseline) return;
+		try {
+			const index = await indexWorkspace(this._cwd);
+			this._reviewBaseline = await captureReviewBaseline(this._cwd, index);
+			this._reviewBaselineUnavailable = false;
+		} catch {
+			this._reviewBaselineUnavailable = true;
+		}
+	}
+
 	private async _workspaceDigest(): Promise<string> {
 		return digestWorkspace(this._cwd);
 	}
 
-	private _reviewedDigest(record: { snapshotDigest?: string; snapshot?: Snapshot }): string | undefined {
+	private _reviewedDigest(record: {
+		snapshotDigest?: string;
+		workspaceGeneration?: string;
+		snapshot?: Snapshot;
+	}): string | undefined {
 		return (
+			record.workspaceGeneration ??
 			record.snapshotDigest ??
 			(record.snapshot && record.snapshot.files.size > 0 ? digestSnapshot(record.snapshot) : undefined)
 		);
 	}
 
-	private _reviewMatchesWorkspace(
-		record: { assignment: { goalRevision: number } },
-		reviewedDigest: string | undefined,
-		digest: string,
-	): boolean {
-		return Boolean(
-			this._goal &&
-				record.assignment.goalRevision === this._goal.revision &&
-				reviewedDigest &&
-				reviewedDigest === digest,
+	private _reviewBinding(
+		criterionId: string,
+		index: Awaited<ReturnType<typeof indexWorkspace>>,
+		workspaceDigest: string,
+		scope?: readonly string[],
+	): string {
+		if (this._verificationMode() !== "incremental") return workspaceDigest;
+		const declaration = this._checkDeclarations.get(criterionId);
+		const declared =
+			!declaration || declaration.paths.includes("*")
+				? workspaceDigest
+				: (() => {
+						const resolved = resolveDeclaredInputs(index, declaration);
+						return `${resolved.coverage}:${resolved.digest}`;
+					})();
+		if (!scope || scope.length === 0) return declared;
+		return createHash("sha256")
+			.update(`${declared}\n${this._reviewedScopeDigest(index, scope)}`)
+			.digest("hex");
+	}
+
+	private _reviewedScopeDigest(index: Awaited<ReturnType<typeof indexWorkspace>>, scope: readonly string[]): string {
+		if (scope.includes("*")) return index.generation;
+		return digestInputs(
+			scope.map((path) => index.files.get(path) ?? { path, kind: "absent" as const, digest: `absent:${path}` }),
 		);
 	}
 
-	private _markReviewedIfCurrent(
+	private _reviewScopeFor(criterionId: string): readonly string[] | undefined {
+		const records = this._coordinator?.records() ?? [];
+		for (let index = records.length - 1; index >= 0; index -= 1) {
+			const record = records[index];
+			if (record?.assignment.role !== "reviewer") continue;
+			if (record.assignment.criteria.some((criterion) => criterion.id === criterionId)) {
+				return record.assignment.scope;
+			}
+		}
+		return undefined;
+	}
+
+	private async _reviewInputDigest(assignment: {
+		role: string;
+		criteria: readonly { id: string }[];
+		scope: readonly string[];
+	}): Promise<string | undefined> {
+		if (assignment.role !== "reviewer") return undefined;
+		if (this._verificationMode() !== "incremental") return digestWorkspace(this._cwd);
+		const index = await indexWorkspace(this._cwd);
+		const parts: string[] = [];
+		for (const criterion of assignment.criteria) {
+			const declaration = this._checkDeclarations.get(criterion.id);
+			if (!declaration || declaration.paths.includes("*")) {
+				parts.push(`${criterion.id}:${index.generation}`);
+				continue;
+			}
+			const resolved = resolveDeclaredInputs(index, declaration);
+			parts.push(`${criterion.id}:${resolved.coverage}:${resolved.digest}`);
+		}
+		if (parts.length === 0) {
+			parts.push(index.generation);
+		}
+		parts.push(this._reviewedScopeDigest(index, assignment.scope));
+		return createHash("sha256").update(parts.join("\n")).digest("hex");
+	}
+
+	private async _reviewMatchesWorkspace(
+		record: {
+			assignment: {
+				goalRevision: number;
+				role?: string;
+				criteria?: readonly { id: string }[];
+				scope?: readonly string[];
+			};
+			snapshot?: Snapshot;
+			workspaceGeneration?: string;
+			reviewInputDigest?: string;
+		},
+		reviewedDigest: string | undefined,
+		digest: string,
+	): Promise<boolean> {
+		if (!this._goal || record.assignment.goalRevision !== this._goal.revision) return false;
+		if (record.snapshot && record.snapshot.files.size > 0) {
+			for (const file of record.snapshot.files.values()) {
+				try {
+					const bytes = readFileSync(join(this._cwd, file.path));
+					if (createHash("sha256").update(bytes).digest("hex") !== file.digest) return false;
+				} catch {
+					return false;
+				}
+			}
+		}
+		if (this._verificationMode() !== "incremental") {
+			if (record.workspaceGeneration) return record.workspaceGeneration === digest;
+			return Boolean(reviewedDigest && reviewedDigest === digest);
+		}
+		const currentInputs = await this._reviewInputDigest({
+			role: record.assignment.role ?? "reviewer",
+			criteria: record.assignment.criteria ?? [],
+			scope: record.assignment.scope ?? [],
+		});
+		if (record.reviewInputDigest && currentInputs) return record.reviewInputDigest === currentInputs;
+		if (record.workspaceGeneration) return record.workspaceGeneration === digest;
+		return Boolean(reviewedDigest && reviewedDigest === digest);
+	}
+
+	private async _markReviewedIfCurrent(
 		record: { assignment: { goalRevision: number } },
 		reviewedDigest: string | undefined,
 		digest: string,
-	): void {
-		if (this._reviewMatchesWorkspace(record, reviewedDigest, digest) && this._goal) {
-			this._reviewedRevision = this._goal.revision;
+	): Promise<void> {
+		if ((await this._reviewMatchesWorkspace(record, reviewedDigest, digest)) && this._goal) {
+			const required = this._ledger?.list().filter((row) => row.required && row.status !== "waived") ?? [];
+			if (required.every((row) => row.reviewVerdict === "pass" || row.reviewVerdict === "fail")) {
+				this._reviewedRevision = this._goal.revision;
+			}
 		}
 	}
 
@@ -1826,19 +2361,101 @@ export class AgentSession {
 		return true;
 	}
 
-	private async _invalidateStaleEvidence(digest?: string): Promise<void> {
+	private async _invalidateStaleEvidence(digest?: string, record = true): Promise<void> {
 		if (!this._ledger) return;
+		const before = JSON.stringify({
+			rows: this._ledger.list(),
+			reviewedRevision: this._reviewedRevision,
+		});
 		try {
 			const current = digest ?? (await this._workspaceDigest());
-			const stale = this._ledger.list().some((row) => row.snapshotDigest && row.snapshotDigest !== current);
-			this._ledger.invalidateIfDigestChanged(current);
-			if (stale) this._reviewedRevision = 0;
-			this._persistLedger();
+			const index = await indexWorkspace(this._cwd);
+			if (record) {
+				this._verificationCounters.filesScanned += index.filesScanned;
+				this._verificationCounters.bytesRead += index.bytesRead;
+			}
+			const staleIds = new Set<string>();
+			const staleReviews = new Set<string>();
+			const incremental = this._verificationMode() === "incremental";
+			if (index.incomplete.length > 0) {
+				for (const row of this._ledger.list()) {
+					const declaration = this._checkDeclarations.get(row.id);
+					if (!incremental || !declaration || declaration.paths.includes("*")) staleIds.add(row.id);
+				}
+			}
+			for (const row of this._ledger.list()) {
+				const declaration = this._checkDeclarations.get(row.id);
+				if (incremental && declaration && !declaration.paths.includes("*")) {
+					const resolved = resolveDeclaredInputs(index, declaration);
+					const previous = row.checkDigest ?? row.snapshotDigest;
+					if (resolved.coverage === "incomplete" || (previous && previous !== resolved.digest)) {
+						staleIds.add(row.id);
+					}
+				} else {
+					const checkBound = row.checkDigest ?? (row.reviewDigest ? undefined : row.snapshotDigest);
+					if (checkBound && checkBound !== current) staleIds.add(row.id);
+				}
+				if (
+					row.reviewDigest &&
+					row.reviewDigest !== this._reviewBinding(row.id, index, current, this._reviewScopeFor(row.id))
+				) {
+					staleReviews.add(row.id);
+				}
+			}
+			if (staleIds.size > 0) {
+				this._ledger.invalidateCriteria(staleIds);
+				this._reviewedRevision = 0;
+				if (record) this._verificationCounters.rejectedStale += staleIds.size;
+			}
+			for (const criterionId of staleReviews) {
+				if (staleIds.has(criterionId)) continue;
+				this._ledger.clearReview(criterionId);
+				this._reviewedRevision = 0;
+				if (record) this._verificationCounters.rejectedStale += 1;
+			}
+			if (staleIds.size === 0 && staleReviews.size === 0 && record) {
+				this._verificationCounters.reusedResults += this._ledger
+					.list()
+					.filter((row) => row.status === "passed").length;
+			}
+			const changed =
+				JSON.stringify({
+					rows: this._ledger.list(),
+					reviewedRevision: this._reviewedRevision,
+				}) !== before;
+			if (record || changed) this._persistLedger();
 		} catch {
 			this._ledger.invalidate(new Set());
 			this._reviewedRevision = 0;
 			this._persistLedger();
 		}
+	}
+
+	private _reviewCoverageFor(record: {
+		reviewCoverage?: CriterionRow["reviewCoverage"];
+		assignment: { criteria: readonly { id: string }[] };
+	}): CriterionRow["reviewCoverage"] {
+		if (record.reviewCoverage) return record.reviewCoverage;
+		if (this._reviewBaselineUnavailable) return "incomplete";
+		if (
+			this._lastReviewPacket?.unresolved.some(
+				(item) =>
+					item === "hunk_budget" ||
+					item === "coverage_incomplete" ||
+					item === "byte_budget" ||
+					item === "file_budget",
+			)
+		) {
+			return "incomplete";
+		}
+		if (
+			record.assignment.criteria.some(
+				(criterion) => this._ledger?.list().find((row) => row.id === criterion.id)?.reviewCoverage === "incomplete",
+			)
+		) {
+			return "incomplete";
+		}
+		return this._verificationMode() === "incremental" ? "declared" : "workspace";
 	}
 
 	private async _applyDeliveredReviewer(digest?: string): Promise<void> {
@@ -1849,7 +2466,7 @@ export class AgentSession {
 			const appliedKey = `${record.assignment.taskId}:${record.assignment.attempt}`;
 			const reviewedDigest = this._reviewedDigest(record);
 			if (this._appliedReviewers.has(appliedKey)) {
-				this._markReviewedIfCurrent(record, reviewedDigest, current);
+				await this._markReviewedIfCurrent(record, reviewedDigest, current);
 				continue;
 			}
 			this._appliedReviewers.add(appliedKey);
@@ -1857,22 +2474,25 @@ export class AgentSession {
 				for (const criterion of record.assignment.criteria) {
 					this._ledger.markUnknown(criterion.id, "reviewer unavailable");
 				}
-				this._markReviewedIfCurrent(record, reviewedDigest, current);
+				await this._markReviewedIfCurrent(record, reviewedDigest, current);
 				continue;
 			}
-			if (!reviewedDigest || reviewedDigest !== current) {
+			if (!(await this._reviewMatchesWorkspace(record, reviewedDigest, current))) {
 				for (const criterion of record.assignment.criteria) {
 					this._ledger.markUnknown(criterion.id, "review snapshot is stale");
 				}
+				this._verificationCounters.rejectedStale += 1;
 				continue;
 			}
+			const reviewIndex = await indexWorkspace(this._cwd);
 			applyReviewerSubmission(
 				this._ledger,
 				record.outcome.report.findings,
-				current,
+				(criterionId) => this._reviewBinding(criterionId, reviewIndex, current, record.assignment.scope),
 				new Set(this._criterionChecks.keys()),
+				this._reviewCoverageFor(record),
 			);
-			this._markReviewedIfCurrent(record, reviewedDigest, current);
+			await this._markReviewedIfCurrent(record, reviewedDigest, current);
 		}
 		this._persistLedger();
 	}
@@ -1880,6 +2500,8 @@ export class AgentSession {
 	private async _runRegisteredChecks(): Promise<void> {
 		if (!this._ledger || this._criterionChecks.size === 0) return;
 		for (const [criterionId, command] of this._criterionChecks) {
+			if (this._agentRunAbortRequested || this._sessionRun?.control.signal.aborted) return;
+			if (this._unboundChecks.has(criterionId)) continue;
 			const row = this._ledger.list().find((item) => item.id === criterionId);
 			if (!row || row.status === "passed" || row.status === "waived" || row.nextAction === "stop-repair") continue;
 			await this.runCriterionCheck(criterionId, command);
@@ -1922,8 +2544,9 @@ export class AgentSession {
 		await this._applyDeliveredReviewer(digest ?? "");
 		await this._runRegisteredChecks();
 		const policy = this._coordinator?.reviewPolicy ?? this._subagentOptions?.review ?? "on-risk";
+		const decision = await this._verificationDecision();
 		if (
-			this._ledger.needsFreshReview(policy) &&
+			(decision.next.includes("review") || this._ledger.needsFreshReview(policy)) &&
 			this._goal &&
 			this._reviewedRevision !== this._goal.revision &&
 			!requiredChildPending(this._coordinator?.records() ?? [])
@@ -2069,6 +2692,38 @@ export class AgentSession {
 		if (!this._coordinator) return;
 		this._coordinator.closeAdmission();
 		await this._coordinator.drain();
+	}
+
+	private async _rebuildManagedStateAfterNavigation(): Promise<void> {
+		if (!this._subagentsEnabled()) return;
+		const liveCommands = new Map(this._criterionChecks);
+		const liveTrusted = new Map(this._trustedChecks);
+		const liveDeclarations = new Map(this._checkDeclarations);
+		await this._drainManagedChildren();
+		this._coordinator = undefined;
+		this._goal = undefined;
+		this._ledger = undefined;
+		this._appliedReviewers = new Set();
+		this._claimedDeliveries = new Set();
+		this._reviewedRevision = 0;
+		this._criterionChecks.clear();
+		this._trustedChecks.clear();
+		this._checkDeclarations.clear();
+		this._unboundChecks.clear();
+		this._restoreManagedState();
+		const restoredLedger = this.getCriterionLedger();
+		for (const [criterionId, command] of liveCommands) {
+			const trusted = liveTrusted.get(criterionId);
+			const declaration = liveDeclarations.get(criterionId);
+			if (!restoredLedger?.list().some((row) => row.id === criterionId) || !trusted) continue;
+			this.registerTrustedCheck(criterionId, {
+				id: trusted.checkId,
+				version: trusted.version,
+				command,
+				paths: declaration?.paths,
+				directoryMembership: declaration?.directoryMembership,
+			});
+		}
 	}
 
 	private _settleSessionRun(options: { aborted: boolean; failed: boolean }): void {
@@ -3213,6 +3868,8 @@ export class AgentSession {
 				"Cannot submit a prompt while compaction is in progress. Wait for compaction to finish and retry.",
 			);
 		}
+
+		if (this._subagentsEnabled()) await this._ensureReviewBaseline();
 
 		// Reserve the context through async input hooks and auth checks so tree navigation cannot
 		// start meanwhile (#9154).
@@ -5357,6 +6014,7 @@ export class AgentSession {
 			// Update finalized context from the canonical session projection.
 			this._refreshFinalizedContext();
 			this._restoreToolsFromTranscript();
+			await this._rebuildManagedStateAfterNavigation();
 
 			// The selected context is installed; session_tree handlers may now prompt or navigate again.
 			this._branchSummaryAbortController = undefined;

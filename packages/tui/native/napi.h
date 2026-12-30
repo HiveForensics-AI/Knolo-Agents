@@ -12,6 +12,10 @@
 #define KNOLO_NAPI_EXPORT __declspec(dllexport)
 #else
 #include <dlfcn.h>
+#ifndef RTLD_DEFAULT
+/* glibc hides RTLD_DEFAULT when only _POSIX_C_SOURCE is defined. */
+#define RTLD_DEFAULT ((void*)0)
+#endif
 #define KNOLO_NAPI_CALL
 #define KNOLO_NAPI_EXPORT __attribute__((visibility("default")))
 #endif

@@ -11,6 +11,7 @@ export const SUBAGENT_LIMITS = {
 	maxSearchMatches: 50,
 	maxReadBytes: 32 * 1024,
 	maxSnapshotReads: 64,
+	maxQuestionChars: 64_000,
 } as const;
 
 export const RoleSchema = union([lit("scout"), lit("planner"), lit("reviewer")]);
@@ -31,7 +32,7 @@ export const AssignmentSchema = obj({
 	goalRevision: int({ minimum: 0 }),
 	snapshotId: str({ minLength: 1 }),
 	role: RoleSchema,
-	question: str({ minLength: 1, maxLength: 4000 }),
+	question: str({ minLength: 1, maxLength: SUBAGENT_LIMITS.maxQuestionChars }),
 	criteria: arr(CriterionSchema, { maxItems: SUBAGENT_LIMITS.maxCriteria }),
 	scope: arr(str({ minLength: 1 }), { maxItems: 64 }),
 	deadlineMs: int({ minimum: 1 }),
