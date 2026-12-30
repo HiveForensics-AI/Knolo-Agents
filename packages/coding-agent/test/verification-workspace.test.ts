@@ -106,6 +106,27 @@ describe("verification workspace", () => {
 		expect(packet.unresolved).toContain("coverage_incomplete");
 	});
 
+	it("keeps an incomplete baseline visible after later deletions drop below the file cap", async () => {
+		const root = workspace();
+		writeFileSync(join(root, "selector.ts"), "return blocks.join('')\n");
+		for (let index = 0; index < 50_000; index += 1) {
+			writeFileSync(join(root, `a-${String(index).padStart(5, "0")}.txt`), "a");
+		}
+		const baselineIndex = await indexWorkspace(root);
+		expect(baselineIndex.incomplete).toContain("file_budget");
+		const baseline = await captureReviewBaseline(root, baselineIndex);
+		unlinkSync(join(root, "a-49999.txt"));
+		const current = await indexWorkspace(root);
+		expect(current.incomplete).not.toContain("file_budget");
+		const packet = await planReviewPacket({
+			root,
+			baseline,
+			current,
+			declaredPaths: ["selector.ts"],
+		});
+		expect(packet.unresolved).toContain("file_budget");
+	}, 120_000);
+
 	it("expands declared globs into snapshot files for a large workspace", async () => {
 		const root = workspace();
 		mkdirSync(join(root, "src"));

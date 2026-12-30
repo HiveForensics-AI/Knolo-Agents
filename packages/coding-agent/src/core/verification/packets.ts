@@ -68,7 +68,9 @@ export async function planReviewPacket(input: {
 		: [];
 	const helpers = new Set<string>(input.helperHints ?? []);
 	const hunks: string[] = [];
-	const unresolved: string[] = [...input.current.incomplete];
+	const unresolved: string[] = [
+		...new Set([...(input.baseline?.index.incomplete ?? []), ...input.current.incomplete]),
+	];
 	let hunkChars = 0;
 
 	for (const path of changed.slice(0, MAX_PACKET_FILES)) {

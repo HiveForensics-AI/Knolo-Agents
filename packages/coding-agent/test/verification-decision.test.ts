@@ -144,4 +144,15 @@ describe("verification decision", () => {
 			}),
 		).toEqual({ state: "unverified", reasons: [], next: [], canClose: true });
 	});
+
+	it("keeps an empty criteria list from closing while required children are pending", () => {
+		const decision = decideVerification({
+			criteria: [],
+			reviewPolicy: "required",
+			pendingRequiredWork: true,
+		});
+		expect(decision.canClose).toBe(false);
+		expect(decision.state).toBe("pending");
+		expect(decision.reasons).toContainEqual({ criterionId: "*", code: "required_work_pending" });
+	});
 });

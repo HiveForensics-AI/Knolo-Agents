@@ -72,6 +72,14 @@ export function decideVerification(input: DecisionInput): Decision {
 	const reasons: DecisionReason[] = [];
 	const next = new Set<Decision["next"][number]>();
 	if (input.criteria.length === 0) {
+		if (input.pendingRequiredWork) {
+			return {
+				state: "pending",
+				reasons: [{ criterionId: "*", code: "required_work_pending" }],
+				next: ["check"],
+				canClose: false,
+			};
+		}
 		return { state: "unverified", reasons: [], next: [], canClose: true };
 	}
 
