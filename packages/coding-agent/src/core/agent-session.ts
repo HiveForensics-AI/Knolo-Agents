@@ -2340,13 +2340,9 @@ export class AgentSession {
 					if (resolved.coverage === "incomplete" || (previous && previous !== resolved.digest)) {
 						staleIds.add(row.id);
 					}
-				} else if (
-					row.snapshotDigest &&
-					row.snapshotDigest !== current &&
-					row.checkDigest !== current &&
-					row.reviewDigest !== row.snapshotDigest
-				) {
-					staleIds.add(row.id);
+				} else {
+					const checkBound = row.checkDigest ?? (row.reviewDigest ? undefined : row.snapshotDigest);
+					if (checkBound && checkBound !== current) staleIds.add(row.id);
 				}
 				if (
 					row.reviewDigest &&

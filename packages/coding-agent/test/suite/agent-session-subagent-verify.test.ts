@@ -654,6 +654,97 @@ describe("managed verification and repair limits", () => {
 		expect(status.state).not.toBe("verified");
 	}, 120_000);
 
+	it("invalidates a whole-workspace check after review pass and a later edit", async () => {
+		const cwd = workspace("return blocks.join('')\n");
+		const reviewer: ChildRunner = async (request) => {
+			const read = readSnapshot(request.snapshot, "selector.ts");
+			return {
+				kind: "reported",
+				report: {
+					summary: "Selector keeps both blocks.",
+					findings: request.assignment.criteria.map((criterion) => ({
+						criterionId: criterion.id,
+						assessment: "supports" as const,
+						observation: "selector.ts joins both blocks.",
+						readIds: [read.readId],
+					})),
+					blockers: [],
+				},
+			};
+		};
+		const harness = await createHarness({
+			cwd,
+			subagents: { enabled: true, review: "required" },
+			subagentRunner: reviewer,
+		});
+		harnesses.push(harness);
+		harness.session.recordGoalCriteria([{ id: "both-blocks", requirement: "Keep both blocks", required: true }]);
+		harness.session.registerCriterionCheck("both-blocks", "grep -q 'blocks.join' selector.ts");
+		expect((await harness.session.runCriterionCheck("both-blocks")).checkVerdict).toBe("pass");
+		harness.setResponses([
+			fauxAssistantMessage("Reviewing the selector."),
+			fauxAssistantMessage("Review recorded."),
+			fauxAssistantMessage("Ready."),
+		]);
+		await harness.session.prompt("Keep both text blocks.");
+		const passed = harness.session.getCriterionLedger()?.list()[0];
+		expect(passed?.reviewVerdict).toBe("pass");
+		expect(passed?.checkVerdict).toBe("pass");
+		expect(passed?.snapshotDigest).toBe(passed?.reviewDigest);
+		expect((await harness.session.getVerificationStatus()).canClose).toBe(true);
+		writeFileSync(join(cwd, "selector.ts"), "return blocks[0]\n");
+		const status = await harness.session.getVerificationStatus();
+		expect(status.canClose).toBe(false);
+		expect(status.state).not.toBe("verified");
+		expect(harness.session.getCriterionLedger()?.list()[0]?.checkVerdict).not.toBe("pass");
+	});
+
+	it("does not close on-risk work after a reviewed whole-workspace check goes stale", async () => {
+		const cwd = workspace("return blocks.join('')\n");
+		const reviewer: ChildRunner = async (request) => {
+			const read = readSnapshot(request.snapshot, "selector.ts");
+			return {
+				kind: "reported",
+				report: {
+					summary: "Selector keeps both blocks.",
+					findings: request.assignment.criteria.map((criterion) => ({
+						criterionId: criterion.id,
+						assessment: "supports" as const,
+						observation: "selector.ts joins both blocks.",
+						readIds: [read.readId],
+					})),
+					blockers: [],
+				},
+			};
+		};
+		const harness = await createHarness({
+			cwd,
+			subagents: { enabled: true, review: "on-risk" },
+			subagentRunner: reviewer,
+		});
+		harnesses.push(harness);
+		harness.session.recordGoalCriteria([{ id: "both-blocks", requirement: "Keep both blocks", required: true }]);
+		harness.session.registerCriterionCheck("both-blocks", "grep -q 'blocks.join' selector.ts");
+		expect((await harness.session.runCriterionCheck("both-blocks")).checkVerdict).toBe("pass");
+		await harness.session.requestFreshReview();
+		const started = Date.now();
+		while (harness.session.getSubagentStatus().some((item) => item.state === "queued" || item.state === "running")) {
+			if (Date.now() - started > 2_000) throw new Error("Reviewer did not finish");
+			await new Promise((resolve) => setTimeout(resolve, 10));
+		}
+		harness.setResponses([fauxAssistantMessage("Review recorded."), fauxAssistantMessage("Ready.")]);
+		await harness.session.prompt("Keep both text blocks.");
+		const passed = harness.session.getCriterionLedger()?.list()[0];
+		expect(passed?.reviewVerdict).toBe("pass");
+		expect(passed?.snapshotDigest).toBe(passed?.reviewDigest);
+		expect((await harness.session.getVerificationStatus()).canClose).toBe(true);
+		writeFileSync(join(cwd, "selector.ts"), "return blocks[0]\n");
+		const status = await harness.session.getVerificationStatus();
+		expect(status.canClose).toBe(false);
+		expect(status.state).not.toBe("verified");
+		expect(harness.session.getCriterionLedger()?.list()[0]?.checkVerdict).not.toBe("pass");
+	});
+
 	it("invalidates stale evidence before returning verification status", async () => {
 		const cwd = workspace("return blocks.join('')\n");
 		const harness = await createHarness({
