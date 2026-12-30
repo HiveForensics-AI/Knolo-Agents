@@ -38,6 +38,30 @@ describe("trusted checks", () => {
 		expect(drifted.outputRef).toBe("input-drift");
 	});
 
+	it("cancels a running trusted check when the caller aborts", async () => {
+		const cwd = mkdtempSync(join(tmpdir(), "knolo-trusted-abort-"));
+		writeFileSync(join(cwd, "selector.ts"), "return blocks.join('')\n");
+		const controller = new AbortController();
+		const started = Date.now();
+		const running = runTrustedCheck(
+			{
+				id: "both-blocks",
+				version: "1",
+				paths: ["selector.ts"],
+				environmentId: "test",
+				reviewRequired: false,
+				command: "sleep 4",
+				cwd,
+			},
+			{ signal: controller.signal },
+		);
+		await new Promise((resolve) => setTimeout(resolve, 150));
+		controller.abort();
+		const cancelled = await running;
+		expect(cancelled.verdict).toBe("unknown");
+		expect(Date.now() - started).toBeLessThan(2000);
+	});
+
 	it("indexes declared directory membership even when it is outside the file paths", async () => {
 		const cwd = mkdtempSync(join(tmpdir(), "knolo-trusted-membership-"));
 		mkdirSync(join(cwd, "src"));

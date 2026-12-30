@@ -1875,6 +1875,7 @@ export class AgentSession {
 				{
 					shellPath: this.settingsManager.getShellPath(),
 					prefix: this.settingsManager.getShellCommandPrefix(),
+					signal: this._sessionRun?.control.signal,
 				},
 			);
 			this._verificationCounters.filesScanned += 1;
@@ -2362,6 +2363,7 @@ export class AgentSession {
 	private async _runRegisteredChecks(): Promise<void> {
 		if (!this._ledger || this._criterionChecks.size === 0) return;
 		for (const [criterionId, command] of this._criterionChecks) {
+			if (this._agentRunAbortRequested || this._sessionRun?.control.signal.aborted) return;
 			if (this._unboundChecks.has(criterionId)) continue;
 			const row = this._ledger.list().find((item) => item.id === criterionId);
 			if (!row || row.status === "passed" || row.status === "waived" || row.nextAction === "stop-repair") continue;

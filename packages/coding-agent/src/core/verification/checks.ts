@@ -65,6 +65,7 @@ export async function runTrustedCheck(
 			invocation,
 			check.cwd,
 			createLocalBashOperations({ shellPath: options.shellPath }),
+			{ signal: options.signal },
 		);
 		exitStatus = result.exitCode;
 		cancelled = result.cancelled;
