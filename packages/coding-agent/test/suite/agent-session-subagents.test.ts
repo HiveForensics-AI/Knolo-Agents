@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fauxAssistantMessage, fauxToolCall } from "@knolo/ai";
@@ -395,6 +395,80 @@ describe("managed subagent session integration", () => {
 		expect(harness.session.getCriterionLedger()?.list()).toEqual([
 			expect.objectContaining({ id: "both-blocks", required: true }),
 		]);
+	});
+
+	it("does not crash when review baseline indexing hits an unreadable file", async () => {
+		if (process.platform === "win32") return;
+		const cwd = workspace();
+		writeFileSync(join(cwd, "secret.bin"), "nope");
+		chmodSync(join(cwd, "secret.bin"), 0);
+		const unhandled: unknown[] = [];
+		const onUnhandled = (reason: unknown) => {
+			unhandled.push(reason);
+		};
+		process.on("unhandledRejection", onUnhandled);
+		try {
+			const harness = await createHarness({
+				cwd,
+				subagents: { enabled: true },
+				subagentRunner: reportingRunner,
+			});
+			harnesses.push(harness);
+			await new Promise((resolve) => setTimeout(resolve, 300));
+			expect(unhandled).toEqual([]);
+		} finally {
+			process.off("unhandledRejection", onUnhandled);
+			chmodSync(join(cwd, "secret.bin"), 0o644);
+		}
+	});
+
+	it("keeps concurrent criterion admissions inside the completion ledger", async () => {
+		const cwd = workspace();
+		const harness = await createHarness({
+			cwd,
+			subagents: { enabled: true },
+			subagentRunner: reportingRunner,
+		});
+		harnesses.push(harness);
+		harness.session.recordGoalCriteria(
+			Array.from({ length: 7 }, (_, index) => ({
+				id: `c${index}`,
+				requirement: `Keep ${index}`,
+				required: true,
+			})),
+		);
+		const results = await Promise.allSettled([
+			harness.session.delegateSubagent({
+				callId: "left",
+				role: "scout",
+				question: "Inspect left",
+				criteria: [{ id: "left", requirement: "Keep left", required: true }],
+				scope: ["selector.ts"],
+			}),
+			harness.session.delegateSubagent({
+				callId: "right",
+				role: "scout",
+				question: "Inspect right",
+				criteria: [{ id: "right", requirement: "Keep right", required: true }],
+				scope: ["selector.ts"],
+			}),
+		]);
+		const admitted = results.filter((result) => result.status === "fulfilled");
+		const rejected = results.filter((result) => result.status === "rejected");
+		expect(admitted).toHaveLength(1);
+		expect(rejected).toHaveLength(1);
+		expect(rejected[0]).toMatchObject({ reason: { code: "limit" } });
+		const ledgerIds =
+			harness.session
+				.getCriterionLedger()
+				?.list()
+				.map((row) => row.id) ?? [];
+		expect(ledgerIds).toHaveLength(8);
+		expect(harness.session.getSubagentStatus()).toHaveLength(1);
+		const admittedId = admitted[0]?.status === "fulfilled" ? admitted[0].value.taskId : undefined;
+		expect(harness.session.getSubagentStatus()[0]?.taskId).toBe(admittedId);
+		expect(ledgerIds.includes("left") || ledgerIds.includes("right")).toBe(true);
+		expect(ledgerIds.includes("left") && ledgerIds.includes("right")).toBe(false);
 	});
 
 	it("leaves no criterion after a failed capture", async () => {

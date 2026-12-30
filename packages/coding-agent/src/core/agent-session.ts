@@ -614,6 +614,9 @@ export class AgentSession {
 	private _reviewedRevision = 0;
 	private _verificationContinues = 0;
 	private _reviewBaseline?: ReviewBaseline;
+	private _reviewBaselineUnavailable = false;
+	private _criteriaTail: Promise<void> = Promise.resolve();
+	private readonly _reservedDelegatedCriteria = new Map<string, DelegateRequest["criteria"]>();
 	private _lastReviewPacket?: { unresolved: string[] };
 	private _verificationCounters = {
 		filesScanned: 0,
@@ -691,7 +694,7 @@ export class AgentSession {
 		});
 		if (this._usesDefaultTools) this._restoreToolsFromTranscript(this._defaultToolModifiers);
 		this._restoreManagedState();
-		if (this._subagentsEnabled()) void this._ensureReviewBaseline();
+		if (this._subagentsEnabled()) void this._ensureReviewBaseline().catch(() => undefined);
 	}
 
 	get modelRuntime(): ModelRuntime {
@@ -1543,14 +1546,30 @@ export class AgentSession {
 		const inputKey = subagentInputKey(request);
 		const admitted = this._coordinator.peekCall(request.callId, inputKey);
 		if (admitted) return admitted;
-		this._assertDelegatedCriteria(request.criteria);
-		const handle = await this._coordinator.delegate({
-			...request,
-			goalRevision: this._delegatedGoalRevision(request.criteria),
-			anchorEntryId: this.sessionManager.getLeafId() ?? request.callId,
+		await this._reserveDelegatedCriteria(request.callId, request.criteria);
+		try {
+			const handle = await this._coordinator.delegate({
+				...request,
+				goalRevision: this._delegatedGoalRevision(request.criteria),
+				anchorEntryId: this.sessionManager.getLeafId() ?? request.callId,
+			});
+			this._mergeDelegatedCriteria(request.criteria);
+			return handle;
+		} finally {
+			this._reservedDelegatedCriteria.delete(request.callId);
+		}
+	}
+
+	private async _reserveDelegatedCriteria(callId: string, criteria: DelegateRequest["criteria"]): Promise<void> {
+		const run = this._criteriaTail.then(() => {
+			this._assertDelegatedCriteria(criteria);
+			this._reservedDelegatedCriteria.set(callId, criteria);
 		});
-		this._mergeDelegatedCriteria(request.criteria);
-		return handle;
+		this._criteriaTail = run.then(
+			() => undefined,
+			() => undefined,
+		);
+		await run;
 	}
 
 	private _delegatedGoalRevision(criteria: DelegateRequest["criteria"]): number {
@@ -1566,6 +1585,9 @@ export class AgentSession {
 
 	private _assertDelegatedCriteria(criteria: DelegateRequest["criteria"]): void {
 		const merged = new Map((this._goal?.criteria ?? []).map((criterion) => [criterion.id, criterion]));
+		for (const reserved of this._reservedDelegatedCriteria.values()) {
+			for (const criterion of reserved) merged.set(criterion.id, criterion);
+		}
 		for (const criterion of criteria) {
 			const existing = merged.get(criterion.id);
 			if (existing?.required && !criterion.required) {
@@ -1952,17 +1974,19 @@ export class AgentSession {
 		this._verificationCounters.reviewPages += 1;
 		this._lastReviewPacket = packet;
 		const question = this._reviewQuestion(packet);
-		const reviewCoverage = packet.unresolved.some(
-			(item) =>
-				item === "hunk_budget" ||
-				item === "coverage_incomplete" ||
-				item === "byte_budget" ||
-				item === "file_budget",
-		)
-			? ("incomplete" as const)
-			: this._verificationMode() === "incremental"
-				? ("declared" as const)
-				: ("workspace" as const);
+		const reviewCoverage =
+			this._reviewBaselineUnavailable ||
+			packet.unresolved.some(
+				(item) =>
+					item === "hunk_budget" ||
+					item === "coverage_incomplete" ||
+					item === "byte_budget" ||
+					item === "file_budget",
+			)
+				? ("incomplete" as const)
+				: this._verificationMode() === "incremental"
+					? ("declared" as const)
+					: ("workspace" as const);
 		if (reviewCoverage === "incomplete") {
 			for (const row of this._ledger.list()) {
 				row.reviewCoverage = "incomplete";
@@ -2132,8 +2156,13 @@ export class AgentSession {
 
 	private async _ensureReviewBaseline(): Promise<void> {
 		if (this._reviewBaseline) return;
-		const index = await indexWorkspace(this._cwd);
-		this._reviewBaseline = await captureReviewBaseline(this._cwd, index);
+		try {
+			const index = await indexWorkspace(this._cwd);
+			this._reviewBaseline = await captureReviewBaseline(this._cwd, index);
+			this._reviewBaselineUnavailable = false;
+		} catch {
+			this._reviewBaselineUnavailable = true;
+		}
 	}
 
 	private async _workspaceDigest(): Promise<string> {
@@ -2320,6 +2349,7 @@ export class AgentSession {
 		assignment: { criteria: readonly { id: string }[] };
 	}): CriterionRow["reviewCoverage"] {
 		if (record.reviewCoverage) return record.reviewCoverage;
+		if (this._reviewBaselineUnavailable) return "incomplete";
 		if (
 			this._lastReviewPacket?.unresolved.some(
 				(item) =>
