@@ -1880,6 +1880,7 @@ export class AgentSession {
 			this._persistLedger();
 			return this._ledger.list().find((row) => row.id === criterionId)!;
 		}
+		const registered = this._snapshotRegisteredCheck(criterionId);
 		const declaration = this._checkDeclarations.get(criterionId) ?? {
 			id: criterionId,
 			version: "sdk-1",
@@ -1901,6 +1902,10 @@ export class AgentSession {
 				},
 			);
 			this._verificationCounters.filesScanned += 1;
+			if (!this._registeredCheckUnchanged(criterionId, registered)) {
+				this._verificationCounters.rejectedStale += 1;
+				return this._ledger.list().find((row) => row.id === criterionId)!;
+			}
 			if (!result.stable) {
 				this._verificationCounters.rejectedStale += 1;
 				this._ledger.markUnknown(criterionId, "input-drift");
@@ -1910,6 +1915,10 @@ export class AgentSession {
 				const bindsWorkspace = this._verificationMode() !== "incremental" || declaration.paths.includes("*");
 				if (bindsWorkspace) {
 					const index = await indexWorkspace(this._cwd);
+					if (!this._registeredCheckUnchanged(criterionId, registered)) {
+						this._verificationCounters.rejectedStale += 1;
+						return this._ledger.list().find((row) => row.id === criterionId)!;
+					}
 					if (index.incomplete.length > 0) {
 						this._ledger.markUnknown(criterionId, "workspace index incomplete");
 						this._persistLedger();
@@ -1917,6 +1926,10 @@ export class AgentSession {
 					}
 				}
 				const inputDigest = bindsWorkspace ? await this._workspaceDigest() : result.inputDigest;
+				if (!this._registeredCheckUnchanged(criterionId, registered)) {
+					this._verificationCounters.rejectedStale += 1;
+					return this._ledger.list().find((row) => row.id === criterionId)!;
+				}
 				this._ledger.recordCheck({
 					criterionId,
 					invocation: `${declaration.id}@${declaration.version}`,
@@ -1927,10 +1940,48 @@ export class AgentSession {
 				});
 			}
 		} catch {
+			if (!this._registeredCheckUnchanged(criterionId, registered)) {
+				this._verificationCounters.rejectedStale += 1;
+				return this._ledger.list().find((row) => row.id === criterionId)!;
+			}
 			this._ledger.markUnknown(criterionId, "verifier infrastructure failed");
 		}
 		this._persistLedger();
 		return this._ledger.list().find((row) => row.id === criterionId)!;
+	}
+
+	private _snapshotRegisteredCheck(criterionId: string): {
+		trusted?: { checkId: string; version: string };
+		command?: string;
+		declaration?: CheckDeclaration;
+	} {
+		return {
+			trusted: this._trustedChecks.get(criterionId),
+			command: this._criterionChecks.get(criterionId),
+			declaration: this._checkDeclarations.get(criterionId),
+		};
+	}
+
+	private _registeredCheckUnchanged(
+		criterionId: string,
+		snapshot: {
+			trusted?: { checkId: string; version: string };
+			command?: string;
+			declaration?: CheckDeclaration;
+		},
+	): boolean {
+		const trusted = this._trustedChecks.get(criterionId);
+		const declaration = this._checkDeclarations.get(criterionId);
+		return (
+			trusted?.checkId === snapshot.trusted?.checkId &&
+			trusted?.version === snapshot.trusted?.version &&
+			this._criterionChecks.get(criterionId) === snapshot.command &&
+			declaration?.id === snapshot.declaration?.id &&
+			declaration?.version === snapshot.declaration?.version &&
+			JSON.stringify(declaration?.paths ?? []) === JSON.stringify(snapshot.declaration?.paths ?? []) &&
+			JSON.stringify(declaration?.directoryMembership ?? []) ===
+				JSON.stringify(snapshot.declaration?.directoryMembership ?? [])
+		);
 	}
 
 	waiveCriterion(criterionId: string): void {
