@@ -33,10 +33,10 @@ workspace.
 
 | Artifact | Role | Published |
 | --- | --- | --- |
-| `@knolo/agent-core` | Autonomous agent harness: loop, tools, events, and state | npm (`1.11.1`); this tree prepares `1.12.0` |
-| `@knolo/agent` / `knolo-agent` | Knolo Agent: sessions, tools, SDK, and CLI, with coding capabilities | npm (`1.11.1`); this tree prepares `1.12.0` |
-| `@knolo/ai` | Model providers for the harness and Knolo Agent | npm (`1.11.1`); this tree prepares `1.12.0` |
-| `@knolo/roam` | Knolo Roam server, command `knolo-roam` | npm (`1.11.1`); this tree prepares `1.12.0` |
+| `@knolo/agent-core` | Autonomous agent harness: loop, tools, events, and state | npm (`1.11.1`); this tree `1.12.0` |
+| `@knolo/agent` / `knolo-agent` | Knolo Agent: sessions, tools, SDK, and CLI, with coding capabilities | npm (`1.11.1`); this tree `1.12.0` |
+| `@knolo/ai` | Model providers for the harness and Knolo Agent | npm (`1.11.1`); this tree `1.12.0` |
+| `@knolo/roam` | Knolo Roam server, command `knolo-roam` | npm (`1.11.1`); this tree `1.12.0` |
 | `@knolo/spawn` | Spawn envelope, receipt, and pack types | npm (`0.1.0`) |
 | `@knolo/agents` | Spawn TypeScript builders, engines, ICP client | npm (`0.4.0`) |
 | `knolo-agent-core` | Spawn portable contracts and validation | crates.io (`0.3.0`) |
@@ -46,7 +46,7 @@ workspace.
 | `@knolo/ui`, `@knolo/icons`, `@knolo/markdown`, `@knolo/fonts`, `@knolo/code-themes`, `@knolo/design-tokens`, `@knolo/images` | Interface packages for Knolo Roam and Knolo p2 | npm |
 | `@knolo/sandbox` | Micro-VM sandbox | npm |
 
-npm currently serves harness **1.11.1**. This tree prepares **1.12.0**.
+npm currently serves harness **1.11.1**. This tree is **1.12.0**.
 `@knolo/agent` is the Knolo Agent CLI. `@knolo/agents` is the Spawn runtime.
 They are different packages. The npm harness is `@knolo/agent-core`. The crate
 `knolo-agent-core` is the Spawn contract library. APIs may evolve before 1.0.
@@ -993,7 +993,7 @@ See [docs/compatibility.md](docs/compatibility.md).
 
 ## Status and limitations
 
-This tree prepares `@knolo/agent` and `@knolo/agent-core` **1.12.0**. npm
+This tree is `@knolo/agent` and `@knolo/agent-core` **1.12.0**. npm
 currently serves **1.11.1**. Spawn stays `@knolo/agents` **0.4.0** and crates
 `knolo-agent` / `knolo-agent-core` **0.3.0**. APIs may evolve before 1.0.
 

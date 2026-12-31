@@ -4,7 +4,7 @@
 
 ### Changed
 
-- Lockstep with harness 1.11.1.
+- Lockstep with harness 1.12.0.
 
 ## [1.11.0] - 2026-12-23
 

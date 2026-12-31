@@ -9,9 +9,8 @@ versioned artifact and compatible contract.
 
 ## Harness 1.11.1 to 1.12.0
 
-This tree prepares harness **1.12.0**. Publishing stays a later request, so
-package versions in this tree remain 1.11.1 until that release. The 1.12.0
-migration adds `session.getVerificationStatus()` and RPC
+npm currently serves the harness lockstep set at 1.11.1. This tree is
+**1.12.0**. The 1.12.0 migration adds `session.getVerificationStatus()` and RPC
 `get_verification_status`. Existing JSON and RPC event shapes stay compatible.
 Managed verification rebinds trusted checks on reopen and does not execute
 persisted command strings. Incremental reuse stays behind
