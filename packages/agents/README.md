@@ -10,7 +10,7 @@ does not call a model. The parent runs the brief and closes the receipt.
 pnpm add @knolo/agents
 ```
 
-`@knolo/core` `^5.5.0` is an optional peer integration for applications that
+`@knolo/core` `^6.2.8` is an optional peer integration for applications that
 inject Cortex, ClaimGraph, or Knowledge Image capabilities; this package does
 not bundle, encode VQF, or implement that storage layer.
 
@@ -89,8 +89,10 @@ pnpm --filter @knolo/agents test
 
 ## Status
 
-This is the `0.4.0` release of the TypeScript surface. APIs may evolve before
-1.0. The optional `@knolo/core` peer is `^5.5.0`.
+This tree prepares the `0.5.0` TypeScript surface. npm still serves `0.4.0`.
+APIs may evolve before 1.0. The optional `@knolo/core` peer is `^6.2.8`.
+Harness runs now emit `HarnessRunReceiptV2` with structured tool-value digests.
+Existing `HarnessRunReceiptV1` receipts remain readable.
 
 ## License
 

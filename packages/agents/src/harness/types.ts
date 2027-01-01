@@ -63,7 +63,7 @@ export interface HarnessContextV1 {
   readonly task: TaskV1;
   readonly envelope: ContextEnvelopeV1;
   readonly signal?: AbortSignal;
-  emitTool?(phase: "before" | "after", toolId: string, payload?: JsonValue): Promise<void>;
+  emitTool?(phase: "before" | "after" | "error", toolId: string, payload?: unknown, callId?: string): Promise<void>;
 }
 
 export type InvocationStatusV1 = "succeeded" | "partial" | "failed" | "suspended";
@@ -141,6 +141,45 @@ export interface HarnessRunReceiptV1 {
   readonly finalStatus: InvocationStatusV1;
   readonly output: unknown;
 }
+
+export type HarnessToolReceiptStatusV2 = "ok" | "error" | "blocked";
+
+export interface HarnessToolReceiptV2 {
+  readonly callId: string;
+  readonly toolId: string;
+  readonly sequence: number;
+  readonly inputDigest: string;
+  readonly outputDigest: string | null;
+  readonly status: HarnessToolReceiptStatusV2;
+  readonly digestAlgorithm: "knolo-digest-domain-v1";
+  readonly digestDomain: "run-tool-value";
+}
+
+export interface HarnessRunLogLinkV2 {
+  readonly runId: string;
+  readonly runRoot: string;
+}
+
+export interface HarnessRunReceiptV2 {
+  readonly version: 2;
+  readonly runId: string;
+  readonly agentDescriptorHash: string;
+  readonly taskRoot: string;
+  readonly inputRoot: string;
+  readonly knowledgeStateRoots: readonly string[];
+  readonly harnessDependencyRoot: string;
+  readonly authorityRoot: string;
+  readonly skillSelectionReceipt: string | null;
+  readonly evidenceReceipts: readonly string[];
+  readonly toolReceipts: readonly HarnessToolReceiptV2[];
+  readonly evaluationReceipt: EvaluationReceiptV1;
+  readonly recoveryEvents: readonly JsonValue[];
+  readonly finalStatus: InvocationStatusV1;
+  readonly output: unknown;
+  readonly runLog?: HarnessRunLogLinkV2;
+}
+
+export type HarnessRunReceipt = HarnessRunReceiptV1 | HarnessRunReceiptV2;
 
 export class HarnessError extends Error {
   readonly type = "harness";

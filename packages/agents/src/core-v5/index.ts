@@ -1,4 +1,4 @@
-export { CORE_ABSENT_MESSAGE, CORE_V5_PEER, loadCoreV5, requireCoreV5 } from "./load.js";
+export { CORE_ABSENT_MESSAGE, CORE_V5_PEER, coreHasKnowledgeRunToolRecording, loadCoreV5, requireCoreV5 } from "./load.js";
 export type { CoreV5Module } from "./load.js";
 export { V5KnowledgeAdapter } from "./knowledge.js";
 export type { CompressKnowledgeImageOptionsV5, KnowledgeImageHandleV5 } from "./knowledge.js";

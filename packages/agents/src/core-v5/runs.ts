@@ -6,6 +6,8 @@ type RunCore = {
   checkpointKnowledgeRunV1: (run: unknown, state: Record<string, unknown>, at: number) => unknown;
   completeKnowledgeRunV1: (run: unknown, result: Record<string, unknown>, at: number) => unknown;
   failKnowledgeRunV1: (run: unknown, error: string, at: number) => unknown;
+  recordKnowledgeRunToolCallV1?: (run: unknown, event: { callId: string; tool: string; inputDigest: string }, at: number) => unknown;
+  recordKnowledgeRunToolResultV1?: (run: unknown, event: { callId: string; outputDigest: string; status: "ok" | "error"; errorCode?: string }, at: number) => unknown;
 };
 
 export class V5RunAdapter {
@@ -40,5 +42,20 @@ export class V5RunAdapter {
 
   fail(run: unknown, error: string, now = 0): unknown {
     return this.core.failKnowledgeRunV1(run, error, now);
+  }
+
+  /** Staging Core only. Published 6.2.8 does not export these helpers. */
+  supportsToolRecording(): boolean {
+    return typeof this.core.recordKnowledgeRunToolCallV1 === "function" && typeof this.core.recordKnowledgeRunToolResultV1 === "function";
+  }
+
+  recordToolCall(run: unknown, event: { callId: string; tool: string; inputDigest: string }, now = 0): unknown {
+    if (!this.supportsToolRecording()) throw new Error("loaded Core does not export KnowledgeRun tool recording");
+    return this.core.recordKnowledgeRunToolCallV1!(run, event, now);
+  }
+
+  recordToolResult(run: unknown, event: { callId: string; outputDigest: string; status: "ok" | "error"; errorCode?: string }, now = 0): unknown {
+    if (!this.supportsToolRecording()) throw new Error("loaded Core does not export KnowledgeRun tool recording");
+    return this.core.recordKnowledgeRunToolResultV1!(run, event, now);
   }
 }

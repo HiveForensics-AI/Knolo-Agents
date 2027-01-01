@@ -37,14 +37,30 @@ export function toolAwareAgent<I = unknown, O = unknown>(options: ToolAwareAgent
       const toolCalls: string[] = [];
       const tools: ToolBridge = {
         async call(toolId, args = null) {
-          if (!allowed.has(toolId)) throw new HarnessError(`tool is not registered: ${toolId}`);
+          if (!allowed.has(toolId)) {
+            const error = `tool is not registered: ${toolId}`;
+            await ctx.emitTool?.("before", toolId, args);
+            await ctx.emitTool?.("error", toolId, { blocked: true, error });
+            throw new HarnessError(error);
+          }
           const prohibited = ctx.task.prohibitedActions ?? [];
-          if (prohibited.includes(toolId)) throw new HarnessError(`tool is prohibited by task policy: ${toolId}`);
+          if (prohibited.includes(toolId)) {
+            const error = `tool is prohibited by task policy: ${toolId}`;
+            await ctx.emitTool?.("before", toolId, args);
+            await ctx.emitTool?.("error", toolId, { blocked: true, error });
+            throw new HarnessError(error);
+          }
           await ctx.emitTool?.("before", toolId, args);
-          const result = await options.tools[toolId]!(args, ctx);
-          toolCalls.push(toolId);
-          await ctx.emitTool?.("after", toolId, result as JsonValue);
-          return result;
+          try {
+            const result = await options.tools[toolId]!(args, ctx);
+            toolCalls.push(toolId);
+            await ctx.emitTool?.("after", toolId, result as JsonValue);
+            return result;
+          } catch (caught) {
+            const error = caught instanceof Error ? caught.message : String(caught);
+            await ctx.emitTool?.("error", toolId, { error });
+            throw caught;
+          }
         },
       };
       const value = await options.invoke(input, ctx, tools);

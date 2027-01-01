@@ -31,7 +31,7 @@ function walk(dir) {
 }
 
 test("Core V5 peer bound and fail-closed without Core", () => {
-  assert.equal(CORE_V5_PEER, "^5.5.0");
+  assert.equal(CORE_V5_PEER, "^6.2.8");
   assert.throws(() => requireCoreV5(null), new RegExp(CORE_ABSENT_MESSAGE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   assert.throws(() => V5KnowledgeAdapter.from(null), /Core V5 is required/);
 });
@@ -67,7 +67,7 @@ test("Core V5 knowledge, cortex, claim, and run adapters work with @knolo/core",
   try {
     core = await import("@knolo/core");
   } catch (error) {
-    assert.fail(`@knolo/core ^5.5.0 must be available as a devDependency: ${error}`);
+    assert.fail(`@knolo/core ^6.2.8 must be available as a devDependency: ${error}`);
   }
 
   const knowledge = V5KnowledgeAdapter.from(core);
@@ -112,4 +112,7 @@ test("Core V5 knowledge, cortex, claim, and run adapters work with @knolo/core",
   const inspected = diagnostics.inspect(handle.image);
   assert.equal(inspected.valid, true);
   assert.equal(inspected.image.stateRoot, handle.stateRoot);
+  assert.equal(typeof core.canonicalCbor, "function");
+  assert.equal(typeof core.digestDomain, "function");
+  assert.equal(runs.supportsToolRecording(), typeof core.recordKnowledgeRunToolCallV1 === "function");
 });

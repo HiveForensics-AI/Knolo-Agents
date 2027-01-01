@@ -24,13 +24,15 @@ import type { HarnessSkillsInput, SkillAcquisitionReceiptV1, SkillSelectionRecei
 import { digestRoot, sha256Bytes } from "./hash.js";
 import { assertAdapterSupportsTask, emptyEnvelope, jsonValue } from "./lifecycle.js";
 import { validateTask } from "./task.js";
+import { ToolReceiptRecorder } from "./tool-receipts.js";
 import type {
   AgentAdapter,
   AgentInvocationResultV1,
   ContextEnvelopeV1,
   HarnessBudgetV1,
   HarnessContextV1,
-  HarnessRunReceiptV1,
+  HarnessRunReceiptV2,
+  HarnessToolReceiptV2,
   TaskV1,
 } from "./types.js";
 import { HarnessError } from "./types.js";
@@ -90,7 +92,7 @@ export interface CreateHarnessOptions {
 
 export interface HarnessRun {
   readonly result: AgentInvocationResultV1;
-  readonly receipt: HarnessRunReceiptV1;
+  readonly receipt: HarnessRunReceiptV2;
   readonly envelope: ContextEnvelopeV1;
   readonly selection: ContextSelectionReceiptV1;
   readonly skills: SkillSelectionReceiptV1 | null;
@@ -241,13 +243,14 @@ export class HarnessSession {
     const invoked = await invokeWithRecovery(adapter, input ?? task.inputs, hookCtx, middleware, this.options.signal, recoveryPolicy);
     const result = invoked.result;
     const toolReceipts = invoked.toolReceipts;
+    const toolCalls = result.toolCalls ?? toolReceipts.map(item => item.toolId);
     await runHooks(middleware, "beforeComplete", hookCtx, result);
 
     const suite = parseEvaluationSuite(this.options.evaluators);
     const evaluation = await evaluateRun({
       task,
       result,
-      toolCalls: result.toolCalls ?? toolReceipts,
+      toolCalls,
       envelope: hookCtx.envelope,
       dependencies: frozen,
       evidenceReceipts: [compiled.selectionRoot],
@@ -255,8 +258,8 @@ export class HarnessSession {
       judge: this.options.judge,
     });
     const descriptor = adapter.descriptor();
-    const receipt: HarnessRunReceiptV1 = {
-      version: 1,
+    const receipt: HarnessRunReceiptV2 = {
+      version: 2,
       runId,
       agentDescriptorHash: await digestRoot("agent", descriptor),
       taskRoot: await digestRoot("task", task),
@@ -270,7 +273,7 @@ export class HarnessSession {
           ? await digestRoot("skills", hookCtx.envelope.skills)
           : null,
       evidenceReceipts: [compiled.selectionRoot],
-      toolReceipts: result.toolCalls ?? toolReceipts,
+      toolReceipts,
       evaluationReceipt: evaluation,
       recoveryEvents: invoked.events.map(item => jsonValue(item)),
       finalStatus: evaluation.prohibitedViolations.length ? "failed" : result.status,
@@ -294,7 +297,7 @@ export class HarnessSession {
     const acs = isAcsSuite(suite)
       ? scoreHarnessRun(suite, {
         output: result.output,
-        toolCalls: result.toolCalls ?? toolReceipts,
+        toolCalls,
         status: receipt.finalStatus,
         tokens: result.tokens,
       })
@@ -323,29 +326,33 @@ async function invokeWithRecovery(
   middleware: readonly Middleware[],
   signal: AbortSignal | undefined,
   policy: RecoveryPolicyV1,
-): Promise<{ result: AgentInvocationResultV1; toolReceipts: string[]; events: RecoveryEventV1[] }> {
+): Promise<{ result: AgentInvocationResultV1; toolReceipts: HarnessToolReceiptV2[]; events: RecoveryEventV1[] }> {
   const events: RecoveryEventV1[] = [];
   const used: RecoveryStrategyV1[] = [];
   let attempt = 0;
-  let toolReceipts: string[] = [];
+  const recorder = new ToolReceiptRecorder(hookCtx.runId);
 
   const invokeOnce = async (): Promise<AgentInvocationResultV1> => {
-    toolReceipts = [];
     const ctx: HarnessContextV1 = {
       runId: hookCtx.runId,
       task: hookCtx.task,
       envelope: hookCtx.envelope,
       signal,
-      emitTool: async (phase, toolId, payload) => {
-        await runHooks(middleware, phase === "before" ? "beforeTool" : "afterTool", hookCtx, { toolId, payload });
-        if (phase === "after") toolReceipts.push(toolId);
+      emitTool: async (phase, toolId, payload, callId) => {
+        await runHooks(middleware, phase === "before" ? "beforeTool" : "afterTool", hookCtx, { toolId, payload, callId });
+        if (phase === "before") await recorder.before(toolId, payload, callId);
+        else await recorder.finish(phase, toolId, payload, callId);
       },
     };
     await runHooks(middleware, "beforeAgent", hookCtx);
     try {
-      return await adapter.invoke(input, ctx);
+      const result = await adapter.invoke(input, ctx);
+      await recorder.closeUnfinished("tool call ended without a result");
+      return result;
     } catch (error) {
-      const result: AgentInvocationResultV1 = { status: "failed", output: null, error: error instanceof Error ? error.message : String(error) };
+      const message = error instanceof Error ? error.message : String(error);
+      await recorder.closeUnfinished(message);
+      const result: AgentInvocationResultV1 = { status: "failed", output: null, error: message };
       await runHooks(middleware, "onError", hookCtx, result);
       return result;
     }
@@ -371,7 +378,7 @@ async function invokeWithRecovery(
     const failureClass = classifyFailure(result);
     events.push({ version: 1, class: failureClass, strategy: "graceful-partial", attempt: attempt + 1, status: "exhausted", detail: "no remaining strategy" });
   }
-  return { result, toolReceipts, events };
+  return { result, toolReceipts: recorder.receipts, events };
 }
 
 function bindRegistry(

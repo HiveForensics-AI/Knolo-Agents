@@ -105,7 +105,7 @@ test("createHarness wraps a dummy callable agent and emits a run receipt", async
   });
   const { result, receipt } = await session.run();
   assert.equal(result.status, "succeeded");
-  assert.equal(receipt.version, 1);
+  assert.equal(receipt.version, 2);
   assert.equal(receipt.runId, "run-dummy");
   assert.match(receipt.harnessDependencyRoot, /^knolo\.harness\.dependencies\.v1:/);
   assert.deepEqual(receipt.evaluationReceipt.successCriteriaMatched, dummyTask.successCriteria);
@@ -205,7 +205,7 @@ test("callable, http, process, tool, native, and icp adapters normalize the same
   assert.equal(native.result.status, "succeeded");
   assert.equal(native.result.output, 1);
   assert.equal(native.receipt.agentDescriptorHash.startsWith("agent:"), true);
-  assert.equal(tool.receipt.toolReceipts.includes("search_ledger"), true);
+  assert.equal(tool.receipt.toolReceipts.some(item => item.toolId === "search_ledger" && item.status === "ok"), true);
   assert.equal(icp.result.status, "succeeded");
   assert.equal(icp.receipt.runId, "a-icp");
   assert.deepEqual(icp.result.output, { echoed: true });
@@ -220,9 +220,10 @@ test("tool-aware adapter denies prohibited tools explicitly", async () => {
     task: dummyTask,
     runId: "run-tool-deny",
   });
-  const { result } = await session.run();
+  const { result, receipt } = await session.run();
   assert.equal(result.status, "failed");
   assert.match(result.error, /prohibited/);
+  assert.equal(receipt.toolReceipts.some(item => item.toolId === "wire_transfer" && item.status === "blocked"), true);
 });
 
 test("icpAgent wraps IcpAgentRuntimeClient and resume without leaking into harness modules", async () => {

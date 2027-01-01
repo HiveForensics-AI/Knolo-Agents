@@ -2,8 +2,9 @@
 
 `knolo-agent`, `knolo-agent-core`, and `@knolo/agents` version independently of
 the harness. The harness packages and `@knolo/roam` share one lockstep version.
-`@knolo/agents` stays `0.4.0` and `@knolo/spawn` stays `0.1.0` unless those
-packages change. Change the artifact that owns the API; synchronize versions
+This tree prepares `@knolo/agents` `0.5.0`. npm still serves `0.4.0`.
+`@knolo/spawn` stays `0.1.0` unless those packages change. Do not publish
+`@knolo/agents` `0.5.0` until a later release request. Change the artifact that owns the API; synchronize versions
 only when their public contracts require it. Breaking API or contract changes
 require a major version, additive APIs a minor version, and compatible fixes a
 patch. Update compatibility, changelog/release notes, locks, and fixtures; run
@@ -17,7 +18,7 @@ workflow.
 
 Harness **1.11.1** is published. The next harness release is **1.12.0**.
 Do not republish 1.11.1, 1.11.0, 1.10.0, `@knolo/agents` 0.4.0, `@knolo/spawn` 0.1.0,
-or crates 0.3.0.
+or crates 0.3.0. Do not publish `@knolo/agents` 0.5.0 until a later release request.
 
 Publish from merged `main`, one package at a time, and wait until each registry
 version is visible before publishing a dependent:
@@ -77,7 +78,7 @@ node scripts/check-links.mjs
 node scripts/check-packs.mjs
 pnpm install --frozen-lockfile
 pnpm --filter @knolo/agents test
-test "$(node -p "require('./packages/agents/package.json').version")" = "0.4.0"
+test "$(node -p "require('./packages/agents/package.json').version")" = "0.5.0"
 cd packages/agents && npm pack --dry-run
 cargo package -p knolo-agent-core --list
 cargo package -p knolo-agent --list
