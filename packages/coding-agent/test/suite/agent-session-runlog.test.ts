@@ -439,6 +439,58 @@ describe("Knolo Agent run-log recorder", () => {
 		}
 	});
 
+	it("stores child run logs under the parent session workspace", async () => {
+		const workspace = runDir();
+		const parent = new RunLogRecorder({
+			settings: { enabled: true, strictRetrieval: true },
+			agentId: "knolo-agent",
+			agentVersion: "1.12.0",
+			cwd: workspace,
+			input: { prompt: "parent" },
+		});
+		await parent.start();
+		setActiveRunLogRecorder(parent);
+		const processRoot = join(process.cwd(), ".knolo-agent", "runlogs");
+		const before = existsSync(processRoot) ? new Set(readdirSync(processRoot)) : new Set<string>();
+		const { harness } = await recordedHarness();
+		const model = harness.getModel();
+		harness.setResponses([fauxAssistantMessage("child answer")]);
+		try {
+			await withChildRunLog(
+				{
+					agentId: "knolo-agent-child",
+					cwd: process.cwd(),
+					question: "child question",
+					model,
+					streamFn: streamSimple,
+					tools: [],
+				},
+				async ({ streamFn }) => {
+					const stream = await streamFn(
+						model,
+						normalizeContext({ messages: [{ role: "user", content: "child question", timestamp: Date.now() }] }),
+					);
+					let finished: unknown;
+					for await (const event of stream) {
+						if (event.type === "done") finished = event.message;
+						else if (event.type === "error") finished = event.error;
+					}
+					await getActiveRunLogRecorder()?.recordFinishedResponse(finished);
+				},
+			);
+			await parent.complete({ answer: "parent done", status: "ok" });
+			const workspaceRoot = join(workspace, ".knolo-agent", "runlogs");
+			const workspaceRuns = readdirSync(workspaceRoot).filter((name) =>
+				existsSync(join(workspaceRoot, name, "run.jsonl")),
+			);
+			expect(workspaceRuns.length).toBeGreaterThanOrEqual(2);
+			const leaked = existsSync(processRoot) ? readdirSync(processRoot).filter((name) => !before.has(name)) : [];
+			expect(leaked).toEqual([]);
+		} finally {
+			setActiveRunLogRecorder(undefined);
+		}
+	});
+
 	it("keeps overlapping child runs linked to the parent", async () => {
 		const dir = runDir();
 		const parent = new RunLogRecorder({

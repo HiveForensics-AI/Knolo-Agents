@@ -24,7 +24,7 @@ export async function withChildRunLog<T>(
 		settings: parent.settings,
 		agentId: input.agentId,
 		agentVersion: VERSION,
-		cwd: input.cwd,
+		cwd: parent.cwd,
 		input: { question: input.question },
 		parentRun: { runId: parent.runId, ...(parent.seal?.runRoot ? { root: parent.seal.runRoot } : {}) },
 	});

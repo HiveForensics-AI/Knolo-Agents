@@ -26,6 +26,7 @@ export type ChildRunRequest = {
 	streamFn: StreamFn;
 	signal: AbortSignal;
 	sessionId: string;
+	cwd?: string;
 	reserveModelRequest?: () => boolean;
 	onUsage?: (usage: ChildUsage) => void;
 	history?: readonly string[];
@@ -148,7 +149,7 @@ export async function runManagedChild(request: ChildRunRequest): Promise<Attempt
 	return withChildRunLog(
 		{
 			agentId: "knolo-agent-child",
-			cwd: process.cwd(),
+			cwd: request.cwd ?? process.cwd(),
 			question: request.assignment.question,
 			model: request.model,
 			streamFn: baseStreamFn,

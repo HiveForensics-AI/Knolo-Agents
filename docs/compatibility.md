@@ -16,7 +16,8 @@ artifacts omit the unpublished dependency; the bundled CLI inlines the writer.
 Harness receipts may carry `runLog: { runId, runRoot }`. Recording is off unless
 `runLog.enabled` is true. A provider setup failure that never emits a payload is
 still sealed as a failed run. Recorded model calls name the routed physical
-model. Retrieval receipts nested in MCP `structuredContent` are linked.
+model. Retrieval receipts nested in MCP `structuredContent` are linked. Child
+run logs use the session workspace when `runLog.dir` is unset.
 
 ## `@knolo/agents` 0.4.0 to 0.5.0
 

@@ -53,6 +53,14 @@ export class RunLogRecorder {
 		return this.#writer?.dir;
 	}
 
+	get cwd(): string {
+		return this.#options.cwd;
+	}
+
+	get logRoot(): string {
+		return this.settings.dir ?? join(this.#options.cwd, ".knolo-agent", "runlogs");
+	}
+
 	get seal(): RunSealV1 | undefined {
 		return this.#seal;
 	}
@@ -63,7 +71,7 @@ export class RunLogRecorder {
 
 	async start(): Promise<void> {
 		if (!this.settings.enabled) return;
-		const dirRoot = this.settings.dir ?? join(this.#options.cwd, ".knolo-agent", "runlogs");
+		const dirRoot = this.logRoot;
 		mkdirSync(dirRoot, { recursive: true, mode: 0o700 });
 		const dir = join(dirRoot, `pending-${Date.now()}-${Math.random().toString(16).slice(2)}`);
 		const policyDigest = digestDomain(
