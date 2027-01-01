@@ -141,6 +141,45 @@ test("recovery keeps tool receipts from every attempt with sequence numbers acro
   assert.notEqual(receipt.toolReceipts[0].callId, receipt.toolReceipts[1].callId);
 });
 
+test("concurrent tool rejection waits for in-flight calls before closing receipts", async () => {
+  const { result, receipt } = await (await createHarness({
+    agent: toolAwareAgent({
+      tools: {
+        search_ledger: async args => {
+          if (args.q === "fail") {
+            await new Promise(resolve => setTimeout(resolve, 10));
+            throw new Error("ledger unavailable");
+          }
+          await new Promise(resolve => setTimeout(resolve, 80));
+          return { q: args.q };
+        },
+      },
+      invoke: async (_input, _ctx, tools) => {
+        await Promise.all([
+          tools.call("search_ledger", { q: "fail" }),
+          tools.call("search_ledger", { q: "slow" }),
+        ]);
+        return "echoed";
+      },
+    }),
+    task: { objective: "echo", successCriteria: ["echoed"], requiredCapabilities: ["tools"] },
+    recovery: false,
+    runId: "concurrent-reject",
+  })).run();
+  const snapshot = JSON.stringify(receipt.toolReceipts);
+  await new Promise(resolve => setTimeout(resolve, 120));
+  assert.equal(result.status, "failed");
+  assert.equal(receipt.toolReceipts.length, 2);
+  assert.equal(JSON.stringify(receipt.toolReceipts), snapshot);
+  const failed = receipt.toolReceipts.find(item => item.callId.endsWith(":search_ledger:1"));
+  const slow = receipt.toolReceipts.find(item => item.callId.endsWith(":search_ledger:2"));
+  assert.equal(failed.status, "error");
+  assert.equal(slow.status, "ok");
+  assert.equal(await verifyHarnessToolReceiptV2(failed, { input: { q: "fail" }, output: { error: "ledger unavailable" } }), true);
+  assert.equal(await verifyHarnessToolReceiptV2(slow, { input: { q: "slow" }, output: { q: "slow" } }), true);
+  assert.equal(new Set(receipt.toolReceipts.map(item => item.callId)).size, 2);
+});
+
 test("overlapping calls to the same tool keep input and output paired by call id", async () => {
   const { receipt } = await (await createHarness({
     agent: toolAwareAgent({

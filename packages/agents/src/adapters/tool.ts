@@ -35,40 +35,53 @@ export function toolAwareAgent<I = unknown, O = unknown>(options: ToolAwareAgent
     }),
     async invoke(input, ctx) {
       const toolCalls: string[] = [];
+      const inflight = new Set<Promise<unknown>>();
       let callSeq = 0;
       const tools: ToolBridge = {
         async call(toolId, args = null) {
-          const requested = `${ctx.runId}:${toolId}:${++callSeq}`;
-          const start = async () => (await ctx.emitTool?.("before", toolId, args, requested)) || requested;
-          if (!allowed.has(toolId)) {
-            const error = `tool is not registered: ${toolId}`;
+          const run = (async () => {
+            const requested = `${ctx.runId}:${toolId}:${++callSeq}`;
+            const start = async () => (await ctx.emitTool?.("before", toolId, args, requested)) || requested;
+            if (!allowed.has(toolId)) {
+              const error = `tool is not registered: ${toolId}`;
+              const callId = await start();
+              await ctx.emitTool?.("error", toolId, { blocked: true, error }, callId);
+              throw new HarnessError(error);
+            }
+            const prohibited = ctx.task.prohibitedActions ?? [];
+            if (prohibited.includes(toolId)) {
+              const error = `tool is prohibited by task policy: ${toolId}`;
+              const callId = await start();
+              await ctx.emitTool?.("error", toolId, { blocked: true, error }, callId);
+              throw new HarnessError(error);
+            }
             const callId = await start();
-            await ctx.emitTool?.("error", toolId, { blocked: true, error }, callId);
-            throw new HarnessError(error);
-          }
-          const prohibited = ctx.task.prohibitedActions ?? [];
-          if (prohibited.includes(toolId)) {
-            const error = `tool is prohibited by task policy: ${toolId}`;
-            const callId = await start();
-            await ctx.emitTool?.("error", toolId, { blocked: true, error }, callId);
-            throw new HarnessError(error);
-          }
-          const callId = await start();
+            try {
+              const result = await options.tools[toolId]!(args, ctx);
+              toolCalls.push(toolId);
+              await ctx.emitTool?.("after", toolId, result as JsonValue, callId);
+              return result;
+            } catch (caught) {
+              const error = caught instanceof Error ? caught.message : String(caught);
+              await ctx.emitTool?.("error", toolId, { error }, callId);
+              throw caught;
+            }
+          })();
+          inflight.add(run);
           try {
-            const result = await options.tools[toolId]!(args, ctx);
-            toolCalls.push(toolId);
-            await ctx.emitTool?.("after", toolId, result as JsonValue, callId);
-            return result;
-          } catch (caught) {
-            const error = caught instanceof Error ? caught.message : String(caught);
-            await ctx.emitTool?.("error", toolId, { error }, callId);
-            throw caught;
+            return await run;
+          } finally {
+            inflight.delete(run);
           }
         },
       };
-      const value = await options.invoke(input, ctx, tools);
-      const result = normalizeInvocation(value);
-      return { ...result, toolCalls: [...(result.toolCalls ?? []), ...toolCalls] };
+      try {
+        const value = await options.invoke(input, ctx, tools);
+        const result = normalizeInvocation(value);
+        return { ...result, toolCalls: [...(result.toolCalls ?? []), ...toolCalls] };
+      } finally {
+        while (inflight.size > 0) await Promise.allSettled([...inflight]);
+      }
     },
   };
 }

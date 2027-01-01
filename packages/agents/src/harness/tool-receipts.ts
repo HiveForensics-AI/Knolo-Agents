@@ -37,6 +37,7 @@ export class ToolReceiptRecorder {
   }
 
   async finish(phase: "after" | "error", toolId: string, payload: unknown, callId?: string): Promise<void> {
+    if (callId && this.usedCallIds.has(callId) && !this.pending.has(callId)) return;
     const pending = this.takePending(toolId, callId);
     const status = phase === "after" ? "ok" : blockedStatus(payload);
     const output = phase === "after" ? snapshotToolValue(payload ?? null) : errorValue(payload);

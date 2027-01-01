@@ -383,7 +383,7 @@ async function invokeWithRecovery(
     const failureClass = classifyFailure(result);
     events.push({ version: 1, class: failureClass, strategy: "graceful-partial", attempt: attempt + 1, status: "exhausted", detail: "no remaining strategy" });
   }
-  return { result, toolReceipts: recorder.receipts, events };
+  return { result, toolReceipts: recorder.receipts.map(item => ({ ...item })), events };
 }
 
 function bindRegistry(

@@ -13,7 +13,8 @@ This tree prepares `@knolo/agents` 0.5.0. The optional `@knolo/core` peer is
 `^6.2.8`. New harness runs emit `HarnessRunReceiptV2` with structured tool
 receipts. Existing `HarnessRunReceiptV1` receipts and Spawn JSON roots stay
 readable. Recovery keeps tool receipts from every attempt, with sequence
-numbers across the run.
+numbers across the run. Concurrent tool rejection waits for in-flight
+handlers before those receipts are closed.
 
 ## Harness 1.11.1 to 1.12.0
 
