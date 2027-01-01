@@ -75,13 +75,44 @@ export function toolAwareAgent<I = unknown, O = unknown>(options: ToolAwareAgent
           }
         },
       };
+      let failed = false;
+      let timedOut = false;
       try {
         const value = await options.invoke(input, ctx, tools);
         const result = normalizeInvocation(value);
         return { ...result, toolCalls: [...(result.toolCalls ?? []), ...toolCalls] };
+      } catch (error) {
+        failed = true;
+        timedOut = isTimeoutError(error);
+        throw error;
       } finally {
-        while (inflight.size > 0) await Promise.allSettled([...inflight]);
+        // Wait for handlers that will settle so concurrent receipts stay paired.
+        // A timeout rejection must still return when a handler never settles.
+        if (!failed || !timedOut) await drainInflight(inflight, ctx.signal);
       }
     },
   };
+}
+
+async function drainInflight(inflight: Set<Promise<unknown>>, signal?: AbortSignal): Promise<void> {
+  while (inflight.size > 0) {
+    if (signal?.aborted) return;
+    await Promise.race([
+      Promise.allSettled([...inflight]),
+      abortWait(signal),
+    ]);
+  }
+}
+
+function isTimeoutError(error: unknown): boolean {
+  const text = error instanceof Error ? error.message : String(error);
+  return /timeout|etimedout|timed out|tool_timeout/i.test(text);
+}
+
+function abortWait(signal?: AbortSignal): Promise<void> {
+  if (!signal) return new Promise(() => {});
+  if (signal.aborted) return Promise.resolve();
+  return new Promise(resolve => {
+    signal.addEventListener("abort", () => resolve(), { once: true });
+  });
 }

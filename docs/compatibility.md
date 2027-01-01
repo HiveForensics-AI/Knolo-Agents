@@ -15,7 +15,8 @@ receipts. Existing `HarnessRunReceiptV1` receipts and Spawn JSON roots stay
 readable. Recovery keeps tool receipts from every attempt, with sequence
 numbers across the run. Concurrent tool rejection waits for in-flight
 handlers before those receipts are closed. Bigint tool results are digested
-as decimal strings.
+as decimal strings. Tool timeouts still return when a handler never
+settles.
 
 ## Harness 1.11.1 to 1.12.0
 

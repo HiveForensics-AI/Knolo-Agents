@@ -180,6 +180,31 @@ test("concurrent tool rejection waits for in-flight calls before closing receipt
   assert.equal(new Set(receipt.toolReceipts.map(item => item.callId)).size, 2);
 });
 
+test("tool timeout returns even when the handler never settles", async () => {
+  const started = Date.now();
+  const { result, receipt } = await (await createHarness({
+    agent: toolAwareAgent({
+      tools: { hang: async () => new Promise(() => {}) },
+      invoke: async (_input, _ctx, tools) => {
+        await Promise.race([
+          tools.call("hang", {}),
+          new Promise((_, reject) => setTimeout(() => reject(new Error("tool_timeout")), 30)),
+        ]);
+        return "echoed";
+      },
+    }),
+    task: { objective: "echo", successCriteria: ["echoed"], requiredCapabilities: ["tools"] },
+    recovery: false,
+    runId: "tool-timeout-hang",
+  })).run();
+  assert.ok(Date.now() - started < 500);
+  assert.equal(result.status, "failed");
+  assert.match(result.error ?? "", /tool_timeout/);
+  assert.equal(receipt.toolReceipts.length, 1);
+  assert.equal(receipt.toolReceipts[0].status, "error");
+  assert.equal(receipt.toolReceipts[0].toolId, "hang");
+});
+
 test("overlapping calls to the same tool keep input and output paired by call id", async () => {
   const { receipt } = await (await createHarness({
     agent: toolAwareAgent({
