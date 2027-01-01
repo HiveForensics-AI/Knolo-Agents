@@ -30,11 +30,10 @@ export function canonicalizeToolValue(value: unknown): unknown {
   if (value === null || typeof value === "boolean" || typeof value === "string") return value;
   if (typeof value === "bigint") return value.toString();
   if (typeof value === "number") {
-    if (!Number.isFinite(value)) throw new Error("canonical CBOR numbers must be finite");
     // KnowledgeRun CBOR accepts safe integers only. Keep those unchanged so
     // fixture digests match staging knowledgeRunToolValueDigestV1. Encode other
-    // finite JSON numbers as decimal strings so receipt recording cannot fail a
-    // previously successful tool call.
+    // numbers as strings so receipt recording cannot fail a previously
+    // successful tool call, including NaN and infinities.
     if (Number.isSafeInteger(value)) return value;
     return String(value);
   }

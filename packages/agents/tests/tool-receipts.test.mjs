@@ -272,6 +272,25 @@ test("bigint tool results still record and verify", async () => {
   assert.equal(await digestRunToolValue(1n), await digestRunToolValue("1"));
 });
 
+test("non-finite tool results still record and verify", async () => {
+  for (const value of [NaN, Infinity, -Infinity]) {
+    const { result, receipt } = await (await createHarness({
+      agent: toolAwareAgent({
+        tools: { measure: async () => value },
+        invoke: async (_input, _ctx, tools) => String(await tools.call("measure", {})),
+      }),
+      task: { objective: "echo", successCriteria: [String(value)], requiredCapabilities: ["tools"] },
+      recovery: false,
+      runId: "nonfinite-" + String(value),
+    })).run();
+    assert.equal(result.status, "succeeded");
+    assert.equal(receipt.toolReceipts.length, 1);
+    assert.equal(receipt.toolReceipts[0].status, "ok");
+    assert.equal(await verifyHarnessToolReceiptV2(receipt.toolReceipts[0], { input: {}, output: value }), true);
+    assert.equal(await digestRunToolValue(value), await digestRunToolValue(String(value)));
+  }
+});
+
 test("fractional JSON tool values still record and verify", async () => {
   const input = { temperature: 21.5 };
   const output = { celsius: 21.5 };
