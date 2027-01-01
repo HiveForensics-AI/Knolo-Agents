@@ -956,6 +956,11 @@ export interface ContextWithSystemEvent {
 export interface BeforeProviderRequestEvent {
 	type: "before_provider_request";
 	payload: unknown;
+	/**
+	 * Model that will receive this request. Under a virtual selection this is the
+	 * routed physical model, while `ctx.model` stays the session selection.
+	 */
+	model?: Model<Api>;
 }
 
 /**

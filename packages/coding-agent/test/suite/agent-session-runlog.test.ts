@@ -13,6 +13,7 @@ import { getActiveRunLogRecorder, setActiveRunLogRecorder } from "../../src/exte
 import { withChildRunLog } from "../../src/extensions/runlog/child.ts";
 import { createRunLogRecorder } from "../../src/extensions/runlog/index.ts";
 import { RunLogRecorder } from "../../src/extensions/runlog/recorder.ts";
+import { extractRetrievalLink } from "../../src/extensions/runlog/retrieval.ts";
 import { createHarness, type Harness } from "./harness.ts";
 
 const DIGEST = `sha256-${"ab".repeat(32)}`;
@@ -570,5 +571,93 @@ describe("Knolo Agent run-log recorder", () => {
 		} finally {
 			setActiveRunLogRecorder(undefined);
 		}
+	});
+
+	it("unwraps MCP structured results before extracting retrieval receipts", () => {
+		const link = extractRetrievalLink({
+			details: { server: "knolo", tool: "query" },
+			structuredContent: {
+				content: [{ type: "text", text: "hit" }],
+				structuredContent: {
+					receiptId: "rcpt_mcp",
+					receiptDigest: DIGEST,
+					packDigest: DIGEST,
+					packDigestType: "image-bytes",
+				},
+			},
+		});
+		expect(link).toEqual({
+			receiptId: "rcpt_mcp",
+			receiptDigest: DIGEST,
+			packDigest: DIGEST,
+			packDigestType: "image-bytes",
+		});
+	});
+
+	it("records a retrieval receipt nested in an MCP structured result", async () => {
+		const retrieve: AgentTool = {
+			name: "knolo_query",
+			label: "Knolo query",
+			description: "Query a pack",
+			parameters: Type.Object({ q: Type.String() }),
+			execute: async () => ({
+				content: [{ type: "text", text: "hit" }],
+				details: { server: "knolo", tool: "query" },
+				structuredContent: {
+					content: [{ type: "text", text: "hit" }],
+					structuredContent: {
+						receiptId: "rcpt_mcp",
+						receiptDigest: DIGEST,
+						packDigest: DIGEST,
+						packDigestType: "image-bytes",
+					},
+				},
+			}),
+		};
+		const { harness, dir } = await recordedHarness({ tools: [retrieve] });
+		harness.setResponses([
+			fauxAssistantMessage(fauxToolCall("knolo_query", { q: "policy" }), { stopReason: "toolUse" }),
+			fauxAssistantMessage("Refunds are available within 30 days."),
+		]);
+		await harness.session.prompt("refund policy");
+		const logDir = latestRun(dir);
+		const entries = await readRunLog(logDir);
+		expect(entries.some((entry) => entry.kind === "retrieval" && entry.data.receiptId === "rcpt_mcp")).toBe(true);
+		const { verifyRecordedRunLog } = await import("../../src/extensions/runlog/verify.ts");
+		const report = await verifyRecordedRunLog(logDir, { strictRetrieval: true });
+		expect(report.ok).toBe(true);
+	});
+
+	it("records the routed physical model rather than the virtual selection", async () => {
+		const { harness, dir } = await recordedHarness({
+			models: [
+				{ id: "small", contextWindow: 1000 },
+				{ id: "large", contextWindow: 50_000, maxTokens: 4000, reasoning: true },
+			],
+			extensionFactories: [
+				(knolo) => {
+					knolo.registerVirtualModel({
+						provider: "router",
+						id: "auto",
+						name: "Auto",
+						thinkingLevels: ["low", "high"],
+						contextWindow: 1000,
+						route(_request, ctx) {
+							return { model: ctx.modelRegistry.find("faux", "large")!, thinkingLevel: "high" };
+						},
+					});
+				},
+			],
+		});
+		const runtime = harness.session.modelRuntime;
+		harness.session.agent.streamFunction = (model, context, options) => runtime.streamSimple(model, context, options);
+		await harness.session.setModel(runtime.getModel("router", "auto")!);
+		harness.session.setThinkingLevel("high");
+		harness.setResponses([fauxAssistantMessage("done")]);
+		await harness.session.prompt("hello");
+		expect(harness.session.model).toMatchObject({ provider: "router", id: "auto" });
+		const calls = (await readRunLog(latestRun(dir))).filter((entry) => entry.kind === "model.call");
+		expect(calls).toHaveLength(1);
+		expect(calls[0]?.data).toMatchObject({ provider: "faux", modelId: "large" });
 	});
 });

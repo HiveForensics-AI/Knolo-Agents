@@ -37,9 +37,10 @@ export async function withChildRunLog<T>(
 				...options,
 				onPayload: async (payload: unknown, payloadModel: typeof model) => {
 					const next = previousOnPayload ? await previousOnPayload(payload, payloadModel) : payload;
+					const requestModel = payloadModel ?? model;
 					child.holdProviderRequest({
-						provider: model.provider,
-						modelId: model.id,
+						provider: requestModel.provider,
+						modelId: requestModel.id,
 						payload: next ?? payload,
 					});
 					return next;
@@ -92,6 +93,7 @@ function wrapChildTool(tool: AgentTool, child: RunLogRecorder): AgentTool {
 					output: result.content,
 					isError: false,
 					details: result.details,
+					structuredContent: result.structuredContent,
 				});
 				return result;
 			} catch (error) {

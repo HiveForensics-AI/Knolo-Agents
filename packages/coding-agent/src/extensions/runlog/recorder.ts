@@ -131,11 +131,12 @@ export class RunLogRecorder {
 				? message.stopReason
 				: undefined;
 		const usage = readUsage(message);
+		const identity = requestIdentityFromMessage(message) ?? { provider: held.provider, modelId: held.modelId };
 		await this.#write(() =>
 			this.#writer!.modelCall({
 				stepId: this.#stepId!,
-				provider: held.provider,
-				modelId: held.modelId,
+				provider: identity.provider,
+				modelId: identity.modelId,
 				params: modelParamsFromPayload(held.payload, this.#redactKeys),
 				prompt: utf8Bytes(held.payload),
 				response: utf8Bytes(response),
@@ -350,6 +351,13 @@ export class RunLogRecorder {
 			}),
 		);
 	}
+}
+
+function requestIdentityFromMessage(message: unknown): { provider: string; modelId: string } | undefined {
+	const provider = readStringField(message, "provider");
+	const modelId = readStringField(message, "model");
+	if (!provider || !modelId) return undefined;
+	return { provider, modelId };
 }
 
 function isPrePayloadFailure(message: unknown): boolean {

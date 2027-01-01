@@ -38,7 +38,7 @@ function readLink(value: unknown): RetrievalLink | undefined {
 		return undefined;
 	}
 	const record = value as Record<string, unknown>;
-	const nested = record.receipt ?? record.retrieval ?? record.evidence;
+	const nested = record.receipt ?? record.retrieval ?? record.evidence ?? record.structuredContent;
 	if (nested && nested !== value) {
 		const fromNested = readLink(nested);
 		if (fromNested) {
