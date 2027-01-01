@@ -27,9 +27,34 @@ const coreOut = join(outputRoot, "core");
 
 function run(command, args, cwd) {
 	const result = spawnSync(command, args, { cwd, stdio: "inherit", env: process.env });
+	if (result.error) throw result.error;
 	if (result.status !== 0) {
 		throw new Error(`${command} ${args.join(" ")} failed in ${cwd}`);
 	}
+}
+
+function npmCliCandidates(name) {
+	const execDir = dirname(process.execPath);
+	return [
+		process.env.npm_execpath && name === "npm" ? process.env.npm_execpath : undefined,
+		join(execDir, "node_modules", "npm", "bin", `${name}-cli.js`),
+		join(execDir, "..", "lib", "node_modules", "npm", "bin", `${name}-cli.js`),
+	].filter(Boolean);
+}
+
+export function resolveNpmCli(name) {
+	for (const candidate of npmCliCandidates(name)) {
+		if (existsSync(candidate)) return candidate;
+	}
+	throw new Error(`Cannot locate the ${name} CLI next to ${process.execPath}`);
+}
+
+function runNpm(args, cwd) {
+	run(process.execPath, [resolveNpmCli("npm"), ...args], cwd);
+}
+
+function runNpx(args, cwd) {
+	run(process.execPath, [resolveNpmCli("npx"), ...args], cwd);
 }
 
 function git(args, cwd) {
@@ -56,10 +81,10 @@ function ensureCheckout() {
 
 function buildStaging() {
 	if (!existsSync(join(stagingRoot, "node_modules"))) {
-		run("npm", ["install", "--ignore-scripts"], stagingRoot);
+		runNpm(["install", "--ignore-scripts"], stagingRoot);
 	}
-	run("npm", ["run", "build", "--workspace", "@knolo/core"], stagingRoot);
-	run("npx", ["tsc", "-p", "packages/runlog/tsconfig.json"], stagingRoot);
+	runNpm(["run", "build", "--workspace", "@knolo/core"], stagingRoot);
+	runNpx(["tsc", "-p", "packages/runlog/tsconfig.json"], stagingRoot);
 }
 
 function copyBuiltPackage(fromDir, toDir) {

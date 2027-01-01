@@ -32,13 +32,21 @@ export async function withChildRunLog<T>(
 	if (child.runId) await parent.recordChildRun(child.runId, input.agentId);
 	return runWithRunLogRecorder(child, async () => {
 		const streamFn: StreamFn = async (model, context, options) => {
-			child.holdProviderRequest({
-				provider: model.provider,
-				modelId: model.id,
-				payload: context,
-			});
+			const previousOnPayload = options?.onPayload;
+			const recordedOptions = {
+				...options,
+				onPayload: async (payload: unknown, payloadModel: typeof model) => {
+					const next = previousOnPayload ? await previousOnPayload(payload, payloadModel) : payload;
+					child.holdProviderRequest({
+						provider: model.provider,
+						modelId: model.id,
+						payload: next ?? payload,
+					});
+					return next;
+				},
+			};
 			try {
-				const stream = await input.streamFn(model, context, options);
+				const stream = await input.streamFn(model, context, recordedOptions);
 				return stream;
 			} catch (error) {
 				await child.recordProviderError(error);

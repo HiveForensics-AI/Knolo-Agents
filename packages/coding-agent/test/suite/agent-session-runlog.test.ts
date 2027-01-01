@@ -192,6 +192,31 @@ describe("Knolo Agent run-log recorder", () => {
 		expect(text).not.toContain("Bearer ");
 	});
 
+	it("does not require a retrieval receipt for a denied retrieval call", async () => {
+		const retrieve: AgentTool = {
+			name: "knolo_query",
+			label: "Knolo query",
+			description: "Query a pack",
+			parameters: Type.Object({ q: Type.String() }),
+			execute: async () => ({
+				content: [{ type: "text", text: "hit" }],
+				details: { hits: 1 },
+			}),
+		};
+		const block = (knolo: ExtensionAPI) => {
+			knolo.on("tool_call", () => ({ block: true, reason: "no" }));
+		};
+		const { harness, dir } = await recordedHarness({ tools: [retrieve], extensionFactories: [block] });
+		harness.setResponses([
+			fauxAssistantMessage(fauxToolCall("knolo_query", { q: "policy" }), { stopReason: "toolUse" }),
+			fauxAssistantMessage("stopped"),
+		]);
+		await harness.session.prompt("refund policy");
+		const { verifyRecordedRunLog } = await import("../../src/extensions/runlog/verify.ts");
+		const report = await verifyRecordedRunLog(latestRun(dir), { strictRetrieval: true });
+		expect(report.ok).toBe(true);
+	});
+
 	it("fails strict verification when a retrieval has no receipt", async () => {
 		const retrieve: AgentTool = {
 			name: "knolo_query",
@@ -371,6 +396,7 @@ describe("Knolo Agent run-log recorder", () => {
 					const stream = await streamFn(
 						model,
 						normalizeContext({ messages: [{ role: "user", content: "child question", timestamp: Date.now() }] }),
+						{ temperature: 0.2 },
 					);
 					let finished: unknown;
 					for await (const event of stream) {
@@ -386,6 +412,13 @@ describe("Knolo Agent run-log recorder", () => {
 			const parentEntries = await readRunLog(parentDir);
 			expect(parentEntries.some((entry) => entry.kind === "child.started")).toBe(true);
 			expect(parentEntries.some((entry) => entry.kind === "child.completed")).toBe(true);
+			const childDir = readdirSync(dir)
+				.map((name) => join(dir, name))
+				.find((path) => path !== parentDir && existsSync(join(path, "run.jsonl")));
+			expect(childDir).toBeTruthy();
+			const childCalls = (await readRunLog(childDir!)).filter((entry) => entry.kind === "model.call");
+			expect(childCalls).toHaveLength(1);
+			expect(childCalls[0]?.data.params).toMatchObject({ temperature: "0.2" });
 			const childDirs = readdirSync(dir)
 				.map((name) => join(dir, name))
 				.filter((path) => path !== parentDir && existsSync(join(path, "run.jsonl")));

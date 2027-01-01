@@ -34,6 +34,7 @@ export class RunLogRecorder {
 	#held: HeldProviderRequest | undefined;
 	#attempt = 0;
 	#openCalls = new Set<string>();
+	#deniedCalls = new Set<string>();
 	#seal: RunSealV1 | undefined;
 	#failed: Error | undefined;
 	#redactKeys: Set<string>;
@@ -183,6 +184,7 @@ export class RunLogRecorder {
 			}),
 		);
 		if (input.decision === "deny") {
+			this.#deniedCalls.add(input.callId);
 			await this.recordToolResult({
 				callId: input.callId,
 				tool: input.tool,
@@ -218,7 +220,7 @@ export class RunLogRecorder {
 			}),
 		);
 		this.#openCalls.delete(input.callId);
-		if (!isKnoloRetrievalTool(input.tool)) return;
+		if (!isKnoloRetrievalTool(input.tool) || this.#deniedCalls.has(input.callId)) return;
 		const link = extractRetrievalLink({
 			details: input.details,
 			structuredContent: input.structuredContent,

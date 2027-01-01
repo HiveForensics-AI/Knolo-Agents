@@ -47,8 +47,16 @@ export async function verifyRecordedRunLog(
 		};
 	}
 	const entries = await readRunLog(dir);
+	const deniedCalls = new Set(
+		entries
+			.filter((entry) => entry.kind === "approval" && entry.data.decision === "deny")
+			.map((entry) => String(entry.data.callId ?? "")),
+	);
 	const retrievalTools = entries.filter(
-		(entry) => entry.kind === "tool.call" && isKnoloRetrievalTool(String(entry.data.tool ?? "")),
+		(entry) =>
+			entry.kind === "tool.call" &&
+			isKnoloRetrievalTool(String(entry.data.tool ?? "")) &&
+			!deniedCalls.has(String(entry.data.callId ?? "")),
 	);
 	const retrievals = entries.filter((entry) => entry.kind === "retrieval");
 	if (options.strictRetrieval !== false && retrievalTools.length > retrievals.length) {
