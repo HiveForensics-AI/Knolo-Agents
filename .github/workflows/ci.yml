@@ -58,12 +58,90 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { fetch-depth: 0 }
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with: { node-version: 26.15.1, package-manager-cache: false }
       - run: sudo apt-get update && sudo apt-get install -y fd-find ripgrep && sudo ln -sf "$(which fdfind)" /usr/local/bin/fd
       - run: corepack enable && pnpm install --frozen-lockfile
       - run: pnpm --filter @knolo/schema build && pnpm --filter @knolo/telemetry build && pnpm --filter @knolo/chord build && pnpm --filter @knolo/tui build && pnpm --filter @knolo/codemode build && pnpm --filter @knolo/mcp-client build
-      - run: pnpm run hydrate:model-data
+      - run: |
+          set -euo pipefail
+          # Harness checks type against generated model ids. Hydrate the published
+          # catalog so a live models.dev drop cannot fail CI for ids the tests still use.
+          # Catalog assets live on the publishing repository, including for fork CI.
+          # Catalog source changes must hydrate from the checkout so tests see the
+          # pull request's provider metadata before that catalog is published.
+          catalog_paths=(
+            packages/ai/catalog
+            packages/ai/src/models.generated.ts
+            'packages/ai/src/providers/*.models.ts'
+            packages/ai/scripts/model-data.ts
+            packages/ai/scripts/hydrate-model-catalog.ts
+            packages/ai/scripts/check-model-data.ts
+          )
+          base=""
+          if [[ "${GITHUB_EVENT_NAME}" == "pull_request" ]]; then
+            base="${PR_BASE_SHA}"
+          elif [[ -n "${PUSH_BEFORE}" && "${PUSH_BEFORE}" != "0000000000000000000000000000000000000000" ]]; then
+            base="${PUSH_BEFORE}"
+          fi
+          catalog_changed=0
+          if [[ -n "${base}" ]] && git cat-file -e "${base}^{commit}"; then
+            if ! git diff --quiet "${base}" HEAD -- "${catalog_paths[@]}"; then
+              catalog_changed=1
+            fi
+          fi
+          if [[ "${catalog_changed}" == "1" ]]; then
+            echo "Catalog sources changed against ${base}"
+            echo "Hydrating harness model data from the checkout"
+            pnpm run hydrate:model-data
+            node packages/ai/scripts/check-model-data.ts
+            exit 0
+          fi
+          catalog_repo="HiveForensics-AI/Knolo-Agents"
+          catalog_file="$(mktemp)"
+          index_file="$(mktemp)"
+          trap 'rm -f "${catalog_file}" "${index_file}"' EXIT
+          curl -fsSL "https://github.com/${catalog_repo}/releases/download/model-catalog/index.json" -o "${index_file}"
+          revision="$(
+            INDEX_FILE="${index_file}" node --input-type=module -e '
+              import { readFileSync } from "node:fs";
+              const index = JSON.parse(readFileSync(process.env.INDEX_FILE, "utf8"));
+              const revision = typeof index.defaultRevision === "string" ? index.defaultRevision : "";
+              if (!/^sha256-[0-9a-f]{64}$/.test(revision)) {
+                throw new Error("Published model catalog index is missing a default revision");
+              }
+              process.stdout.write(revision);
+            '
+          )"
+          curl -fsSL "https://github.com/${catalog_repo}/releases/download/model-catalog/${revision}.json" -o "${catalog_file}"
+          actual="sha256-$(sha256sum "${catalog_file}" | awk '{print $1}')"
+          if [[ "${actual}" != "${revision}" ]]; then
+            echo "Downloaded catalog ${actual} does not match ${revision}" >&2
+            exit 1
+          fi
+          missing="$(
+            CATALOG_FILE="${catalog_file}" node --input-type=module -e '
+              import { readFileSync } from "node:fs";
+              import { readModelDataProviderIds } from "./packages/ai/scripts/model-data.ts";
+              const catalog = JSON.parse(readFileSync(process.env.CATALOG_FILE, "utf8"));
+              const missing = readModelDataProviderIds("packages/ai").filter((provider) => catalog[provider] === undefined);
+              process.stdout.write(missing.join(","));
+            '
+          )"
+          if [[ -n "${missing}" ]]; then
+            # A pull request can add a provider before that provider is published.
+            echo "Published catalog is missing checkout providers: ${missing}"
+            echo "Hydrating harness model data from the checkout"
+            pnpm run hydrate:model-data
+          else
+            node packages/ai/scripts/hydrate-model-catalog.ts "${catalog_file}"
+            echo "Hydrated harness model data from ${revision}"
+          fi
+          node packages/ai/scripts/check-model-data.ts
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
       - run: pnpm --filter @knolo/ai build:offline && pnpm --filter @knolo/agent-core build && pnpm --filter @knolo/agent build
       - run: pnpm --filter @knolo/spawn check && pnpm --filter @knolo/spawn test
       - run: node packages/coding-agent/dist/bundle/cli.js --help
