@@ -230,6 +230,23 @@ test("mutating tool arguments after the call starts does not change the recorded
   assert.equal(await verifyHarnessToolReceiptV2(receipt.toolReceipts[0], { input: { q: "mutated" }, output: { hits: 1 } }), false);
 });
 
+test("bigint tool results still record and verify", async () => {
+  const { result, receipt } = await (await createHarness({
+    agent: toolAwareAgent({
+      tools: { count_rows: async () => 1n },
+      invoke: async (_input, _ctx, tools) => String(await tools.call("count_rows", {})),
+    }),
+    task: { objective: "echo", successCriteria: ["1"], requiredCapabilities: ["tools"] },
+    recovery: false,
+    runId: "bigint-tool",
+  })).run();
+  assert.equal(result.status, "succeeded");
+  assert.equal(receipt.toolReceipts.length, 1);
+  assert.equal(receipt.toolReceipts[0].status, "ok");
+  assert.equal(await verifyHarnessToolReceiptV2(receipt.toolReceipts[0], { input: {}, output: 1n }), true);
+  assert.equal(await digestRunToolValue(1n), await digestRunToolValue("1"));
+});
+
 test("fractional JSON tool values still record and verify", async () => {
   const input = { temperature: 21.5 };
   const output = { celsius: 21.5 };
