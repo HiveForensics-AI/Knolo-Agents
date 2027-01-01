@@ -1,10 +1,10 @@
 import { VERSION } from "../../config.ts";
 import type { ExtensionAPI, ExtensionFactory } from "../../core/extensions/types.ts";
-import { setActiveRunLogRecorder } from "./active.ts";
+import { bindSessionRunLogRecorder } from "./active.ts";
 import { RunLogRecorder } from "./recorder.ts";
 import { readRunLogSettings } from "./settings.ts";
 
-export { getActiveRunLogRecorder, setActiveRunLogRecorder } from "./active.ts";
+export { bindSessionRunLogRecorder, getActiveRunLogRecorder, setActiveRunLogRecorder } from "./active.ts";
 export { RunLogRecorder } from "./recorder.ts";
 export { type RunLogSettings, readRunLogSettings } from "./settings.ts";
 export { verifyRecordedRunLog } from "./verify.ts";
@@ -12,21 +12,34 @@ export { verifyRecordedRunLog } from "./verify.ts";
 export function createRunLogRecorder(): ExtensionFactory {
 	return (knolo: ExtensionAPI) => {
 		let recorder: RunLogRecorder | undefined;
+		let boundSessionId: string | undefined;
 		let pendingBlock: { callId: string; reason?: string } | undefined;
 		let lastAnswer = "";
 		let lastFailed = false;
 
 		const settingsOf = () => readRunLogSettings(knolo.getSettings());
+		const bind = (sessionId: string, next: RunLogRecorder | undefined) => {
+			if (boundSessionId && boundSessionId !== sessionId) {
+				bindSessionRunLogRecorder(boundSessionId, undefined);
+			}
+			boundSessionId = sessionId;
+			bindSessionRunLogRecorder(sessionId, next);
+		};
+		const unbind = () => {
+			if (boundSessionId) bindSessionRunLogRecorder(boundSessionId, undefined);
+			boundSessionId = undefined;
+			recorder = undefined;
+		};
 
 		knolo.on("agent_start", async (_event, ctx) => {
+			const sessionId = ctx.sessionManager.getSessionId();
 			const settings = settingsOf();
 			if (!settings.enabled) {
-				recorder = undefined;
-				setActiveRunLogRecorder(undefined);
+				unbind();
 				return;
 			}
 			if (recorder?.runId && !recorder.seal) {
-				setActiveRunLogRecorder(recorder);
+				bind(sessionId, recorder);
 				return;
 			}
 			lastAnswer = "";
@@ -39,7 +52,7 @@ export function createRunLogRecorder(): ExtensionFactory {
 				input: { cwd: ctx.cwd, model: ctx.model ? `${ctx.model.provider}/${ctx.model.id}` : null },
 			});
 			await recorder.start();
-			setActiveRunLogRecorder(recorder);
+			bind(sessionId, recorder);
 		});
 
 		knolo.on("before_provider_request", async (event, ctx) => {
@@ -111,9 +124,12 @@ export function createRunLogRecorder(): ExtensionFactory {
 					status: event.aborted || lastFailed ? "error" : "ok",
 				});
 			} finally {
-				recorder = undefined;
-				setActiveRunLogRecorder(undefined);
+				unbind();
 			}
+		});
+
+		knolo.on("session_shutdown", async () => {
+			unbind();
 		});
 	};
 }

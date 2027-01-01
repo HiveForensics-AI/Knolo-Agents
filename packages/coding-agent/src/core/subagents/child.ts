@@ -154,6 +154,7 @@ export async function runManagedChild(request: ChildRunRequest): Promise<Attempt
 			model: request.model,
 			streamFn: baseStreamFn,
 			tools,
+			parentSessionId: request.assignment.parentSessionId,
 		},
 		async ({ streamFn, tools: recordedTools }) => {
 			const agent = new Agent({

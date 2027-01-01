@@ -557,6 +557,136 @@ describe("Knolo Agent run-log recorder", () => {
 		}
 	});
 
+	it("keeps overlapping SDK sessions on their own run logs", async () => {
+		const hold = (name: string) => {
+			let release: () => void = () => undefined;
+			const held = new Promise<void>((resolve) => {
+				release = resolve;
+			});
+			const tool: AgentTool = {
+				name,
+				label: name,
+				description: name,
+				parameters: Type.Object({}),
+				execute: async () => {
+					await held;
+					return { content: [{ type: "text", text: "released" }], details: {} };
+				},
+			};
+			return { tool, release: () => release() };
+		};
+		const waitStarted = (harness: Harness) =>
+			new Promise<void>((resolve) => {
+				harness.session.subscribe((event) => {
+					if (event.type === "tool_execution_start") resolve();
+				});
+			});
+		const recordChild = async (parentSessionId: string, model: Harness["models"][number], question: string) => {
+			await withChildRunLog(
+				{
+					agentId: "knolo-agent-child",
+					cwd: process.cwd(),
+					question,
+					model,
+					streamFn: streamSimple,
+					tools: [],
+					parentSessionId,
+				},
+				async ({ streamFn }) => {
+					const stream = await streamFn(
+						model,
+						normalizeContext({ messages: [{ role: "user", content: question, timestamp: Date.now() }] }),
+					);
+					let finished: unknown;
+					for await (const event of stream) {
+						if (event.type === "done") finished = event.message;
+						else if (event.type === "error") finished = event.error;
+					}
+					await getActiveRunLogRecorder()?.recordFinishedResponse(finished);
+				},
+			);
+		};
+		const parentRuns = (dir: string) =>
+			readdirSync(dir)
+				.map((name) => join(dir, name))
+				.filter((path) => existsSync(join(path, "run.jsonl")));
+
+		const holdA = hold("wait_a");
+		const holdB = hold("wait_b");
+		const sessionA = await recordedHarness({ provider: "faux-runlog-a", tools: [holdA.tool] });
+		const sessionB = await recordedHarness({ provider: "faux-runlog-b", tools: [holdB.tool] });
+		const childModels = await recordedHarness({ provider: "faux-runlog-child" });
+		sessionA.harness.setResponses([
+			fauxAssistantMessage(fauxToolCall("wait_a", {}), { stopReason: "toolUse" }),
+			fauxAssistantMessage("a done"),
+		]);
+		sessionB.harness.setResponses([
+			fauxAssistantMessage(fauxToolCall("wait_b", {}), { stopReason: "toolUse" }),
+			fauxAssistantMessage("b done"),
+		]);
+		const startedA = waitStarted(sessionA.harness);
+		const startedB = waitStarted(sessionB.harness);
+		const pendingA = sessionA.harness.session.prompt("session a");
+		const pendingB = sessionB.harness.session.prompt("session b");
+		await Promise.all([startedA, startedB]);
+
+		const disabled = await createHarness({
+			provider: "faux-runlog-disabled",
+			settings: { runLog: { enabled: false } },
+			extensionFactories: [
+				...builtInExtensions.filter((item) => typeof item !== "function" && item.name === "runlog"),
+			],
+		});
+		harnesses.push(disabled);
+		disabled.setResponses([fauxAssistantMessage("disabled")]);
+		await disabled.session.prompt("disabled session");
+
+		childModels.harness.setResponses([
+			fauxAssistantMessage("child a"),
+			fauxAssistantMessage("child b"),
+			fauxAssistantMessage("child a after disabled"),
+		]);
+		await recordChild(sessionA.harness.sessionManager.getSessionId(), childModels.harness.getModel(), "child a");
+		await recordChild(sessionB.harness.sessionManager.getSessionId(), childModels.harness.getModel(), "child b");
+		await recordChild(
+			sessionA.harness.sessionManager.getSessionId(),
+			childModels.harness.getModel(),
+			"child a after disabled",
+		);
+
+		holdA.release();
+		holdB.release();
+		await Promise.all([pendingA, pendingB]);
+
+		const runsA = parentRuns(sessionA.dir);
+		const runsB = parentRuns(sessionB.dir);
+		expect(runsA.length).toBeGreaterThanOrEqual(3);
+		expect(runsB.length).toBeGreaterThanOrEqual(2);
+		const findParent = async (runs: string[]) => {
+			for (const path of runs) {
+				const started = (await readRunLog(path))[0];
+				if (started?.kind === "run.started" && started.data.agentId === "knolo-agent") return path;
+			}
+			return undefined;
+		};
+		const parentA = await findParent(runsA);
+		const parentB = await findParent(runsB);
+		expect(parentA).toBeTruthy();
+		expect(parentB).toBeTruthy();
+		const parentAEntries = await readRunLog(parentA!);
+		const parentBEntries = await readRunLog(parentB!);
+		expect(parentAEntries.filter((entry) => entry.kind === "child.started")).toHaveLength(2);
+		expect(parentBEntries.filter((entry) => entry.kind === "child.started")).toHaveLength(1);
+		const parentAId = parentAEntries[0]?.runId;
+		const parentBId = parentBEntries[0]?.runId;
+		for (const childDir of runsA.filter((path) => path !== parentA)) {
+			expect((await readRunLog(childDir))[0]?.data.parentRunId).toBe(parentAId);
+		}
+		for (const childDir of runsB.filter((path) => path !== parentB)) {
+			expect((await readRunLog(childDir))[0]?.data.parentRunId).toBe(parentBId);
+		}
+	});
+
 	it("seals a setup error that never produced a provider payload", async () => {
 		const { harness, dir } = await recordedHarness();
 		harness.session.agent.streamFunction = (model) => {

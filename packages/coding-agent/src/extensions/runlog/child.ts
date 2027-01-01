@@ -12,11 +12,12 @@ export async function withChildRunLog<T>(
 		model: Model<any>;
 		streamFn: StreamFn;
 		tools: AgentTool[];
+		parentSessionId?: string;
 	},
 	run: (wrapped: { streamFn: StreamFn; tools: AgentTool[] }) => Promise<T>,
 	statusOf: (result: T) => "ok" | "error" = () => "ok",
 ): Promise<T> {
-	const parent = getActiveRunLogRecorder();
+	const parent = getActiveRunLogRecorder(input.parentSessionId);
 	if (!parent?.settings.enabled || !parent.runId) {
 		return run({ streamFn: input.streamFn, tools: input.tools });
 	}
