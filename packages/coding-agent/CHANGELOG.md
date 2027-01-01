@@ -9,6 +9,7 @@
 ### Changed
 
 - Default model catalog and latest-version checks now use `https://www.knolo.dev`. Session files stay version 3.
+- Changed the `moonshotai` default model from the removed `kimi-k2.7-code` to `kimi-k3.1-pro`. `moonshotai-cn` still defaults to `kimi-k2.7-code`.
 
 ## [1.11.0] - 2026-12-23
 

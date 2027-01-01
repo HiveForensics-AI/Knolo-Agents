@@ -33,7 +33,8 @@ npm currently serves the harness lockstep set at 1.11.1. This tree is
 Managed verification rebinds trusted checks on reopen and does not execute
 persisted command strings. Incremental reuse stays behind
 `subagents.verification: "incremental"`. Session files stay version 3. Spawn
-and crates stay unchanged.
+and crates stay unchanged. The `moonshotai` default is `kimi-k3.1-pro`
+because the published catalog no longer lists international Kimi K2 models.
 
 ## Harness 1.11.0 to 1.11.1
 

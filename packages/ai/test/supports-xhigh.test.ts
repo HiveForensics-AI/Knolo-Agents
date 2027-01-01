@@ -221,7 +221,7 @@ describe("getSupportedThinkingLevels", () => {
 	});
 
 	it("excludes thinking off for Moonshot Kimi K2.7 Code models", () => {
-		const cases = [getModel("moonshotai", "kimi-k2.7-code"), getModel("moonshotai-cn", "kimi-k2.7-code")];
+		const cases = [getModel("moonshotai-cn", "kimi-k2.7-code")];
 
 		for (const model of cases) {
 			expect(model).toBeDefined();
