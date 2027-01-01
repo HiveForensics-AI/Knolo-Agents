@@ -179,6 +179,10 @@ export async function runManagedChild(request: ChildRunRequest): Promise<Attempt
 			request.signal.addEventListener("abort", abort, { once: true });
 			let correctionUsed = false;
 			try {
+				if (request.signal.aborted) {
+					abort();
+					return { kind: "cancelled" };
+				}
 				await agent.prompt(request.assignment.question);
 				for (;;) {
 					if (request.signal.aborted) return { kind: "cancelled" };
