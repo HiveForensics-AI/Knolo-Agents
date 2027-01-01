@@ -12,7 +12,7 @@ called out explicitly and may evolve without a crates.io release.
 
 ### Added
 
-- Knolo Agent can record runs into unpublished `@knolo/runlog` from knolo-core staging `e8eefcfa`. Prepare the built package with `node scripts/prepare-staging-runlog.mjs` before install. Packed `@knolo/agent` artifacts omit that unpublished dependency. Recording stays off unless `runLog.enabled` is set. Recorded model calls name the routed physical model, and retrieval receipts nested in MCP `structuredContent` are linked. A managed child cancelled while its run log is opening does not start a model request. Child run logs use the session workspace when `runLog.dir` is unset. Overlapping SDK sessions keep separate run-log recorders.
+- Knolo Agent can record runs into unpublished `@knolo/runlog` from knolo-core staging `e8eefcfa`. Prepare the built package with `node scripts/prepare-staging-runlog.mjs` before install. Packed `@knolo/agent` artifacts omit that unpublished dependency and ship the built writer with the SDK. Recording stays off unless `runLog.enabled` is set. Recorded model calls name the routed physical model, and retrieval receipts nested in MCP `structuredContent` are linked. A managed child cancelled while its run log is opening does not start a model request. Child run logs use the session workspace when `runLog.dir` is unset. Overlapping SDK sessions keep separate run-log recorders.
 
 ### Changed
 

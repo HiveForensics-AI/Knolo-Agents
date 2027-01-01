@@ -5,7 +5,7 @@ is `@knolo/core` `^6.2.8`. Knolo Agent records runs with unpublished
 `@knolo/runlog@0.1.0` built from knolo-core staging
 `e8eefcfacabadbc831226b7ed7f9139a5d1486f9`. That package is prepared locally; its
 source is not copied into this repository. Packed `@knolo/agent` artifacts omit
-the unpublished dependency. That peer may provide Cortex query/context, ClaimGraph
+the unpublished dependency and ship the built writer with the SDK. That peer may provide Cortex query/context, ClaimGraph
 read/commit, Knowledge Image mount/query, and VQF-1 reconstruction. Agents accept
 those capabilities through narrow interfaces and read compressed images only by
 calling Core `mount` / `verify`; this repository does not encode VQF. It does not

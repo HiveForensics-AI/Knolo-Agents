@@ -1,10 +1,15 @@
+const bundledWriter = new URL("../../vendor/runlog/index.js", import.meta.url);
+
 export async function loadRunLog(): Promise<typeof import("@knolo/runlog")> {
 	try {
 		return await import("@knolo/runlog");
-	} catch (error) {
-		throw new Error(
-			"Run log recording requires @knolo/runlog. Prepare it with node scripts/prepare-staging-runlog.mjs.",
-			{ cause: error },
-		);
+	} catch (packageError) {
+		try {
+			return (await import(bundledWriter.href)) as typeof import("@knolo/runlog");
+		} catch (bundledError) {
+			throw new Error("Run log recording requires the run-log writer.", {
+				cause: bundledError ?? packageError,
+			});
+		}
 	}
 }
