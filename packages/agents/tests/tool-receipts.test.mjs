@@ -138,6 +138,7 @@ test("recovery keeps tool receipts from every attempt with sequence numbers acro
   assert.equal(receipt.toolReceipts[1].status, "ok");
   assert.equal(receipt.toolReceipts[0].sequence, 1);
   assert.equal(receipt.toolReceipts[1].sequence, 2);
+  assert.notEqual(receipt.toolReceipts[0].callId, receipt.toolReceipts[1].callId);
 });
 
 test("overlapping calls to the same tool keep input and output paired by call id", async () => {
@@ -211,7 +212,7 @@ test("fractional JSON tool values still record and verify", async () => {
 });
 
 test("local run-tool-value digests match Core when the optional peer is present", async () => {
-  const input = { q: "tx" };
+  const input = { q: "tx", timestamp: 1700000000000 };
   const local = await digestRunToolValue(input, null);
   const core = await import("@knolo/core");
   assert.equal(local, core.digestDomain("run-tool-value", core.canonicalCbor(input)));
@@ -226,7 +227,8 @@ test("tool-aware harness runs when the optional Core peer is absent", () => {
       agent: toolAwareAgent({
         tools: { echo: async args => args },
         invoke: async (_input, _ctx, tools) => {
-          await tools.call("echo", { q: "tx" });
+          await tools.call("echo", { q: "tx", timestamp: 1700000000000 });
+          await tools.call("echo", { text: "x".repeat(200000) });
           return "echoed";
         },
       }),
@@ -235,7 +237,7 @@ test("tool-aware harness runs when the optional Core peer is absent", () => {
       runId: "core-absent-tool",
     })).run();
     if (result.status !== "succeeded") throw new Error("expected success, got " + result.status + " " + (result.error ?? ""));
-    if (receipt.toolReceipts[0]?.status !== "ok") throw new Error("expected recorded tool receipt");
+    if (receipt.toolReceipts.length !== 2 || receipt.toolReceipts.some(item => item.status !== "ok")) throw new Error("expected recorded tool receipts");
     console.log(receipt.toolReceipts[0].inputDigest);
   `;
   const ran = spawnSync(process.execPath, ["--loader", loader, "--input-type=module", "-e", script], {

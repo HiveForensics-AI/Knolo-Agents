@@ -15,12 +15,13 @@ export class ToolReceiptRecorder {
   private generated = 0;
   private readonly pending = new Map<string, PendingCall>();
   private readonly pendingByTool = new Map<string, string[]>();
+  private readonly usedCallIds = new Set<string>();
   readonly receipts: HarnessToolReceiptV2[] = [];
 
   constructor(private readonly runId: string) {}
 
   async before(toolId: string, payload: unknown, callId?: string): Promise<string> {
-    const id = callId && callId.trim() ? callId : `${this.runId}:tool:${++this.generated}`;
+    const id = this.allocateCallId(callId);
     const pending: PendingCall = {
       callId: id,
       toolId,
@@ -28,6 +29,7 @@ export class ToolReceiptRecorder {
       inputDigest: await digestRunToolValue(snapshotToolValue(payload ?? null)),
     };
     this.pending.set(id, pending);
+    this.usedCallIds.add(id);
     const stack = this.pendingByTool.get(toolId) ?? [];
     stack.push(id);
     this.pendingByTool.set(toolId, stack);
@@ -59,6 +61,14 @@ export class ToolReceiptRecorder {
 
   toolIds(): string[] {
     return this.receipts.map(item => item.toolId);
+  }
+
+  private allocateCallId(callId?: string): string {
+    const requested = callId && callId.trim() ? callId : "";
+    if (requested && !this.usedCallIds.has(requested) && !this.pending.has(requested)) return requested;
+    let id = `${this.runId}:tool:${++this.generated}`;
+    while (this.usedCallIds.has(id) || this.pending.has(id)) id = `${this.runId}:tool:${++this.generated}`;
+    return id;
   }
 
   private takePending(toolId: string, callId?: string): PendingCall {

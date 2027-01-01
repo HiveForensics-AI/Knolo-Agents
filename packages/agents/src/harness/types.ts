@@ -63,7 +63,7 @@ export interface HarnessContextV1 {
   readonly task: TaskV1;
   readonly envelope: ContextEnvelopeV1;
   readonly signal?: AbortSignal;
-  emitTool?(phase: "before" | "after" | "error", toolId: string, payload?: unknown, callId?: string): Promise<void>;
+  emitTool?(phase: "before" | "after" | "error", toolId: string, payload?: unknown, callId?: string): Promise<string | void>;
 }
 
 export type InvocationStatusV1 = "succeeded" | "partial" | "failed" | "suspended";

@@ -339,9 +339,14 @@ async function invokeWithRecovery(
       envelope: hookCtx.envelope,
       signal,
       emitTool: async (phase, toolId, payload, callId) => {
-        await runHooks(middleware, phase === "before" ? "beforeTool" : "afterTool", hookCtx, { toolId, payload, callId });
-        if (phase === "before") await recorder.before(toolId, payload, callId);
-        else await recorder.finish(phase, toolId, payload, callId);
+        if (phase === "before") {
+          const assigned = await recorder.before(toolId, payload, callId);
+          await runHooks(middleware, "beforeTool", hookCtx, { toolId, payload, callId: assigned });
+          return assigned;
+        }
+        await runHooks(middleware, "afterTool", hookCtx, { toolId, payload, callId });
+        await recorder.finish(phase, toolId, payload, callId);
+        return callId;
       },
     };
     await runHooks(middleware, "beforeAgent", hookCtx);

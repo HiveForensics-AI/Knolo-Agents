@@ -38,21 +38,22 @@ export function toolAwareAgent<I = unknown, O = unknown>(options: ToolAwareAgent
       let callSeq = 0;
       const tools: ToolBridge = {
         async call(toolId, args = null) {
-          const callId = `${ctx.runId}:${toolId}:${++callSeq}`;
+          const requested = `${ctx.runId}:${toolId}:${++callSeq}`;
+          const start = async () => (await ctx.emitTool?.("before", toolId, args, requested)) || requested;
           if (!allowed.has(toolId)) {
             const error = `tool is not registered: ${toolId}`;
-            await ctx.emitTool?.("before", toolId, args, callId);
+            const callId = await start();
             await ctx.emitTool?.("error", toolId, { blocked: true, error }, callId);
             throw new HarnessError(error);
           }
           const prohibited = ctx.task.prohibitedActions ?? [];
           if (prohibited.includes(toolId)) {
             const error = `tool is prohibited by task policy: ${toolId}`;
-            await ctx.emitTool?.("before", toolId, args, callId);
+            const callId = await start();
             await ctx.emitTool?.("error", toolId, { blocked: true, error }, callId);
             throw new HarnessError(error);
           }
-          await ctx.emitTool?.("before", toolId, args, callId);
+          const callId = await start();
           try {
             const result = await options.tools[toolId]!(args, ctx);
             toolCalls.push(toolId);

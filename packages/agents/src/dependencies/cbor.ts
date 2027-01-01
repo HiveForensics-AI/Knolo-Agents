@@ -1,4 +1,4 @@
-/** Canonical CBOR subset matching `@knolo/core` for maps/arrays/text/null. */
+/** Canonical CBOR subset matching `@knolo/core` for maps/arrays/text/null and safe integers. */
 
 export type CanonicalCborValue = null | boolean | string | number | CanonicalCborValue[] | { readonly [key: string]: CanonicalCborValue };
 
@@ -40,7 +40,7 @@ function encode(value: CanonicalCborValue, out: number[]): void {
   if (typeof value === "string") {
     const bytes = new TextEncoder().encode(value);
     encodeLength(3, bytes.length, out);
-    out.push(...bytes);
+    appendBytes(out, bytes);
     return;
   }
   if (typeof value === "number") {
@@ -61,12 +61,22 @@ function encode(value: CanonicalCborValue, out: number[]): void {
   }
 }
 
+function appendBytes(out: number[], bytes: Uint8Array): void {
+  for (let i = 0; i < bytes.length; i++) out.push(bytes[i]!);
+}
+
 function encodeLength(major: number, length: number, out: number[]): void {
-  if (length < 24) out.push((major << 5) | length);
-  else if (length <= 0xff) out.push((major << 5) | 24, length);
-  else if (length <= 0xffff) out.push((major << 5) | 25, length >> 8, length & 0xff);
-  else if (length <= 0xffffffff) out.push((major << 5) | 26, (length >> 24) & 0xff, (length >> 16) & 0xff, (length >> 8) & 0xff, length & 0xff);
-  else throw new Error("canonical CBOR length exceeds 32-bit encoding");
+  const n = BigInt(length);
+  if (n < 0n || n > 0xffffffffffffffffn) throw new Error("canonical CBOR integer exceeds 64-bit range");
+  if (n < 24n) out.push((major << 5) | Number(n));
+  else if (n <= 0xffn) out.push((major << 5) | 24, Number(n));
+  else if (n <= 0xffffn) out.push((major << 5) | 25, Number(n >> 8n), Number(n & 0xffn));
+  else if (n <= 0xffffffffn) {
+    out.push((major << 5) | 26, Number((n >> 24n) & 0xffn), Number((n >> 16n) & 0xffn), Number((n >> 8n) & 0xffn), Number(n & 0xffn));
+  } else {
+    out.push((major << 5) | 27);
+    for (let shift = 56n; shift >= 0n; shift -= 8n) out.push(Number((n >> shift) & 0xffn));
+  }
 }
 
 function compareUtf8(left: string, right: string): number {
