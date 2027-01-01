@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import test from "node:test";
 import {
   createHarness,
@@ -207,4 +208,39 @@ test("fractional JSON tool values still record and verify", async () => {
   assert.equal(receipt.toolReceipts[0].status, "ok");
   assert.equal(await verifyHarnessToolReceiptV2(receipt.toolReceipts[0], { input, output }), true);
   assert.equal(await digestRunToolValue(input), await digestRunToolValue({ temperature: "21.5" }));
+});
+
+test("local run-tool-value digests match Core when the optional peer is present", async () => {
+  const input = { q: "tx" };
+  const local = await digestRunToolValue(input, null);
+  const core = await import("@knolo/core");
+  assert.equal(local, core.digestDomain("run-tool-value", core.canonicalCbor(input)));
+  assert.equal(local, await digestRunToolValue(input));
+});
+
+test("tool-aware harness runs when the optional Core peer is absent", () => {
+  const loader = pathToFileURL(resolve(dirname(fileURLToPath(import.meta.url)), "no-core-loader.mjs")).href;
+  const script = `
+    import { createHarness, toolAwareAgent } from ${JSON.stringify(pathToFileURL(resolve(dirname(fileURLToPath(import.meta.url)), "../dist/index.js")).href)};
+    const { result, receipt } = await (await createHarness({
+      agent: toolAwareAgent({
+        tools: { echo: async args => args },
+        invoke: async (_input, _ctx, tools) => {
+          await tools.call("echo", { q: "tx" });
+          return "echoed";
+        },
+      }),
+      task: { objective: "echo", successCriteria: ["echoed"], requiredCapabilities: ["tools"] },
+      recovery: false,
+      runId: "core-absent-tool",
+    })).run();
+    if (result.status !== "succeeded") throw new Error("expected success, got " + result.status + " " + (result.error ?? ""));
+    if (receipt.toolReceipts[0]?.status !== "ok") throw new Error("expected recorded tool receipt");
+    console.log(receipt.toolReceipts[0].inputDigest);
+  `;
+  const ran = spawnSync(process.execPath, ["--loader", loader, "--input-type=module", "-e", script], {
+    encoding: "utf8",
+  });
+  assert.equal(ran.status, 0, ran.stderr || ran.stdout);
+  assert.match(ran.stdout.trim(), /^sha256-[0-9a-f]{64}$/);
 });

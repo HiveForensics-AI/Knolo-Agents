@@ -14,7 +14,7 @@ called out explicitly and may evolve without a crates.io release.
 
 - Knolo Agent is invoked as `knolo-agent` and stores configuration in `.knolo-agent`, leaving Knolo Core's `knolo` command and `.knolo` directory alone. Startup migrates `~/.knolo/agent` and project Agent files out of `.knolo`.
 - The Agent MCP client is published as `@knolo/mcp-client`, leaving Knolo Core's `@knolo/mcp` package name alone.
-- Optional `@knolo/core` peer for `@knolo/agents` is now **`^6.2.8`**. This tree prepares `@knolo/agents` **0.5.0**. Harness runs emit `HarnessRunReceiptV2` tool receipts with `run-tool-value` digests. `HarnessRunReceiptV1` remains readable. Do not publish `0.5.0` until a later release request. Concurrent tool calls keep receipts paired by call id, recorded inputs are snapshotted before handlers run, and finite non-integer JSON numbers are digested as decimal strings.
+- Optional `@knolo/core` peer for `@knolo/agents` is now **`^6.2.8`**. This tree prepares `@knolo/agents` **0.5.0**. Harness runs emit `HarnessRunReceiptV2` tool receipts with `run-tool-value` digests. `HarnessRunReceiptV1` remains readable. Do not publish `0.5.0` until a later release request. Concurrent tool calls keep receipts paired by call id, recorded inputs are snapshotted before handlers run, and finite non-integer JSON numbers are digested as decimal strings. Tool receipts still record when the optional `@knolo/core` peer is absent.
 
 ## [0.4.0] - 2026-11-13
 
