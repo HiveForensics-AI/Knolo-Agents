@@ -35,30 +35,32 @@ export function toolAwareAgent<I = unknown, O = unknown>(options: ToolAwareAgent
     }),
     async invoke(input, ctx) {
       const toolCalls: string[] = [];
+      let callSeq = 0;
       const tools: ToolBridge = {
         async call(toolId, args = null) {
+          const callId = `${ctx.runId}:${toolId}:${++callSeq}`;
           if (!allowed.has(toolId)) {
             const error = `tool is not registered: ${toolId}`;
-            await ctx.emitTool?.("before", toolId, args);
-            await ctx.emitTool?.("error", toolId, { blocked: true, error });
+            await ctx.emitTool?.("before", toolId, args, callId);
+            await ctx.emitTool?.("error", toolId, { blocked: true, error }, callId);
             throw new HarnessError(error);
           }
           const prohibited = ctx.task.prohibitedActions ?? [];
           if (prohibited.includes(toolId)) {
             const error = `tool is prohibited by task policy: ${toolId}`;
-            await ctx.emitTool?.("before", toolId, args);
-            await ctx.emitTool?.("error", toolId, { blocked: true, error });
+            await ctx.emitTool?.("before", toolId, args, callId);
+            await ctx.emitTool?.("error", toolId, { blocked: true, error }, callId);
             throw new HarnessError(error);
           }
-          await ctx.emitTool?.("before", toolId, args);
+          await ctx.emitTool?.("before", toolId, args, callId);
           try {
             const result = await options.tools[toolId]!(args, ctx);
             toolCalls.push(toolId);
-            await ctx.emitTool?.("after", toolId, result as JsonValue);
+            await ctx.emitTool?.("after", toolId, result as JsonValue, callId);
             return result;
           } catch (caught) {
             const error = caught instanceof Error ? caught.message : String(caught);
-            await ctx.emitTool?.("error", toolId, { error });
+            await ctx.emitTool?.("error", toolId, { error }, callId);
             throw caught;
           }
         },

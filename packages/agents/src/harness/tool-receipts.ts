@@ -7,7 +7,7 @@ interface PendingCall {
   readonly callId: string;
   readonly toolId: string;
   readonly sequence: number;
-  readonly input: unknown;
+  readonly inputDigest: string;
 }
 
 export class ToolReceiptRecorder {
@@ -21,7 +21,12 @@ export class ToolReceiptRecorder {
 
   async before(toolId: string, payload: unknown, callId?: string): Promise<string> {
     const id = callId && callId.trim() ? callId : `${this.runId}:tool:${++this.generated}`;
-    const pending: PendingCall = { callId: id, toolId, sequence: ++this.sequence, input: payload ?? null };
+    const pending: PendingCall = {
+      callId: id,
+      toolId,
+      sequence: ++this.sequence,
+      inputDigest: await digestRunToolValue(snapshotToolValue(payload ?? null)),
+    };
     this.pending.set(id, pending);
     const stack = this.pendingByTool.get(toolId) ?? [];
     stack.push(id);
@@ -32,12 +37,12 @@ export class ToolReceiptRecorder {
   async finish(phase: "after" | "error", toolId: string, payload: unknown, callId?: string): Promise<void> {
     const pending = this.takePending(toolId, callId);
     const status = phase === "after" ? "ok" : blockedStatus(payload);
-    const output = phase === "after" ? (payload ?? null) : errorValue(payload);
+    const output = phase === "after" ? snapshotToolValue(payload ?? null) : errorValue(payload);
     this.receipts.push({
       callId: pending.callId,
       toolId: pending.toolId,
       sequence: pending.sequence,
-      inputDigest: await digestRunToolValue(pending.input),
+      inputDigest: pending.inputDigest || await digestRunToolValue(null),
       outputDigest: await digestRunToolValue(output),
       status,
       digestAlgorithm: TOOL_DIGEST_ALGORITHM,
@@ -72,7 +77,21 @@ export class ToolReceiptRecorder {
       this.pending.delete(id);
       return pending;
     }
-    return { callId: callId && callId.trim() ? callId : `${this.runId}:tool:${++this.generated}`, toolId, sequence: ++this.sequence, input: null };
+    return {
+      callId: callId && callId.trim() ? callId : `${this.runId}:tool:${++this.generated}`,
+      toolId,
+      sequence: ++this.sequence,
+      inputDigest: "",
+    };
+  }
+}
+
+function snapshotToolValue(value: unknown): unknown {
+  if (value === undefined) return null;
+  try {
+    return structuredClone(value);
+  } catch {
+    return value;
   }
 }
 

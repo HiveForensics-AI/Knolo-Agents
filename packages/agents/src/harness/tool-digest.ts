@@ -13,21 +13,27 @@ type DigestCore = CoreV5Module & {
 
 export async function digestRunToolValue(value: unknown, core?: DigestCore): Promise<string> {
   const loaded = (core ?? ((await loadCoreV5()) as DigestCore));
+  const canonical = canonicalizeToolValue(value);
   if (typeof loaded.knowledgeRunToolValueDigestV1 === "function") {
-    return loaded.knowledgeRunToolValueDigestV1(value);
+    return loaded.knowledgeRunToolValueDigestV1(canonical);
   }
   if (typeof loaded.canonicalCbor !== "function" || typeof loaded.digestDomain !== "function") {
     throw new Error("Core digestDomain and canonicalCbor are required for tool-value digests");
   }
-  return loaded.digestDomain(TOOL_DIGEST_DOMAIN, loaded.canonicalCbor(canonicalizeToolValue(value)));
+  return loaded.digestDomain(TOOL_DIGEST_DOMAIN, loaded.canonicalCbor(canonical));
 }
 
 export function canonicalizeToolValue(value: unknown): unknown {
   if (value === undefined) return null;
   if (value === null || typeof value === "boolean" || typeof value === "string") return value;
   if (typeof value === "number") {
-    if (!Number.isSafeInteger(value)) throw new Error("canonical CBOR numbers must be safe integers");
-    return value;
+    if (!Number.isFinite(value)) throw new Error("canonical CBOR numbers must be finite");
+    // KnowledgeRun CBOR accepts safe integers only. Keep those unchanged so
+    // fixture digests match staging knowledgeRunToolValueDigestV1. Encode other
+    // finite JSON numbers as decimal strings so receipt recording cannot fail a
+    // previously successful tool call.
+    if (Number.isSafeInteger(value)) return value;
+    return String(value);
   }
   if (Array.isArray(value)) return value.map(item => canonicalizeToolValue(item));
   if (typeof value === "object") {

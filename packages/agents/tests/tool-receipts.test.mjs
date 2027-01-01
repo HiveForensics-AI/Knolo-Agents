@@ -138,3 +138,73 @@ test("recovery keeps tool receipts from every attempt with sequence numbers acro
   assert.equal(receipt.toolReceipts[0].sequence, 1);
   assert.equal(receipt.toolReceipts[1].sequence, 2);
 });
+
+test("overlapping calls to the same tool keep input and output paired by call id", async () => {
+  const { receipt } = await (await createHarness({
+    agent: toolAwareAgent({
+      tools: {
+        search_ledger: async args => {
+          if (args.q === "second") await new Promise(resolve => setTimeout(resolve, 40));
+          return { q: args.q };
+        },
+      },
+      invoke: async (_input, _ctx, tools) => {
+        await Promise.all([
+          tools.call("search_ledger", { q: "first" }),
+          tools.call("search_ledger", { q: "second" }),
+        ]);
+        return "echoed";
+      },
+    }),
+    task: { objective: "echo", successCriteria: ["echoed"], requiredCapabilities: ["tools"] },
+    runId: "concurrent-tools",
+  })).run();
+  assert.equal(receipt.toolReceipts.length, 2);
+  const first = receipt.toolReceipts.find(item => item.callId.endsWith(":search_ledger:1"));
+  const second = receipt.toolReceipts.find(item => item.callId.endsWith(":search_ledger:2"));
+  assert.equal(await verifyHarnessToolReceiptV2(first, { input: { q: "first" }, output: { q: "first" } }), true);
+  assert.equal(await verifyHarnessToolReceiptV2(second, { input: { q: "second" }, output: { q: "second" } }), true);
+  assert.equal(first.sequence, 1);
+  assert.equal(second.sequence, 2);
+});
+
+test("mutating tool arguments after the call starts does not change the recorded input digest", async () => {
+  const { receipt } = await (await createHarness({
+    agent: toolAwareAgent({
+      tools: {
+        search_ledger: async args => {
+          args.q = "mutated";
+          return { hits: 1 };
+        },
+      },
+      invoke: async (_input, _ctx, tools) => {
+        await tools.call("search_ledger", { q: "tx" });
+        return "echoed";
+      },
+    }),
+    task: { objective: "echo", successCriteria: ["echoed"], requiredCapabilities: ["tools"] },
+    runId: "mutate-tool-input",
+  })).run();
+  assert.equal(await verifyHarnessToolReceiptV2(receipt.toolReceipts[0], { input: { q: "tx" }, output: { hits: 1 } }), true);
+  assert.equal(await verifyHarnessToolReceiptV2(receipt.toolReceipts[0], { input: { q: "mutated" }, output: { hits: 1 } }), false);
+});
+
+test("fractional JSON tool values still record and verify", async () => {
+  const input = { temperature: 21.5 };
+  const output = { celsius: 21.5 };
+  const { result, receipt } = await (await createHarness({
+    agent: toolAwareAgent({
+      tools: { search_ledger: async args => ({ celsius: args.temperature }) },
+      invoke: async (_input, _ctx, tools) => {
+        await tools.call("search_ledger", input);
+        return "echoed";
+      },
+    }),
+    task: { objective: "echo", successCriteria: ["echoed"], requiredCapabilities: ["tools"] },
+    runId: "fractional-tool",
+  })).run();
+  assert.equal(result.status, "succeeded");
+  assert.equal(receipt.toolReceipts[0].status, "ok");
+  assert.equal(await verifyHarnessToolReceiptV2(receipt.toolReceipts[0], { input, output }), true);
+  assert.equal(await digestRunToolValue(input), await digestRunToolValue({ temperature: "21.5" }));
+});
