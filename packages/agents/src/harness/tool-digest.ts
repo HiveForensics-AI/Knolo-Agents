@@ -33,6 +33,8 @@ function canonicalize(value: unknown, visiting: WeakSet<object>): unknown {
   if (value === undefined) return null;
   if (value === null || typeof value === "boolean" || typeof value === "string") return value;
   if (typeof value === "bigint") return value.toString();
+  if (typeof value === "function") return "[Function]";
+  if (typeof value === "symbol") return value.toString();
   if (typeof value === "number") {
     // KnowledgeRun CBOR accepts safe integers only. Keep those unchanged so
     // fixture digests match staging knowledgeRunToolValueDigestV1. Encode other

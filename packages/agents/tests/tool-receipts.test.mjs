@@ -205,6 +205,42 @@ test("tool timeout returns even when the handler never settles", async () => {
   assert.equal(receipt.toolReceipts[0].toolId, "hang");
 });
 
+test("concurrent ordinary rejection returns even when a sibling never settles", async () => {
+  const started = Date.now();
+  const run = (await createHarness({
+    agent: toolAwareAgent({
+      tools: {
+        hang: async () => new Promise(() => {}),
+        fail: async () => {
+          throw new Error("service unavailable");
+        },
+      },
+      invoke: async (_input, _ctx, tools) => {
+        await Promise.all([
+          tools.call("hang", {}),
+          tools.call("fail", {}),
+        ]);
+        return "echoed";
+      },
+    }),
+    task: { objective: "echo", successCriteria: ["echoed"], requiredCapabilities: ["tools"] },
+    recovery: false,
+    runId: "hang-plus-reject",
+  })).run();
+  const timed = await Promise.race([
+    run,
+    new Promise((_, reject) => setTimeout(() => reject(new Error("ordinary rejection hung")), 1500)),
+  ]);
+  assert.ok(Date.now() - started < 1500);
+  assert.equal(timed.result.status, "failed");
+  assert.match(timed.result.error ?? "", /service unavailable/);
+  assert.equal(timed.receipt.toolReceipts.length, 2);
+  const hang = timed.receipt.toolReceipts.find(item => item.toolId === "hang");
+  const fail = timed.receipt.toolReceipts.find(item => item.toolId === "fail");
+  assert.equal(hang.status, "error");
+  assert.equal(fail.status, "error");
+});
+
 test("returned timeout results return even when the handler never settles", async () => {
   const started = Date.now();
   const run = (await createHarness({
@@ -297,6 +333,27 @@ test("bigint tool results still record and verify", async () => {
   assert.equal(receipt.toolReceipts[0].status, "ok");
   assert.equal(await verifyHarnessToolReceiptV2(receipt.toolReceipts[0], { input: {}, output: 1n }), true);
   assert.equal(await digestRunToolValue(1n), await digestRunToolValue("1"));
+});
+
+test("callable tool result properties still record and verify", async () => {
+  const output = { text: "done", close() {} };
+  const { result, receipt } = await (await createHarness({
+    agent: toolAwareAgent({
+      tools: { echo: async () => output },
+      invoke: async (_input, _ctx, tools) => {
+        const value = await tools.call("echo", {});
+        return value.text;
+      },
+    }),
+    task: { objective: "echo", successCriteria: ["done"], requiredCapabilities: ["tools"] },
+    recovery: false,
+    runId: "callable-tool",
+  })).run();
+  assert.equal(result.status, "succeeded");
+  assert.equal(receipt.toolReceipts.length, 1);
+  assert.equal(receipt.toolReceipts[0].status, "ok");
+  assert.equal(await verifyHarnessToolReceiptV2(receipt.toolReceipts[0], { input: {}, output }), true);
+  assert.equal(await digestRunToolValue(output), await digestRunToolValue({ text: "done", close: "[Function]" }));
 });
 
 test("cyclic tool results still record and verify", async () => {

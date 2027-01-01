@@ -18,7 +18,9 @@ handlers before those receipts are closed. Bigint tool results are digested
 as decimal strings. Tool timeouts still return when a handler never
 settles, including returned timeout results. Non-finite tool results are
 digested as strings. Cyclic tool results are digested with circular
-markers.
+markers. Callable tool result properties are digested as function
+markers. Ordinary concurrent tool rejection still returns when a sibling
+handler never settles.
 
 ## Harness 1.11.1 to 1.12.0
 

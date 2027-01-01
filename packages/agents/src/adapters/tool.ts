@@ -75,31 +75,55 @@ export function toolAwareAgent<I = unknown, O = unknown>(options: ToolAwareAgent
           }
         },
       };
+      let failed = false;
       let timedOut = false;
       try {
         const value = await options.invoke(input, ctx, tools);
         const result = normalizeInvocation(value);
-        timedOut = result.status === "failed" && isTimeoutError(result.error ?? "");
+        failed = result.status === "failed";
+        timedOut = failed && isTimeoutError(result.error ?? "");
         return { ...result, toolCalls: [...(result.toolCalls ?? []), ...toolCalls] };
       } catch (error) {
+        failed = true;
         timedOut = isTimeoutError(error);
         throw error;
       } finally {
         // Wait for handlers that will settle so concurrent receipts stay paired.
         // A timeout, thrown or returned, must still return when a handler never settles.
-        if (!timedOut) await drainInflight(inflight, ctx.signal);
+        // Other failures wait only for a bounded cleanup so a hung sibling cannot block recovery.
+        if (!timedOut) await drainInflight(inflight, ctx.signal, failed ? failureDrainMs(ctx) : undefined);
       }
     },
   };
 }
 
-async function drainInflight(inflight: Set<Promise<unknown>>, signal?: AbortSignal): Promise<void> {
+const DEFAULT_FAILURE_DRAIN_MS = 1000;
+
+function failureDrainMs(ctx: HarnessContextV1): number {
+  const timeoutMs = ctx.envelope.budget.timeoutMs ?? ctx.task.budget?.timeoutMs;
+  return timeoutMs !== undefined && timeoutMs > 0 ? timeoutMs : DEFAULT_FAILURE_DRAIN_MS;
+}
+
+async function drainInflight(inflight: Set<Promise<unknown>>, signal?: AbortSignal, timeoutMs?: number): Promise<void> {
+  const deadline = timeoutMs === undefined ? undefined : Date.now() + timeoutMs;
   while (inflight.size > 0) {
     if (signal?.aborted) return;
-    await Promise.race([
+    if (deadline !== undefined && Date.now() >= deadline) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const waits: Promise<unknown>[] = [
       Promise.allSettled([...inflight]),
       abortWait(signal),
-    ]);
+    ];
+    if (deadline !== undefined) {
+      waits.push(new Promise(resolve => {
+        timer = setTimeout(resolve, Math.max(0, deadline - Date.now()));
+      }));
+    }
+    try {
+      await Promise.race(waits);
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
+    }
   }
 }
 
