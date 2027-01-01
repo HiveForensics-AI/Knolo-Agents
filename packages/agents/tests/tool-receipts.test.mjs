@@ -335,6 +335,25 @@ test("bigint tool results still record and verify", async () => {
   assert.equal(await digestRunToolValue(1n), await digestRunToolValue("1"));
 });
 
+test("sparse array tool results still record and verify", async () => {
+  const sparse = Array(2);
+  const { result, receipt } = await (await createHarness({
+    agent: toolAwareAgent({
+      tools: { echo: async () => sparse },
+      invoke: async (_input, _ctx, tools) => String((await tools.call("echo", {})).length),
+    }),
+    task: { objective: "echo", successCriteria: ["2"], requiredCapabilities: ["tools"] },
+    recovery: false,
+    runId: "sparse-tool",
+  })).run();
+  assert.equal(result.status, "succeeded");
+  assert.equal(receipt.toolReceipts.length, 1);
+  assert.equal(receipt.toolReceipts[0].status, "ok");
+  assert.equal(await verifyHarnessToolReceiptV2(receipt.toolReceipts[0], { input: {}, output: sparse }), true);
+  assert.equal(await digestRunToolValue(sparse), await digestRunToolValue([null, null]));
+  assert.equal(await digestRunToolValue(sparse, null), await digestRunToolValue([null, null], null));
+});
+
 test("callable tool result properties still record and verify", async () => {
   const output = { text: "done", close() {} };
   const { result, receipt } = await (await createHarness({
@@ -435,6 +454,7 @@ test("tool-aware harness runs when the optional Core peer is absent", () => {
         invoke: async (_input, _ctx, tools) => {
           await tools.call("echo", { q: "tx", timestamp: 1700000000000 });
           await tools.call("echo", { text: "x".repeat(200000) });
+          await tools.call("echo", Array(2));
           return "echoed";
         },
       }),
@@ -443,7 +463,7 @@ test("tool-aware harness runs when the optional Core peer is absent", () => {
       runId: "core-absent-tool",
     })).run();
     if (result.status !== "succeeded") throw new Error("expected success, got " + result.status + " " + (result.error ?? ""));
-    if (receipt.toolReceipts.length !== 2 || receipt.toolReceipts.some(item => item.status !== "ok")) throw new Error("expected recorded tool receipts");
+    if (receipt.toolReceipts.length !== 3 || receipt.toolReceipts.some(item => item.status !== "ok")) throw new Error("expected recorded tool receipts");
     console.log(receipt.toolReceipts[0].inputDigest);
   `;
   const ran = spawnSync(process.execPath, ["--loader", loader, "--input-type=module", "-e", script], {

@@ -20,7 +20,8 @@ settles, including returned timeout results. Non-finite tool results are
 digested as strings. Cyclic tool results are digested with circular
 markers. Callable tool result properties are digested as function
 markers. Ordinary concurrent tool rejection still returns when a sibling
-handler never settles.
+handler never settles. Sparse array tool results are digested with holes
+normalized to null.
 
 ## Harness 1.11.1 to 1.12.0
 

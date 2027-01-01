@@ -49,7 +49,11 @@ function canonicalize(value: unknown, visiting: WeakSet<object>): unknown {
     if (visiting.has(value)) return "[Circular]";
     visiting.add(value);
     try {
-      if (Array.isArray(value)) return value.map(item => canonicalize(item, visiting));
+      if (Array.isArray(value)) {
+        // Array.map skips holes. Normalize sparse entries to null so receipt
+        // recording cannot fail a previously successful tool call.
+        return Array.from({ length: value.length }, (_, index) => canonicalize(value[index], visiting));
+      }
       const record = value as Record<string, unknown>;
       const out: Record<string, unknown> = {};
       for (const key of Object.keys(record)) {
