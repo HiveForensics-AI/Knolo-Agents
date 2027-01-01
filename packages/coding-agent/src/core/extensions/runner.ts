@@ -1411,7 +1411,7 @@ export class ExtensionRunner {
 		return currentMessages;
 	}
 
-	async emitBeforeProviderRequest(payload: unknown, model?: Model<any>): Promise<unknown> {
+	async emitBeforeProviderRequest(payload: unknown, model?: Model<any>, cacheWarming = false): Promise<unknown> {
 		const ctx = this.createContext();
 		let currentPayload = payload;
 
@@ -1422,6 +1422,7 @@ export class ExtensionRunner {
 						type: "before_provider_request",
 						payload: currentPayload,
 						...(model ? { model } : {}),
+						...(cacheWarming ? { cacheWarming: true } : {}),
 					};
 					const handlerResult = await handler(event, ctx);
 					if (handlerResult !== undefined) {

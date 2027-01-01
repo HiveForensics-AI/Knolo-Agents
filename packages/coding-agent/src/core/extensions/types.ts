@@ -961,6 +961,11 @@ export interface BeforeProviderRequestEvent {
 	 * routed physical model, while `ctx.model` stays the session selection.
 	 */
 	model?: Model<Api>;
+	/**
+	 * True when this payload belongs to a background cache-warming refresh
+	 * rather than the active agent request.
+	 */
+	cacheWarming?: boolean;
 }
 
 /**

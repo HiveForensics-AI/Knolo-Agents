@@ -7,7 +7,7 @@ import { resolvePath } from "../utils/paths.ts";
 import { AgentSession, markRuntimeStreamFunction } from "./agent-session.ts";
 import { formatNoModelsAvailableMessage } from "./auth-guidance.ts";
 import { handleBillingResponse } from "./billing.ts";
-import { CacheWarmer } from "./cache-warmer.ts";
+import { CacheWarmer, isCacheWarmingRequest } from "./cache-warmer.ts";
 import { getClientIdentity } from "./client-identity.ts";
 import { DEFAULT_THINKING_LEVEL } from "./defaults.ts";
 import type { ExtensionRunner, LoadExtensionsResult, SessionStartEvent, ToolDefinition } from "./extensions/index.ts";
@@ -382,7 +382,7 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 	const transformProviderPayload = async (payload: unknown, model: Model<any>) => {
 		const runner = extensionRunnerRef.current;
 		if (!runner?.hasHandlers("before_provider_request")) return payload;
-		return runner.emitBeforeProviderRequest(payload, model);
+		return runner.emitBeforeProviderRequest(payload, model, isCacheWarmingRequest());
 	};
 	const handleProviderResponse: NonNullable<ModelsSimpleStreamOptions["onResponse"]> = async (response, model) => {
 		const billingWarning = handleBillingResponse(session, model, response);

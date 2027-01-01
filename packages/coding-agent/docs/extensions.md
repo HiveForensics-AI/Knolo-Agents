@@ -863,7 +863,7 @@ Runs once per provider request; retries reuse the same headers rather than re-fi
 
 #### before_provider_request
 
-Fired after the provider-specific payload is built, right before the request is sent. Handlers run in extension load order. Returning `undefined` keeps the payload unchanged. Returning any other value replaces the payload for later handlers and for the actual request. `event.model` is the model that will receive the request. Under a virtual selection that is the routed physical model, while `ctx.model` stays the session selection.
+Fired after the provider-specific payload is built, right before the request is sent. Handlers run in extension load order. Returning `undefined` keeps the payload unchanged. Returning any other value replaces the payload for later handlers and for the actual request. `event.model` is the model that will receive the request. Under a virtual selection that is the routed physical model, while `ctx.model` stays the session selection. `event.cacheWarming` is true when the payload belongs to a background cache-warming refresh rather than the active agent request.
 
 This hook can rewrite provider-level system instructions or remove them entirely. Those payload-level changes are not reflected by `ctx.getSystemPrompt()`, which reports Knolo's system prompt string rather than the final serialized provider payload.
 

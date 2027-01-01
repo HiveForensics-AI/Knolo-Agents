@@ -2,18 +2,32 @@ import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AgentTool } from "@knolo/agent-core";
-import { createAssistantMessageEventStream, fauxAssistantMessage, fauxToolCall, normalizeContext } from "@knolo/ai";
+import {
+	type Api,
+	type AssistantMessage,
+	createAssistantMessageEventStream,
+	fauxAssistantMessage,
+	fauxToolCall,
+	type Model,
+	normalizeContext,
+} from "@knolo/ai";
 import { streamSimple } from "@knolo/ai/compat";
 import { readRunLog, verifyRunLog, verifyRunTree } from "@knolo/runlog";
 import { Type } from "typebox";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { AuthStorage } from "../../src/core/auth-storage.ts";
 import type { ExtensionAPI } from "../../src/core/extensions/index.ts";
+import { DefaultResourceLoader } from "../../src/core/resource-loader.ts";
+import { createAgentSession } from "../../src/core/sdk.ts";
+import { SessionManager } from "../../src/core/session-manager.ts";
+import { SettingsManager } from "../../src/core/settings-manager.ts";
 import { builtInExtensions } from "../../src/extensions/index.ts";
 import { getActiveRunLogRecorder, setActiveRunLogRecorder } from "../../src/extensions/runlog/active.ts";
 import { withChildRunLog } from "../../src/extensions/runlog/child.ts";
 import { createRunLogRecorder } from "../../src/extensions/runlog/index.ts";
 import { RunLogRecorder } from "../../src/extensions/runlog/recorder.ts";
 import { extractRetrievalLink } from "../../src/extensions/runlog/retrieval.ts";
+import { createModelRegistry, getModelRuntime } from "../model-runtime-test-utils.ts";
 import { createHarness, type Harness } from "./harness.ts";
 
 const DIGEST = `sha256-${"ab".repeat(32)}`;
@@ -841,5 +855,122 @@ describe("Knolo Agent run-log recorder", () => {
 		const calls = (await readRunLog(latestRun(dir))).filter((entry) => entry.kind === "model.call");
 		expect(calls).toHaveLength(1);
 		expect(calls[0]?.data).toMatchObject({ provider: "faux", modelId: "large" });
+	});
+
+	it("records the agent request when a cache-warm refresh fires during the call", async () => {
+		const dir = runDir();
+		const cwd = join(dir, "project");
+		const agentDir = join(dir, "agent");
+		mkdirSync(cwd, { recursive: true });
+		mkdirSync(agentDir, { recursive: true });
+		const model: Model<Api> = {
+			id: "cache-model",
+			name: "Cache Model",
+			api: "anthropic-messages",
+			provider: "cache-provider",
+			baseUrl: "https://cache.invalid/v1",
+			reasoning: false,
+			input: ["text"],
+			cost: { input: 10, output: 50, cacheRead: 0.25, cacheWrite: 12.5 },
+			contextWindow: 128000,
+			maxTokens: 4096,
+			promptCache: { short: 300 },
+		};
+		const done = (promptTokens: number): AssistantMessage => ({
+			role: "assistant",
+			content: [{ type: "text", text: "ok" }],
+			api: model.api,
+			provider: model.provider,
+			model: model.id,
+			usage: {
+				input: 0,
+				output: 1,
+				cacheRead: promptTokens,
+				cacheWrite: 0,
+				totalTokens: promptTokens + 1,
+				cost: { input: 0, output: 0, cacheRead: 0.01, cacheWrite: 0, total: 0.01 },
+			},
+			stopReason: "stop",
+			timestamp: Date.now(),
+		});
+		let releaseFirst: () => void = () => undefined;
+		const firstHeld = new Promise<void>((resolve) => {
+			releaseFirst = resolve;
+		});
+		let resolveFirstStarted: () => void = () => undefined;
+		const firstStarted = new Promise<void>((resolve) => {
+			resolveFirstStarted = resolve;
+		});
+		let resolveRefresh: () => void = () => undefined;
+		const refreshStarted = new Promise<void>((resolve) => {
+			resolveRefresh = resolve;
+		});
+		const settingsManager = SettingsManager.inMemory({
+			cacheWarming: "streaming",
+			runLog: { enabled: true, dir },
+		});
+		const resourceLoader = new DefaultResourceLoader({
+			cwd,
+			agentDir,
+			settingsManager,
+			extensionFactories: builtInExtensions,
+		});
+		await resourceLoader.reload();
+		const authStorage = AuthStorage.create(join(agentDir, "auth.json"));
+		await authStorage.modify(model.provider, async () => ({ type: "api_key", key: "test-api-key" }));
+		const modelRegistry = await createModelRegistry(authStorage, join(agentDir, "models.json"));
+		modelRegistry.registerProvider(model.provider, {
+			api: model.api,
+			streamSimple: (_requestModel, context, options) => {
+				const stream = createAssistantMessageEventStream();
+				void (async () => {
+					const payload = {
+						model: model.id,
+						messages: context.messages,
+						...(options?.maxTokens !== undefined ? { maxTokens: options.maxTokens } : {}),
+					};
+					await options?.onPayload?.(payload, model);
+					if (options?.maxTokens === 1) {
+						resolveRefresh();
+						stream.end(done(100_000));
+						return;
+					}
+					resolveFirstStarted();
+					await firstHeld;
+					stream.end(done(100_000));
+				})();
+				return stream;
+			},
+		});
+		const sessionManager = SessionManager.inMemory(cwd);
+		sessionManager.appendMessage({ role: "user", content: "seed", timestamp: Date.now() });
+		sessionManager.appendMessage(done(100_000));
+		const { session } = await createAgentSession({
+			cwd,
+			agentDir,
+			model,
+			modelRuntime: getModelRuntime(modelRegistry),
+			settingsManager,
+			sessionManager,
+			resourceLoader,
+		});
+		vi.useFakeTimers();
+		try {
+			const pending = session.prompt("hello");
+			await firstStarted;
+			await vi.advanceTimersByTimeAsync(270_000);
+			await refreshStarted;
+			releaseFirst();
+			await pending;
+			const calls = (await readRunLog(latestRun(dir))).filter((entry) => entry.kind === "model.call");
+			expect(calls).toHaveLength(1);
+			expect(calls[0]?.data.params).not.toMatchObject({ maxTokens: 1 });
+			const secrets = readFileSync(join(latestRun(dir), "run.secrets.jsonl"), "utf8");
+			expect(secrets).not.toContain('"maxTokens":1');
+		} finally {
+			vi.useRealTimers();
+			session.dispose();
+			modelRegistry.unregisterProvider(model.provider);
+		}
 	});
 });

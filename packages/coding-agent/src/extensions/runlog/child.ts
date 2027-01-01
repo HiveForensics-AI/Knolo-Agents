@@ -1,6 +1,7 @@
 import type { AgentTool, StreamFn } from "@knolo/agent-core";
 import type { Model } from "@knolo/ai";
 import { VERSION } from "../../config.ts";
+import { isCacheWarmingRequest } from "../../core/cache-warmer.ts";
 import { getActiveRunLogRecorder, runWithRunLogRecorder } from "./active.ts";
 import { RunLogRecorder } from "./recorder.ts";
 
@@ -38,6 +39,7 @@ export async function withChildRunLog<T>(
 				...options,
 				onPayload: async (payload: unknown, payloadModel: typeof model) => {
 					const next = previousOnPayload ? await previousOnPayload(payload, payloadModel) : payload;
+					if (isCacheWarmingRequest()) return next;
 					const requestModel = payloadModel ?? model;
 					child.holdProviderRequest({
 						provider: requestModel.provider,

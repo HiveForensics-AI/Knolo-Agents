@@ -56,7 +56,7 @@ export function createRunLogRecorder(): ExtensionFactory {
 		});
 
 		knolo.on("before_provider_request", async (event, ctx) => {
-			if (!recorder) return undefined;
+			if (!recorder || event.cacheWarming) return undefined;
 			const requestModel = event.model ?? ctx.model;
 			recorder.holdProviderRequest({
 				provider: requestModel?.provider ?? "unknown",
