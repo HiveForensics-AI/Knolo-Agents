@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { getEventListeners } from "node:events";
 import test from "node:test";
 import {
   createHarness,
@@ -239,6 +240,65 @@ test("concurrent ordinary rejection returns even when a sibling never settles", 
   const fail = timed.receipt.toolReceipts.find(item => item.toolId === "fail");
   assert.equal(hang.status, "error");
   assert.equal(fail.status, "error");
+});
+
+test("successful race returns even when a losing handler never settles", async () => {
+  const started = Date.now();
+  const run = (await createHarness({
+    agent: toolAwareAgent({
+      tools: {
+        fast: async () => "done",
+        hang: async () => new Promise(() => {}),
+      },
+      invoke: async (_input, _ctx, tools) => Promise.any([
+        tools.call("fast", {}),
+        tools.call("hang", {}),
+      ]),
+    }),
+    task: { objective: "echo", successCriteria: ["done"], requiredCapabilities: ["tools"] },
+    recovery: false,
+    runId: "success-race-hang",
+  })).run();
+  const timed = await Promise.race([
+    run,
+    new Promise((_, reject) => setTimeout(() => reject(new Error("successful race hung")), 1500)),
+  ]);
+  assert.ok(Date.now() - started < 1500);
+  assert.equal(timed.result.status, "succeeded");
+  assert.equal(timed.result.output, "done");
+  assert.equal(timed.receipt.toolReceipts.length, 2);
+  const fast = timed.receipt.toolReceipts.find(item => item.toolId === "fast");
+  const hang = timed.receipt.toolReceipts.find(item => item.toolId === "hang");
+  assert.equal(fast.status, "ok");
+  assert.equal(hang.status, "error");
+});
+
+test("in-flight drain removes abort listeners after tools settle", async () => {
+  const signal = new AbortController().signal;
+  for (let i = 0; i < 12; i++) {
+    const { result } = await (await createHarness({
+      agent: toolAwareAgent({
+        tools: {
+          slow: async () => {
+            await new Promise(resolve => setTimeout(resolve, 20));
+            return "ok";
+          },
+        },
+        invoke: async (_input, _ctx, tools) => {
+          const pending = tools.call("slow", {});
+          await new Promise(resolve => setTimeout(resolve, 5));
+          void pending;
+          return "done";
+        },
+      }),
+      task: { objective: "echo", successCriteria: ["done"], requiredCapabilities: ["tools"] },
+      recovery: false,
+      runId: "abort-listener-" + i,
+      signal,
+    })).run();
+    assert.equal(result.status, "succeeded");
+  }
+  assert.equal(getEventListeners(signal, "abort").length, 0);
 });
 
 test("returned timeout results return even when the handler never settles", async () => {

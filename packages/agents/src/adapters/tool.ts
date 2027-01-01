@@ -75,33 +75,30 @@ export function toolAwareAgent<I = unknown, O = unknown>(options: ToolAwareAgent
           }
         },
       };
-      let failed = false;
       let timedOut = false;
       try {
         const value = await options.invoke(input, ctx, tools);
         const result = normalizeInvocation(value);
-        failed = result.status === "failed";
-        timedOut = failed && isTimeoutError(result.error ?? "");
+        timedOut = result.status === "failed" && isTimeoutError(result.error ?? "");
         return { ...result, toolCalls: [...(result.toolCalls ?? []), ...toolCalls] };
       } catch (error) {
-        failed = true;
         timedOut = isTimeoutError(error);
         throw error;
       } finally {
         // Wait for handlers that will settle so concurrent receipts stay paired.
         // A timeout, thrown or returned, must still return when a handler never settles.
-        // Other failures wait only for a bounded cleanup so a hung sibling cannot block recovery.
-        if (!timedOut) await drainInflight(inflight, ctx.signal, failed ? failureDrainMs(ctx) : undefined);
+        // Other completions wait only for a bounded cleanup so a hung sibling cannot block the result.
+        if (!timedOut) await drainInflight(inflight, ctx.signal, drainMs(ctx));
       }
     },
   };
 }
 
-const DEFAULT_FAILURE_DRAIN_MS = 1000;
+const DEFAULT_DRAIN_MS = 1000;
 
-function failureDrainMs(ctx: HarnessContextV1): number {
+function drainMs(ctx: HarnessContextV1): number {
   const timeoutMs = ctx.envelope.budget.timeoutMs ?? ctx.task.budget?.timeoutMs;
-  return timeoutMs !== undefined && timeoutMs > 0 ? timeoutMs : DEFAULT_FAILURE_DRAIN_MS;
+  return timeoutMs !== undefined && timeoutMs > 0 ? timeoutMs : DEFAULT_DRAIN_MS;
 }
 
 async function drainInflight(inflight: Set<Promise<unknown>>, signal?: AbortSignal, timeoutMs?: number): Promise<void> {
@@ -110,9 +107,10 @@ async function drainInflight(inflight: Set<Promise<unknown>>, signal?: AbortSign
     if (signal?.aborted) return;
     if (deadline !== undefined && Date.now() >= deadline) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    const abort = abortWait(signal);
     const waits: Promise<unknown>[] = [
       Promise.allSettled([...inflight]),
-      abortWait(signal),
+      abort.promise,
     ];
     if (deadline !== undefined) {
       waits.push(new Promise(resolve => {
@@ -122,6 +120,7 @@ async function drainInflight(inflight: Set<Promise<unknown>>, signal?: AbortSign
     try {
       await Promise.race(waits);
     } finally {
+      abort.cancel();
       if (timer !== undefined) clearTimeout(timer);
     }
   }
@@ -132,10 +131,18 @@ function isTimeoutError(error: unknown): boolean {
   return /timeout|etimedout|timed out|tool_timeout/i.test(text);
 }
 
-function abortWait(signal?: AbortSignal): Promise<void> {
-  if (!signal) return new Promise(() => {});
-  if (signal.aborted) return Promise.resolve();
-  return new Promise(resolve => {
-    signal.addEventListener("abort", () => resolve(), { once: true });
+function abortWait(signal?: AbortSignal): { promise: Promise<void>; cancel: () => void } {
+  if (!signal) return { promise: new Promise(() => {}), cancel: () => {} };
+  if (signal.aborted) return { promise: Promise.resolve(), cancel: () => {} };
+  let onAbort: (() => void) | undefined;
+  const promise = new Promise<void>(resolve => {
+    onAbort = () => resolve();
+    signal.addEventListener("abort", onAbort, { once: true });
   });
+  return {
+    promise,
+    cancel: () => {
+      if (onAbort) signal.removeEventListener("abort", onAbort);
+    },
+  };
 }
