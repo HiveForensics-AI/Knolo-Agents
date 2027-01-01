@@ -1,7 +1,7 @@
 import type { AgentTool, StreamFn } from "@knolo/agent-core";
 import type { Model } from "@knolo/ai";
 import { VERSION } from "../../config.ts";
-import { getActiveRunLogRecorder, setActiveRunLogRecorder } from "./active.ts";
+import { getActiveRunLogRecorder, runWithRunLogRecorder } from "./active.ts";
 import { RunLogRecorder } from "./recorder.ts";
 
 export async function withChildRunLog<T>(
@@ -14,6 +14,7 @@ export async function withChildRunLog<T>(
 		tools: AgentTool[];
 	},
 	run: (wrapped: { streamFn: StreamFn; tools: AgentTool[] }) => Promise<T>,
+	statusOf: (result: T) => "ok" | "error" = () => "ok",
 ): Promise<T> {
 	const parent = getActiveRunLogRecorder();
 	if (!parent?.settings.enabled || !parent.runId) {
@@ -29,37 +30,40 @@ export async function withChildRunLog<T>(
 	});
 	await child.start();
 	if (child.runId) await parent.recordChildRun(child.runId, input.agentId);
-	setActiveRunLogRecorder(child);
-	const streamFn: StreamFn = async (model, context, options) => {
-		child.holdProviderRequest({
-			provider: model.provider,
-			modelId: model.id,
-			payload: context,
-		});
+	return runWithRunLogRecorder(child, async () => {
+		const streamFn: StreamFn = async (model, context, options) => {
+			child.holdProviderRequest({
+				provider: model.provider,
+				modelId: model.id,
+				payload: context,
+			});
+			try {
+				const stream = await input.streamFn(model, context, options);
+				return stream;
+			} catch (error) {
+				await child.recordProviderError(error);
+				throw error;
+			}
+		};
+		const tools = input.tools.map((tool) => wrapChildTool(tool, child));
 		try {
-			const stream = await input.streamFn(model, context, options);
-			return stream;
+			const result = await run({ streamFn, tools });
+			const status = statusOf(result);
+			const seal = await child.complete({
+				answer: status === "ok" ? "" : "child run failed",
+				status,
+			});
+			if (child.runId && seal) await parent.recordChildResult(child.runId, seal.runRoot);
+			return result;
 		} catch (error) {
-			await child.recordProviderError(error);
+			const seal = await child.complete({
+				answer: error instanceof Error ? error.message : String(error),
+				status: "error",
+			});
+			if (child.runId && seal) await parent.recordChildResult(child.runId, seal.runRoot);
 			throw error;
 		}
-	};
-	const tools = input.tools.map((tool) => wrapChildTool(tool, child));
-	try {
-		const result = await run({ streamFn, tools });
-		const seal = await child.complete({ answer: "", status: "ok" });
-		if (child.runId && seal) await parent.recordChildResult(child.runId, seal.runRoot);
-		return result;
-	} catch (error) {
-		const seal = await child.complete({
-			answer: error instanceof Error ? error.message : String(error),
-			status: "error",
-		});
-		if (child.runId && seal) await parent.recordChildResult(child.runId, seal.runRoot);
-		throw error;
-	} finally {
-		setActiveRunLogRecorder(parent);
-	}
+	});
 }
 
 function wrapChildTool(tool: AgentTool, child: RunLogRecorder): AgentTool {

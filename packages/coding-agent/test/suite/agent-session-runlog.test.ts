@@ -404,4 +404,111 @@ describe("Knolo Agent run-log recorder", () => {
 			setActiveRunLogRecorder(undefined);
 		}
 	});
+
+	it("keeps overlapping child runs linked to the parent", async () => {
+		const dir = runDir();
+		const parent = new RunLogRecorder({
+			settings: { enabled: true, dir, strictRetrieval: true },
+			agentId: "knolo-agent",
+			agentVersion: "1.12.0",
+			cwd: dir,
+			input: { prompt: "parent" },
+		});
+		await parent.start();
+		setActiveRunLogRecorder(parent);
+		const { harness } = await recordedHarness();
+		const model = harness.getModel();
+		const childRunIds: string[] = [];
+		try {
+			await Promise.all(
+				["child-a", "child-b"].map((question) =>
+					withChildRunLog(
+						{
+							agentId: "knolo-agent-child",
+							cwd: dir,
+							question,
+							model,
+							streamFn: streamSimple,
+							tools: [],
+						},
+						async () => {
+							await new Promise((resolve) => setTimeout(resolve, 20));
+							const active = getActiveRunLogRecorder();
+							expect(active?.runId).toBeTruthy();
+							expect(active?.runId).not.toBe(parent.runId);
+							childRunIds.push(active!.runId!);
+						},
+					),
+				),
+			);
+			expect(new Set(childRunIds).size).toBe(2);
+			await parent.complete({ answer: "parent done", status: "ok" });
+			const parentDir = parent.dir!;
+			const parentEntries = await readRunLog(parentDir);
+			expect(parentEntries.filter((entry) => entry.kind === "child.started")).toHaveLength(2);
+			expect(parentEntries.filter((entry) => entry.kind === "child.completed")).toHaveLength(2);
+			const childDirs = readdirSync(dir)
+				.map((name) => join(dir, name))
+				.filter((path) => path !== parentDir && existsSync(join(path, "run.jsonl")));
+			expect(childDirs).toHaveLength(2);
+			for (const childDir of childDirs) {
+				const started = (await readRunLog(childDir))[0];
+				expect(started?.kind).toBe("run.started");
+				expect(started?.data.parentRunId).toBe(parent.runId);
+			}
+			const report = await verifyRunTree(parentDir, {
+				resolveRun: async (runId) => {
+					for (const childDir of childDirs) {
+						const entries = await readRunLog(childDir);
+						if (entries[0]?.runId === runId) return childDir;
+					}
+					return null;
+				},
+			});
+			expect(report.ok).toBe(true);
+		} finally {
+			setActiveRunLogRecorder(undefined);
+		}
+	});
+
+	it("seals a failed child outcome as an error", async () => {
+		const dir = runDir();
+		const parent = new RunLogRecorder({
+			settings: { enabled: true, dir, strictRetrieval: true },
+			agentId: "knolo-agent",
+			agentVersion: "1.12.0",
+			cwd: dir,
+			input: { prompt: "parent" },
+		});
+		await parent.start();
+		setActiveRunLogRecorder(parent);
+		const { harness } = await recordedHarness();
+		try {
+			const outcome = await withChildRunLog(
+				{
+					agentId: "knolo-agent-child",
+					cwd: dir,
+					question: "fail",
+					model: harness.getModel(),
+					streamFn: streamSimple,
+					tools: [],
+				},
+				async (): Promise<{ kind: "failed" | "reported"; reason?: "provider" }> => ({
+					kind: "failed",
+					reason: "provider",
+				}),
+				(result) => (result.kind === "reported" ? "ok" : "error"),
+			);
+			expect(outcome.kind).toBe("failed");
+			await parent.complete({ answer: "parent done", status: "ok" });
+			const childDir = readdirSync(dir)
+				.map((name) => join(dir, name))
+				.find((path) => path !== parent.dir && existsSync(join(path, "run.jsonl")));
+			expect(childDir).toBeTruthy();
+			const entries = await readRunLog(childDir!);
+			expect(entries.at(-1)?.kind).toBe("run.failed");
+		} finally {
+			setActiveRunLogRecorder(undefined);
+		}
+	});
 });

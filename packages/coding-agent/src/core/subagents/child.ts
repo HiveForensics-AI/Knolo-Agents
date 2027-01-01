@@ -169,8 +169,8 @@ export async function runManagedChild(request: ChildRunRequest): Promise<Attempt
 				},
 				runLimits: { maxModelRequests: request.assignment.maxTurns },
 			});
-			const childRecorder = getActiveRunLogRecorder();
 			const unsubscribe = agent.subscribe(async (event) => {
+				const childRecorder = getActiveRunLogRecorder();
 				if (!childRecorder || event.type !== "message_end" || event.message.role !== "assistant") return;
 				await childRecorder.recordFinishedResponse(event.message);
 			});
@@ -213,5 +213,6 @@ export async function runManagedChild(request: ChildRunRequest): Promise<Attempt
 				request.signal.removeEventListener("abort", abort);
 			}
 		},
+		(outcome) => (outcome.kind === "reported" ? "ok" : "error"),
 	);
 }
