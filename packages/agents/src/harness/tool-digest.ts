@@ -26,6 +26,10 @@ export async function digestRunToolValue(value: unknown, core?: DigestCore | nul
 }
 
 export function canonicalizeToolValue(value: unknown): unknown {
+  return canonicalize(value, new WeakSet());
+}
+
+function canonicalize(value: unknown, visiting: WeakSet<object>): unknown {
   if (value === undefined) return null;
   if (value === null || typeof value === "boolean" || typeof value === "string") return value;
   if (typeof value === "bigint") return value.toString();
@@ -37,15 +41,23 @@ export function canonicalizeToolValue(value: unknown): unknown {
     if (Number.isSafeInteger(value)) return value;
     return String(value);
   }
-  if (Array.isArray(value)) return value.map(item => canonicalizeToolValue(item));
-  if (typeof value === "object") {
-    const record = value as Record<string, unknown>;
-    const out: Record<string, unknown> = {};
-    for (const key of Object.keys(record)) {
-      if (record[key] === undefined) continue;
-      out[key] = canonicalizeToolValue(record[key]);
+  if (Array.isArray(value) || (typeof value === "object" && value !== null)) {
+    // ToolHandler may return cyclic objects. Replace back-references so
+    // receipt recording cannot fail a previously successful tool call.
+    if (visiting.has(value)) return "[Circular]";
+    visiting.add(value);
+    try {
+      if (Array.isArray(value)) return value.map(item => canonicalize(item, visiting));
+      const record = value as Record<string, unknown>;
+      const out: Record<string, unknown> = {};
+      for (const key of Object.keys(record)) {
+        if (record[key] === undefined) continue;
+        out[key] = canonicalize(record[key], visiting);
+      }
+      return out;
+    } finally {
+      visiting.delete(value);
     }
-    return out;
   }
   throw new Error(`unsupported canonical CBOR value: ${typeof value}`);
 }

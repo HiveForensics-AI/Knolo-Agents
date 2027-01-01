@@ -75,20 +75,19 @@ export function toolAwareAgent<I = unknown, O = unknown>(options: ToolAwareAgent
           }
         },
       };
-      let failed = false;
       let timedOut = false;
       try {
         const value = await options.invoke(input, ctx, tools);
         const result = normalizeInvocation(value);
+        timedOut = result.status === "failed" && isTimeoutError(result.error ?? "");
         return { ...result, toolCalls: [...(result.toolCalls ?? []), ...toolCalls] };
       } catch (error) {
-        failed = true;
         timedOut = isTimeoutError(error);
         throw error;
       } finally {
         // Wait for handlers that will settle so concurrent receipts stay paired.
-        // A timeout rejection must still return when a handler never settles.
-        if (!failed || !timedOut) await drainInflight(inflight, ctx.signal);
+        // A timeout, thrown or returned, must still return when a handler never settles.
+        if (!timedOut) await drainInflight(inflight, ctx.signal);
       }
     },
   };
