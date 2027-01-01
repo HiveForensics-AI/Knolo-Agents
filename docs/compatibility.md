@@ -10,8 +10,12 @@ versioned artifact and compatible contract.
 ## Run-log recording
 
 Knolo Agent records runs with staging `@knolo/runlog@0.1.0` from knolo-core
-`e8eefcfa` until that package is published. Harness receipts may carry
-`runLog: { runId, runRoot }`. Recording is off unless `runLog.enabled` is true.
+`e8eefcfa` until that package is published. Workspace installs prepare that
+package with `node scripts/prepare-staging-runlog.mjs`. Packed `@knolo/agent`
+artifacts omit the unpublished dependency; the bundled CLI inlines the writer.
+Harness receipts may carry `runLog: { runId, runRoot }`. Recording is off unless
+`runLog.enabled` is true. A provider setup failure that never emits a payload is
+still sealed as a failed run.
 
 ## `@knolo/agents` 0.4.0 to 0.5.0
 

@@ -1,4 +1,23 @@
-import { type RunVerifyReportV1, readRunLog, verifyRunLog } from "@knolo/runlog";
+import { loadRunLog } from "./load.ts";
+import { isKnoloRetrievalTool } from "./retrieval.ts";
+
+export type RecordedRunVerifyReport =
+	| {
+			ok: true;
+			runId: string;
+			entries: number;
+			runRoot: string;
+			redactions: number;
+			signed: boolean;
+			anchored: boolean;
+			incomplete: boolean;
+	  }
+	| {
+			ok: false;
+			seq: number | null;
+			code: string;
+			message: string;
+	  };
 
 export async function verifyRecordedRunLog(
 	dir: string,
@@ -9,7 +28,8 @@ export async function verifyRecordedRunLog(
 		packs?: string;
 		answer?: string;
 	} = {},
-): Promise<RunVerifyReportV1> {
+): Promise<RecordedRunVerifyReport> {
+	const { readRunLog, verifyRunLog } = await loadRunLog();
 	const report = await verifyRunLog(dir, {
 		requireLinkedEvidence: false,
 		skipCheckpoints: true,
@@ -28,7 +48,7 @@ export async function verifyRecordedRunLog(
 	}
 	const entries = await readRunLog(dir);
 	const retrievalTools = entries.filter(
-		(entry) => entry.kind === "tool.call" && isRetrievalName(String(entry.data.tool ?? "")),
+		(entry) => entry.kind === "tool.call" && isKnoloRetrievalTool(String(entry.data.tool ?? "")),
 	);
 	const retrievals = entries.filter((entry) => entry.kind === "retrieval");
 	if (options.strictRetrieval !== false && retrievalTools.length > retrievals.length) {
@@ -40,9 +60,4 @@ export async function verifyRecordedRunLog(
 		};
 	}
 	return report;
-}
-
-function isRetrievalName(tool: string): boolean {
-	const name = tool.toLowerCase();
-	return name.includes("knolo") || name.includes("retriev") || name === "query";
 }

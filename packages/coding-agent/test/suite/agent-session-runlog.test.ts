@@ -2,7 +2,7 @@ import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AgentTool } from "@knolo/agent-core";
-import { fauxAssistantMessage, fauxToolCall, normalizeContext } from "@knolo/ai";
+import { createAssistantMessageEventStream, fauxAssistantMessage, fauxToolCall, normalizeContext } from "@knolo/ai";
 import { streamSimple } from "@knolo/ai/compat";
 import { readRunLog, verifyRunLog, verifyRunTree } from "@knolo/runlog";
 import { Type } from "typebox";
@@ -469,6 +469,33 @@ describe("Knolo Agent run-log recorder", () => {
 		} finally {
 			setActiveRunLogRecorder(undefined);
 		}
+	});
+
+	it("seals a setup error that never produced a provider payload", async () => {
+		const { harness, dir } = await recordedHarness();
+		harness.session.agent.streamFunction = (model) => {
+			const stream = createAssistantMessageEventStream();
+			queueMicrotask(() => {
+				const error = {
+					...fauxAssistantMessage("", {
+						stopReason: "error",
+						errorMessage: "Provider is not configured: faux",
+					}),
+					api: model.api,
+					provider: model.provider,
+					model: model.id,
+				};
+				stream.push({ type: "error", reason: "error", error });
+			});
+			return stream;
+		};
+		await harness.session.prompt("hi").catch(() => undefined);
+		const logDir = latestRun(dir);
+		const entries = await readRunLog(logDir);
+		expect(entries.some((entry) => entry.kind === "model.call" && entry.data.finishReason === "error")).toBe(true);
+		expect(entries.at(-1)?.kind).toBe("run.failed");
+		const report = await verifyRunLog(logDir, { requireLinkedEvidence: false, skipCheckpoints: true });
+		expect(report.ok).toBe(true);
 	});
 
 	it("seals a failed child outcome as an error", async () => {

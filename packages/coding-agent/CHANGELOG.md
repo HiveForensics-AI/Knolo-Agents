@@ -4,7 +4,7 @@
 
 ### Added
 
-- Added an opt-in run-log recorder. Set `runLog.enabled` to record model calls, tool approvals, retrieval receipts, and the final answer with staging `@knolo/runlog`. Recording stays off by default.
+- Added an opt-in run-log recorder. Set `runLog.enabled` to record model calls, tool approvals, retrieval receipts, and the final answer with staging `@knolo/runlog`. Recording stays off by default. Packed `@knolo/agent` artifacts omit the unpublished staging dependency.
 - Added incremental managed verification: trusted check IDs, independent check and review decisions, scoped workspace indexing, and `session.getVerificationStatus()` plus RPC `get_verification_status`. Managed mode stays off by default. Incremental reuse requires `subagents.verification: "incremental"`; the default managed mode stays whole-workspace. Session files stay version 3. Reopened sessions rebind checks from current host configuration and do not execute persisted command strings.
 
 ### Changed

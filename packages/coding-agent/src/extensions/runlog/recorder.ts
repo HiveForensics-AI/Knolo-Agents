@@ -2,8 +2,8 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { canonicalCbor, digestDomain } from "@knolo/core";
 import type { RunLogWriterV1, RunSealV1 } from "@knolo/runlog";
-import { startRunLog, verifyRunLog } from "@knolo/runlog";
 import { canonicalizeRunLogValue, modelParamsFromPayload, utf8Bytes } from "./canonical.ts";
+import { loadRunLog } from "./load.ts";
 import { extractRetrievalLink, isKnoloRetrievalTool } from "./retrieval.ts";
 import type { RunLogSettings } from "./settings.ts";
 
@@ -75,6 +75,7 @@ export class RunLogRecorder {
 			}),
 		);
 		try {
+			const { startRunLog } = await loadRunLog();
 			this.#writer = await startRunLog({
 				dir,
 				agentId: this.#options.agentId,
@@ -113,6 +114,10 @@ export class RunLogRecorder {
 	async recordFinishedResponse(message: unknown): Promise<void> {
 		if (!this.#writer || !this.#stepId) return;
 		if (!this.#held) {
+			if (isPrePayloadFailure(message)) {
+				await this.#recordPrePayloadFailure(message);
+				return;
+			}
 			const error = new Error("Run log model response arrived without a held provider request.");
 			this.#latch(error);
 			throw error;
@@ -284,6 +289,7 @@ export class RunLogRecorder {
 		if (!this.#writer) {
 			return { ok: false as const, seq: null, code: "DISABLED", message: "Run log recording is disabled." };
 		}
+		const { verifyRunLog } = await loadRunLog();
 		const report = await verifyRunLog(this.#writer.dir, {
 			requireLinkedEvidence: false,
 			skipCheckpoints: true,
@@ -302,7 +308,7 @@ export class RunLogRecorder {
 
 	async #knownRetrievalSeqs(): Promise<number[]> {
 		if (!this.#writer) return [];
-		const { readRunLog } = await import("@knolo/runlog");
+		const { readRunLog } = await loadRunLog();
 		const entries = await readRunLog(this.#writer.dir);
 		return entries.filter((entry) => entry.kind === "retrieval").map((entry) => entry.seq);
 	}
@@ -320,6 +326,39 @@ export class RunLogRecorder {
 	#latch(error: unknown): void {
 		this.#failed = error instanceof Error ? error : new Error(String(error));
 	}
+
+	async #recordPrePayloadFailure(message: unknown): Promise<void> {
+		this.#attempt += 1;
+		const provider = readStringField(message, "provider") ?? "unknown";
+		const modelId = readStringField(message, "model") ?? "unknown";
+		const finishReason = readStringField(message, "stopReason") ?? "error";
+		const response = canonicalizeRunLogValue(message, this.#redactKeys);
+		const usage = readUsage(message);
+		await this.#write(() =>
+			this.#writer!.modelCall({
+				stepId: this.#stepId!,
+				provider,
+				modelId,
+				params: {},
+				prompt: utf8Bytes({ setupError: true, provider, modelId }),
+				response: utf8Bytes(response),
+				attempt: this.#attempt,
+				...(usage ? { usage } : {}),
+				finishReason,
+			}),
+		);
+	}
+}
+
+function isPrePayloadFailure(message: unknown): boolean {
+	const stopReason = readStringField(message, "stopReason");
+	return stopReason === "error" || stopReason === "aborted";
+}
+
+function readStringField(message: unknown, field: string): string | undefined {
+	if (!message || typeof message !== "object" || !(field in message)) return undefined;
+	const value = (message as Record<string, unknown>)[field];
+	return typeof value === "string" ? value : undefined;
 }
 
 function readUsage(message: unknown): { input: number; output: number } | undefined {

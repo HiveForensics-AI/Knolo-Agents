@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { getPublicWorkspacePackages } from "./release-packages.mjs";
 import { execNpmSync } from "./npm-command.mjs";
+import { stripPackedRunlogDependency } from "./strip-packed-runlog-dep.mjs";
 
 const manifestSchemaVersion = 1;
 
@@ -37,6 +38,7 @@ function packPackages(packages, tarballDirectory) {
 		}
 
 		const originalPath = join(tarballDirectory, packed.filename);
+		stripPackedRunlogDependency(originalPath);
 		const contents = readFileSync(originalPath);
 		const digest = createHash("sha512").update(contents).digest();
 		const hash = digest.toString("hex").slice(0, 12);
