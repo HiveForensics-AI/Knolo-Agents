@@ -63,6 +63,9 @@ generated/
 *.swo
 *~
 
+# Built unpublished knolo-core staging packages used by the run-log recorder.
+.knolo-staging/
+
 # Local planning artifacts (session / accepted drafts)
 # Promote decisions to docs/architecture/ ADRs when ready to commit.
 .plans/

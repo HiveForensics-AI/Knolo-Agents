@@ -88,6 +88,7 @@ export interface CreateHarnessOptions {
   readonly clock?: () => number;
   readonly runId?: string;
   readonly signal?: AbortSignal;
+  readonly runLog?: { readonly runId: string; readonly runRoot: string };
 }
 
 export interface HarnessRun {
@@ -278,6 +279,7 @@ export class HarnessSession {
       recoveryEvents: invoked.events.map(item => jsonValue(item)),
       finalStatus: evaluation.prohibitedViolations.length ? "failed" : result.status,
       output: result.output,
+      ...(this.options.runLog ? { runLog: this.options.runLog } : {}),
     };
 
     const experience = this.options.learner

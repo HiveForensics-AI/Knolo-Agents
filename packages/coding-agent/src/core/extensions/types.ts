@@ -1258,6 +1258,12 @@ interface ToolCallEventBase {
 	toolCallId: string;
 	/** Set when another tool (for example a codemode script) issued this call. */
 	parentToolCallId?: string;
+	/**
+	 * Set by the runner for last-pass recorders after every other `tool_call` handler has run.
+	 * `deny` means a handler blocked the call.
+	 */
+	approvalDecision?: "allow" | "deny";
+	approvalReason?: string;
 }
 
 export interface BashToolCallEvent extends ToolCallEventBase {
@@ -1492,7 +1498,8 @@ export type ExtensionEvent =
 	| UserBashEvent
 	| InputEvent
 	| ToolCallEvent
-	| ToolResultEvent;
+	| ToolResultEvent
+	| ToolApprovalEvent;
 
 // ============================================================================
 // Event Results
@@ -1508,6 +1515,14 @@ export type AgentBeforeSettleEventResult = BoundaryResult;
 export type BeforeProviderRequestEventResult = unknown;
 
 export type { CacheWarmingDecisionEvent, CacheWarmingDecisionEventResult } from "../cache-warmer.ts";
+
+export interface ToolApprovalEvent {
+	type: "tool_approval";
+	toolCallId: string;
+	decision: "allow" | "deny";
+	approver: string;
+	reason?: string;
+}
 
 export interface ToolCallEventResult {
 	/** Block tool execution. To modify arguments, mutate `event.input` in place instead. */
@@ -1743,6 +1758,7 @@ export interface ExtensionAPI {
 	on(event: "thinking_level_select", handler: ExtensionHandler<ThinkingLevelSelectEvent>): () => void;
 	on(event: "tool_call", handler: ExtensionHandler<ToolCallEvent, ToolCallEventResult>): () => void;
 	on(event: "tool_result", handler: ExtensionHandler<ToolResultEvent, ToolResultEventResult>): () => void;
+	on(event: "tool_approval", handler: ExtensionHandler<ToolApprovalEvent>): () => void;
 	on(event: "user_bash", handler: ExtensionHandler<UserBashEvent, UserBashEventResult>): () => void;
 	on(event: "input", handler: ExtensionHandler<InputEvent, InputEventResult>): () => void;
 
@@ -2133,6 +2149,11 @@ export type InlineExtension =
 			 * extensions use it.
 			 */
 			builtin?: boolean;
+			/**
+			 * Run this extension's handlers after every other extension. The run-log recorder uses
+			 * this so it sees arguments and payloads after later handlers mutate them.
+			 */
+			recordLast?: boolean;
 	  };
 
 // ============================================================================
@@ -2345,6 +2366,8 @@ export interface Extension {
 	hidden?: boolean;
 	/** See {@link InlineExtension}. */
 	replaceable?: boolean;
+	/** See {@link InlineExtension}. */
+	recordLast?: boolean;
 	sourceInfo: SourceInfo;
 	handlers: Map<string, HandlerFn[]>;
 	tools: Map<string, RegisteredTool>;

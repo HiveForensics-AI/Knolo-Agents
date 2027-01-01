@@ -45,6 +45,8 @@
 	"dependencies": {
 		"@knolo/agent-core": "1.12.0",
 		"@knolo/ai": "1.12.0",
+		"@knolo/core": "6.2.8",
+		"@knolo/runlog": "file:../../.knolo-staging/runlog",
 		"@knolo/codemode": "1.12.0",
 		"@knolo/mcp-client": "1.12.0",
 		"@knolo/schema": "1.12.0",

@@ -29,6 +29,7 @@ for dir in node_modules target dist .venv coverage; do
       -not -path './packages/sandbox/dist' -not -path './packages/sandbox/dist/*' \
       -not -path './packages/sandbox-krun-linux-x64/dist' -not -path './packages/sandbox-krun-linux-x64/dist/*' \
       -not -path './packages/sandbox-krun-darwin-arm64/dist' -not -path './packages/sandbox-krun-darwin-arm64/dist/*' \
+      -not -path './.knolo-staging/*' \
       -print -quit | grep -q .; then echo "generated directory present: $dir" >&2; exit 1; fi
   elif find . -type d -name "$dir" -not -path './.git/*' -print -quit | grep -q .; then
     echo "generated directory present: $dir" >&2

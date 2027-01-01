@@ -50,7 +50,7 @@ jobs:
           registry-url: 'https://registry.npmjs.org'
 
       - name: Install dependencies
-        run: corepack enable && pnpm install --frozen-lockfile
+        run: node scripts/prepare-staging-runlog.mjs && corepack enable && pnpm install --frozen-lockfile
 
       - name: Hydrate release model data
         run: |
@@ -391,7 +391,7 @@ jobs:
           sudo ln -s $(which fdfind) /usr/local/bin/fd
 
       - name: Install dependencies
-        run: corepack enable && pnpm install --frozen-lockfile
+        run: node scripts/prepare-staging-runlog.mjs && corepack enable && pnpm install --frozen-lockfile
 
       - name: Hydrate release model data
         run: |

@@ -10,6 +10,10 @@ called out explicitly and may evolve without a crates.io release.
 
 ## [Unreleased]
 
+### Added
+
+- Knolo Agent can record runs into unpublished `@knolo/runlog` from knolo-core staging `e8eefcfa`. Prepare the built package with `node scripts/prepare-staging-runlog.mjs` before install. Recording stays off unless `runLog.enabled` is set.
+
 ### Changed
 
 - Knolo Agent is invoked as `knolo-agent` and stores configuration in `.knolo-agent`, leaving Knolo Core's `knolo` command and `.knolo` directory alone. Startup migrates `~/.knolo/agent` and project Agent files out of `.knolo`.

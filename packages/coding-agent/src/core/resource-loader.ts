@@ -794,6 +794,7 @@ export class DefaultResourceLoader implements ResourceLoader {
 				);
 				extension.hidden = true;
 				extension.replaceable = builtin.replaceable === true;
+				extension.recordLast = builtin.recordLast === true;
 				result.extensions.push(extension);
 			} catch (error) {
 				result.errors.push({ path, error: error instanceof Error ? error.message : "failed to load extension" });
@@ -1193,6 +1194,7 @@ export class DefaultResourceLoader implements ResourceLoader {
 				const extension = await loadExtensionFromFactory(factory, this.cwd, this.eventBus, runtime, extensionPath);
 				extension.hidden = isNamed && input.hidden;
 				extension.replaceable = isNamed && input.replaceable === true;
+				extension.recordLast = isNamed && input.recordLast === true;
 				extensions.push(extension);
 			} catch (error) {
 				const message = error instanceof Error ? error.message : "failed to load extension";

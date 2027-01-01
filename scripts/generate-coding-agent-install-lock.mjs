@@ -13,6 +13,10 @@ const outputPackageJsonPath = join(outputDir, "package.json");
 const outputLockfilePath = join(outputDir, "package-lock.json");
 const internalPackagePrefix = "@knolo/";
 const internalPackageNames = new Set(["@knolo/chord"]);
+// Published independently of the harness lockstep. The installer still ships it.
+const independentlyVersionedPackages = new Set(["@knolo/core"]);
+// Unpublished staging packages stay out of the installer lock until they are on npm.
+const unpublishedInstallPackages = new Set(["@knolo/runlog"]);
 const installPackageName = "@knolo/agent-install";
 const allowedInstallScriptPackages = new Map([
 	["protobufjs@7.6.6", "postinstall only warns about protobufjs version scheme mismatches"],
@@ -37,6 +41,26 @@ function packageDependencies(entry) {
 		...(entry.dependencies ?? {}),
 		...(entry.optionalDependencies ?? {}),
 	};
+}
+
+function stripUnpublishedDependencies(entry) {
+	for (const field of ["dependencies", "optionalDependencies", "peerDependencies"]) {
+		if (!entry[field]) continue;
+		const next = { ...entry[field] };
+		for (const name of unpublishedInstallPackages) {
+			delete next[name];
+		}
+		if (Object.keys(next).length === 0) {
+			delete entry[field];
+		} else {
+			entry[field] = next;
+		}
+	}
+	return entry;
+}
+
+function isUnpublishedInstallPackage(name) {
+	return unpublishedInstallPackages.has(name);
 }
 
 function sortedObject(object) {
@@ -202,13 +226,16 @@ function resolveExternalDependency(lockPackages, packageName, fromLockPath) {
 function addInternalWorkspace(installLockPackages, addedPaths, queue, name, workspace) {
 	const packageJson = workspace.packageJson;
 	const outputPath = `node_modules/${name}`;
-	const entry = copyPackageJsonEntry(packageJson, { includeName: false });
+	const entry = stripUnpublishedDependencies(copyPackageJsonEntry(packageJson, { includeName: false }));
 	entry.resolved = registryTarballUrl(name, packageJson.version);
 
 	installLockPackages[outputPath] = sortedPackageEntry(entry);
 	addedPaths.add(outputPath);
 
 	for (const dependencyName of Object.keys(packageDependencies(packageJson))) {
+		if (isUnpublishedInstallPackage(dependencyName)) {
+			continue;
+		}
 		queue.push({
 			name: dependencyName,
 			sourceFrom: workspace.lockPath,
@@ -344,9 +371,14 @@ function validateGeneratedFiles(installerPackageJson, installLock, internalNames
 		if (
 			packageName !== undefined &&
 			(packageName.startsWith(internalPackagePrefix) || internalPackageNames.has(packageName)) &&
+			!independentlyVersionedPackages.has(packageName) &&
+			!unpublishedInstallPackages.has(packageName) &&
 			entry.version !== installerPackageJson.version
 		) {
 			errors.push(`${lockPath} internal package version ${entry.version} does not match ${installerPackageJson.version}`);
+		}
+		if (packageName !== undefined && unpublishedInstallPackages.has(packageName)) {
+			errors.push(`${lockPath} unpublished package ${packageName} cannot ship in the installer lock`);
 		}
 		if (entry.hasInstallScript) {
 			if (!packageName || !entry.version) {
@@ -433,6 +465,21 @@ function generateInstallLock() {
 		const item = queue.shift();
 		if (!item) {
 			break;
+		}
+
+		if (isUnpublishedInstallPackage(item.name)) {
+			// Unpublished staging packages stay out of the installer lock until they
+			// are on the npm registry. Recording loads them only when enabled.
+			continue;
+		}
+
+		const stagingLink = lockPackages[`node_modules/${item.name}`];
+		if (
+			stagingLink?.link &&
+			typeof stagingLink.resolved === "string" &&
+			stagingLink.resolved.startsWith(".knolo-staging/")
+		) {
+			continue;
 		}
 
 		const workspace = internalWorkspaces.get(item.name);

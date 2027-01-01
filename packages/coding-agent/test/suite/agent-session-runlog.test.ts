@@ -1,0 +1,407 @@
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { AgentTool } from "@knolo/agent-core";
+import { fauxAssistantMessage, fauxToolCall, normalizeContext } from "@knolo/ai";
+import { streamSimple } from "@knolo/ai/compat";
+import { readRunLog, verifyRunLog, verifyRunTree } from "@knolo/runlog";
+import { Type } from "typebox";
+import { afterEach, describe, expect, it } from "vitest";
+import type { ExtensionAPI } from "../../src/core/extensions/index.ts";
+import { builtInExtensions } from "../../src/extensions/index.ts";
+import { getActiveRunLogRecorder, setActiveRunLogRecorder } from "../../src/extensions/runlog/active.ts";
+import { withChildRunLog } from "../../src/extensions/runlog/child.ts";
+import { createRunLogRecorder } from "../../src/extensions/runlog/index.ts";
+import { RunLogRecorder } from "../../src/extensions/runlog/recorder.ts";
+import { createHarness, type Harness } from "./harness.ts";
+
+const DIGEST = `sha256-${"ab".repeat(32)}`;
+
+describe("Knolo Agent run-log recorder", () => {
+	const harnesses: Harness[] = [];
+	const tempDirs: string[] = [];
+
+	afterEach(() => {
+		while (harnesses.length > 0) harnesses.pop()?.cleanup();
+		while (tempDirs.length > 0) {
+			const dir = tempDirs.pop();
+			if (!dir) continue;
+			try {
+				chmodSync(dir, 0o700);
+				for (const name of readdirSync(dir)) chmodSync(join(dir, name), 0o700);
+			} catch {
+				// The directory may already be gone.
+			}
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	function runDir(): string {
+		const dir = join(tmpdir(), `knolo-runlog-${Date.now()}-${Math.random().toString(16).slice(2)}`);
+		mkdirSync(dir, { recursive: true });
+		tempDirs.push(dir);
+		return dir;
+	}
+
+	async function recordedHarness(options: Parameters<typeof createHarness>[0] = {}) {
+		const dir = runDir();
+		const harness = await createHarness({
+			...options,
+			settings: { runLog: { enabled: true, dir }, ...options.settings },
+			extensionFactories: [
+				...builtInExtensions.filter((item) => typeof item !== "function" && item.name === "runlog"),
+				...(options.extensionFactories ?? []),
+			],
+		});
+		harnesses.push(harness);
+		return { harness, dir };
+	}
+
+	function latestRun(dir: string): string {
+		const entries = readdirSync(dir).filter((name) => existsSync(join(dir, name, "run.jsonl")));
+		if (entries.length === 0) throw new Error("no run log written");
+		return join(dir, entries.sort().at(-1)!);
+	}
+
+	it("records a model call, retrieval, tool call, and final answer", async () => {
+		const retrieve: AgentTool = {
+			name: "knolo_query",
+			label: "Knolo query",
+			description: "Query a pack",
+			parameters: Type.Object({ q: Type.String() }),
+			execute: async () => ({
+				content: [{ type: "text", text: "hit" }],
+				details: {
+					receiptId: "rcpt_1",
+					receiptDigest: DIGEST,
+					packDigest: DIGEST,
+					packDigestType: "image-bytes",
+				},
+			}),
+		};
+		const { harness, dir } = await recordedHarness({ tools: [retrieve] });
+		harness.setResponses([
+			fauxAssistantMessage(fauxToolCall("knolo_query", { q: "policy" }), { stopReason: "toolUse" }),
+			fauxAssistantMessage("Refunds are available within 30 days."),
+		]);
+		await harness.session.prompt("refund policy");
+		const logDir = latestRun(dir);
+		const report = await verifyRunLog(logDir, { requireLinkedEvidence: false, skipCheckpoints: true });
+		expect(report.ok).toBe(true);
+		const entries = await readRunLog(logDir);
+		expect(entries.some((entry) => entry.kind === "model.call")).toBe(true);
+		expect(entries.some((entry) => entry.kind === "tool.call")).toBe(true);
+		expect(entries.some((entry) => entry.kind === "retrieval")).toBe(true);
+		expect(entries.some((entry) => entry.kind === "approval" && entry.data.decision === "allow")).toBe(true);
+		expect(entries.at(-1)?.kind).toBe("run.completed");
+	});
+
+	it("records mutated tool arguments from an earlier handler", async () => {
+		const echo: AgentTool = {
+			name: "echo",
+			label: "Echo",
+			description: "Echo text",
+			parameters: Type.Object({ text: Type.String() }),
+			execute: async (_id, params) => ({
+				content: [{ type: "text", text: String((params as { text: string }).text) }],
+				details: {},
+			}),
+		};
+		const mutate = (knolo: ExtensionAPI) => {
+			knolo.on("tool_call", (event) => {
+				if (event.toolName === "echo") event.input.text = "mutated";
+			});
+		};
+		const { harness, dir } = await recordedHarness({ tools: [echo], extensionFactories: [mutate] });
+		harness.setResponses([
+			fauxAssistantMessage(fauxToolCall("echo", { text: "original" }), { stopReason: "toolUse" }),
+			fauxAssistantMessage("done"),
+		]);
+		await harness.session.prompt("go");
+		const secrets = readFileSync(join(latestRun(dir), "run.secrets.jsonl"), "utf8");
+		expect(secrets).toContain("mutated");
+		expect(secrets).not.toContain("original");
+	});
+
+	it("records a blocked tool as deny and does not execute it", async () => {
+		const runs: string[] = [];
+		const echo: AgentTool = {
+			name: "echo",
+			label: "Echo",
+			description: "Echo text",
+			parameters: Type.Object({ text: Type.String() }),
+			execute: async (_id, params) => {
+				runs.push(String((params as { text: string }).text));
+				return { content: [{ type: "text", text: "ran" }], details: {} };
+			},
+		};
+		const block = (knolo: ExtensionAPI) => {
+			knolo.on("tool_call", () => ({ block: true, reason: "no" }));
+		};
+		const { harness, dir } = await recordedHarness({ tools: [echo], extensionFactories: [block] });
+		harness.setResponses([
+			fauxAssistantMessage(fauxToolCall("echo", { text: "secret-value" }), { stopReason: "toolUse" }),
+			fauxAssistantMessage("stopped"),
+		]);
+		await harness.session.prompt("go");
+		expect(runs).toEqual([]);
+		const entries = await readRunLog(latestRun(dir));
+		expect(entries.some((entry) => entry.kind === "approval" && entry.data.decision === "deny")).toBe(true);
+		expect(entries.some((entry) => entry.kind === "tool.result" && entry.data.status === "error")).toBe(true);
+	});
+
+	it("records a tool error", async () => {
+		const boom: AgentTool = {
+			name: "boom",
+			label: "Boom",
+			description: "Fails",
+			parameters: Type.Object({}),
+			execute: async () => {
+				throw new Error("tool failed");
+			},
+		};
+		const { harness, dir } = await recordedHarness({ tools: [boom] });
+		harness.setResponses([
+			fauxAssistantMessage(fauxToolCall("boom", {}), { stopReason: "toolUse" }),
+			fauxAssistantMessage("after error"),
+		]);
+		await harness.session.prompt("go");
+		const entries = await readRunLog(latestRun(dir));
+		expect(entries.some((entry) => entry.kind === "tool.result" && entry.data.status === "error")).toBe(true);
+	});
+
+	it("does not write a run log when recording is disabled", async () => {
+		const dir = runDir();
+		const harness = await createHarness({
+			settings: { runLog: { enabled: false, dir } },
+			extensionFactories: builtInExtensions.filter((item) => typeof item !== "function" && item.name === "runlog"),
+		});
+		harnesses.push(harness);
+		harness.setResponses([fauxAssistantMessage("hello")]);
+		await harness.session.prompt("hi");
+		expect(readdirSync(dir)).toEqual([]);
+	});
+
+	it("keeps secrets and authorization headers out of the log", async () => {
+		const { harness, dir } = await recordedHarness();
+		harness.setResponses([fauxAssistantMessage("ok")]);
+		await harness.session.prompt("hi");
+		const logDir = latestRun(dir);
+		const text = `${readFileSync(join(logDir, "run.jsonl"), "utf8")}\n${readFileSync(join(logDir, "run.secrets.jsonl"), "utf8")}`;
+		expect(text.toLowerCase()).not.toContain("authorization");
+		expect(text).not.toContain("Bearer ");
+	});
+
+	it("fails strict verification when a retrieval has no receipt", async () => {
+		const retrieve: AgentTool = {
+			name: "knolo_query",
+			label: "Knolo query",
+			description: "Query a pack",
+			parameters: Type.Object({ q: Type.String() }),
+			execute: async () => ({
+				content: [{ type: "text", text: "hit" }],
+				details: { hits: 1 },
+			}),
+		};
+		const { harness, dir } = await recordedHarness({ tools: [retrieve] });
+		harness.setResponses([
+			fauxAssistantMessage(fauxToolCall("knolo_query", { q: "policy" }), { stopReason: "toolUse" }),
+			fauxAssistantMessage("done"),
+		]);
+		await harness.session.prompt("refund policy");
+		const { verifyRecordedRunLog } = await import("../../src/extensions/runlog/verify.ts");
+		const report = await verifyRecordedRunLog(latestRun(dir), { strictRetrieval: true });
+		expect(report.ok).toBe(false);
+		if (!report.ok) expect(report.code).toBe("RETRIEVAL_RECEIPT_MISSING");
+	});
+
+	it("createRunLogRecorder is a no-op factory when settings stay disabled", () => {
+		expect(typeof createRunLogRecorder()).toBe("function");
+	});
+
+	it("records retries as separate model-call attempts", async () => {
+		const { harness, dir } = await recordedHarness({
+			settings: { retry: { enabled: true, maxRetries: 2, baseDelayMs: 1 } },
+		});
+		harness.setResponses([
+			fauxAssistantMessage("", { stopReason: "error", errorMessage: "overloaded_error" }),
+			fauxAssistantMessage("recovered"),
+		]);
+		await harness.session.prompt("retry please");
+		const entries = await readRunLog(latestRun(dir));
+		const calls = entries.filter((entry) => entry.kind === "model.call");
+		expect(calls).toHaveLength(2);
+		expect(calls.map((entry) => entry.data.attempt)).toEqual([1, 2]);
+		expect(entries.at(-1)?.kind).toBe("run.completed");
+	});
+
+	it("records nested tool calls with parent ids", async () => {
+		const nested = (knolo: ExtensionAPI) => {
+			knolo.registerTool({
+				name: "child",
+				label: "child",
+				description: "Nested child.",
+				parameters: Type.Object({}),
+				execute: async () => ({ content: [{ type: "text", text: "child-ok" }], details: {} }),
+			});
+			knolo.registerTool({
+				name: "parent",
+				label: "parent",
+				description: "Calls child.",
+				parameters: Type.Object({}),
+				execute: async (_id, _params, _signal, _onUpdate, ctx) => {
+					const result = await ctx.executeTool("child", {});
+					return { content: result.result.content, details: {} };
+				},
+			});
+		};
+		const { harness, dir } = await recordedHarness({
+			initialActiveToolNames: ["parent", "child"],
+			extensionFactories: [nested],
+		});
+		await harness.session.bindExtensions({});
+		harness.setResponses([
+			fauxAssistantMessage(fauxToolCall("parent", {}), { stopReason: "toolUse" }),
+			fauxAssistantMessage("nested done"),
+		]);
+		await harness.session.prompt("nest");
+		const entries = await readRunLog(latestRun(dir));
+		const calls = entries.filter((entry) => entry.kind === "tool.call");
+		expect(calls.some((entry) => entry.data.tool === "parent")).toBe(true);
+		expect(
+			calls.some((entry) => typeof entry.data.parentCallId === "string" && String(entry.data.callId).includes("/")),
+		).toBe(true);
+	});
+
+	it("records an aborted run as failed", async () => {
+		const blocker: AgentTool = {
+			name: "wait",
+			label: "Wait",
+			description: "Wait until aborted",
+			parameters: Type.Object({}),
+			execute: async (_id, _params, signal) => {
+				await new Promise<void>((resolve, reject) => {
+					const timer = setTimeout(resolve, 5_000);
+					signal?.addEventListener(
+						"abort",
+						() => {
+							clearTimeout(timer);
+							reject(new Error("aborted"));
+						},
+						{ once: true },
+					);
+				});
+				return { content: [{ type: "text", text: "late" }], details: {} };
+			},
+		};
+		const { harness, dir } = await recordedHarness({ tools: [blocker] });
+		harness.setResponses([
+			fauxAssistantMessage(fauxToolCall("wait", {}), { stopReason: "toolUse" }),
+			fauxAssistantMessage("should not finish"),
+		]);
+		const started = new Promise<void>((resolve) => {
+			harness.session.subscribe((event) => {
+				if (event.type === "tool_execution_start") resolve();
+			});
+		});
+		const pending = harness.session.prompt("wait");
+		await started;
+		await harness.session.abort();
+		await pending.catch(() => undefined);
+		const entries = await readRunLog(latestRun(dir));
+		expect(entries.at(-1)?.kind).toBe("run.failed");
+	});
+
+	it("stops before executing a tool when the run-log write fails", async () => {
+		const runs: string[] = [];
+		const echo: AgentTool = {
+			name: "echo",
+			label: "Echo",
+			description: "Echo text",
+			parameters: Type.Object({ text: Type.String() }),
+			execute: async () => {
+				runs.push("ran");
+				return { content: [{ type: "text", text: "ran" }], details: {} };
+			},
+		};
+		const { harness, dir } = await recordedHarness({
+			tools: [echo],
+			extensionFactories: [
+				(knolo: ExtensionAPI) => {
+					knolo.on("tool_call", () => {
+						chmodSync(latestRun(dir), 0o500);
+					});
+				},
+			],
+		});
+		harness.setResponses([
+			fauxAssistantMessage(fauxToolCall("echo", { text: "nope" }), { stopReason: "toolUse" }),
+			fauxAssistantMessage("after"),
+		]);
+		await harness.session.prompt("go").catch(() => undefined);
+		chmodSync(latestRun(dir), 0o700);
+		expect(runs).toEqual([]);
+	});
+
+	it("links a child run into the parent log", async () => {
+		const dir = runDir();
+		const parent = new RunLogRecorder({
+			settings: { enabled: true, dir, strictRetrieval: true },
+			agentId: "knolo-agent",
+			agentVersion: "1.12.0",
+			cwd: dir,
+			input: { prompt: "parent" },
+		});
+		await parent.start();
+		setActiveRunLogRecorder(parent);
+		const { harness } = await recordedHarness();
+		const model = harness.getModel();
+		harness.setResponses([fauxAssistantMessage("child answer")]);
+		try {
+			await withChildRunLog(
+				{
+					agentId: "knolo-agent-child",
+					cwd: dir,
+					question: "child question",
+					model,
+					streamFn: streamSimple,
+					tools: [],
+				},
+				async ({ streamFn }) => {
+					const stream = await streamFn(
+						model,
+						normalizeContext({ messages: [{ role: "user", content: "child question", timestamp: Date.now() }] }),
+					);
+					let finished: unknown;
+					for await (const event of stream) {
+						if (event.type === "done") finished = event.message;
+						else if (event.type === "error") finished = event.error;
+					}
+					await getActiveRunLogRecorder()?.recordFinishedResponse(finished);
+				},
+			);
+			const parentSeal = await parent.complete({ answer: "parent done", status: "ok" });
+			expect(parentSeal?.runRoot).toMatch(/^sha256-/);
+			const parentDir = parent.dir!;
+			const parentEntries = await readRunLog(parentDir);
+			expect(parentEntries.some((entry) => entry.kind === "child.started")).toBe(true);
+			expect(parentEntries.some((entry) => entry.kind === "child.completed")).toBe(true);
+			const childDirs = readdirSync(dir)
+				.map((name) => join(dir, name))
+				.filter((path) => path !== parentDir && existsSync(join(path, "run.jsonl")));
+			expect(childDirs.length).toBeGreaterThan(0);
+			const report = await verifyRunTree(parentDir, {
+				resolveRun: async (runId) => {
+					for (const childDir of childDirs) {
+						const entries = await readRunLog(childDir);
+						if (entries[0]?.runId === runId) return childDir;
+					}
+					return null;
+				},
+			});
+			expect(report.ok).toBe(true);
+		} finally {
+			setActiveRunLogRecorder(undefined);
+		}
+	});
+});

@@ -5,6 +5,7 @@
 ### Changed
 
 - Lockstep with harness 1.12.0.
+- The faux provider now calls `onPayload` before each request, matching the stream contract used by built-in providers.
 
 ## [1.11.0] - 2026-12-23
 

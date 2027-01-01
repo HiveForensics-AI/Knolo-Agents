@@ -210,7 +210,9 @@ export async function createTestExtensionsResult(
 		const factory = isObject ? input.factory : input;
 		const extensionPath = hasName ? `<inline:${input.name}>` : hasPath ? input.path : `<inline:${index + 1}>`;
 
-		extensions.push(await loadExtensionFromFactory(factory, cwd, eventBus, runtime, extensionPath));
+		const extension = await loadExtensionFromFactory(factory, cwd, eventBus, runtime, extensionPath);
+		if (isObject && "recordLast" in input && input.recordLast === true) extension.recordLast = true;
+		extensions.push(extension);
 	}
 
 	return {

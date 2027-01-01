@@ -7,6 +7,12 @@ support Rust 1.78+; the TypeScript packages support Node 22.19+ and `@knolo/core
 documented JSON contracts. The release matrix records each independently
 versioned artifact and compatible contract.
 
+## Run-log recording
+
+Knolo Agent records runs with staging `@knolo/runlog@0.1.0` from knolo-core
+`e8eefcfa` until that package is published. Harness receipts may carry
+`runLog: { runId, runRoot }`. Recording is off unless `runLog.enabled` is true.
+
 ## `@knolo/agents` 0.4.0 to 0.5.0
 
 This tree prepares `@knolo/agents` 0.5.0. The optional `@knolo/core` peer is

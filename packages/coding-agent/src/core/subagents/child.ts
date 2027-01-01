@@ -1,5 +1,7 @@
 import { Agent, type AgentTool, type StreamFn } from "@knolo/agent-core";
 import type { Model } from "@knolo/ai";
+import { getActiveRunLogRecorder } from "../../extensions/runlog/active.ts";
+import { withChildRunLog } from "../../extensions/runlog/child.ts";
 import { assembleChildPrompt } from "./context.ts";
 import type { Assignment, AttemptOutcome } from "./contracts.ts";
 import { acceptSubmission } from "./report.ts";
@@ -136,62 +138,80 @@ export async function runManagedChild(request: ChildRunRequest): Promise<Attempt
 		return { kind: "failed", reason: "protocol" };
 	}
 
-	const streamFn: StreamFn = async (model, context, options) => {
+	const baseStreamFn: StreamFn = async (model, context, options) => {
 		if (request.reserveModelRequest && !request.reserveModelRequest()) {
 			throw Object.assign(new Error("Child model budget exhausted"), { code: "budget" });
 		}
 		return request.streamFn(model, context, options);
 	};
 
-	const agent = new Agent({
-		streamFn,
-		sessionId: request.sessionId,
-		initialState: {
-			systemPrompt: assembleChildPrompt(request.assignment, {
-				snapshotPaths: listSnapshot(request.snapshot),
-				mode: request.contextMode ?? (request.history?.length ? "selected-history" : "brief"),
-				history: request.history,
-			}),
+	return withChildRunLog(
+		{
+			agentId: "knolo-agent-child",
+			cwd: process.cwd(),
+			question: request.assignment.question,
 			model: request.model,
+			streamFn: baseStreamFn,
 			tools,
 		},
-		runLimits: { maxModelRequests: request.assignment.maxTurns },
-	});
+		async ({ streamFn, tools: recordedTools }) => {
+			const agent = new Agent({
+				streamFn,
+				sessionId: request.sessionId,
+				initialState: {
+					systemPrompt: assembleChildPrompt(request.assignment, {
+						snapshotPaths: listSnapshot(request.snapshot),
+						mode: request.contextMode ?? (request.history?.length ? "selected-history" : "brief"),
+						history: request.history,
+					}),
+					model: request.model,
+					tools: recordedTools,
+				},
+				runLimits: { maxModelRequests: request.assignment.maxTurns },
+			});
+			const childRecorder = getActiveRunLogRecorder();
+			const unsubscribe = agent.subscribe(async (event) => {
+				if (!childRecorder || event.type !== "message_end" || event.message.role !== "assistant") return;
+				await childRecorder.recordFinishedResponse(event.message);
+			});
 
-	const abort = () => agent.abort();
-	request.signal.addEventListener("abort", abort, { once: true });
-	let correctionUsed = false;
-	try {
-		await agent.prompt(request.assignment.question);
-		for (;;) {
-			if (request.signal.aborted) return { kind: "cancelled" };
-			const last = lastAssistant(agent);
-			if (!last || last.role !== "assistant") return { kind: "failed", reason: "incomplete" };
-			if (last.stopReason === "length") return { kind: "failed", reason: "truncated" };
-			if (last.stopReason === "error") return { kind: "failed", reason: "provider" };
-			if (last.stopReason === "aborted") return { kind: "cancelled" };
-			request.onUsage?.(sumChildUsage(agent));
-			const names = toolNamesOf(last);
-			const acceptance = acceptSubmission(
-				request.assignment,
-				request.snapshot,
-				names.map((name) => ({ name })),
-				staged,
-				correctionUsed,
-			);
-			if (acceptance.ok) return { kind: "reported", report: acceptance.report };
-			if (!acceptance.correctionAllowed || correctionUsed) return { kind: "failed", reason: "protocol" };
-			correctionUsed = true;
-			staged = undefined;
-			await agent.prompt(`Correct the report: ${acceptance.error}`);
-		}
-	} catch (error) {
-		if (request.signal.aborted) return { kind: "cancelled" };
-		if (error instanceof Error && "code" in error && error.code === "budget") {
-			return { kind: "failed", reason: "budget" };
-		}
-		return { kind: "failed", reason: "provider" };
-	} finally {
-		request.signal.removeEventListener("abort", abort);
-	}
+			const abort = () => agent.abort();
+			request.signal.addEventListener("abort", abort, { once: true });
+			let correctionUsed = false;
+			try {
+				await agent.prompt(request.assignment.question);
+				for (;;) {
+					if (request.signal.aborted) return { kind: "cancelled" };
+					const last = lastAssistant(agent);
+					if (!last || last.role !== "assistant") return { kind: "failed", reason: "incomplete" };
+					if (last.stopReason === "length") return { kind: "failed", reason: "truncated" };
+					if (last.stopReason === "error") return { kind: "failed", reason: "provider" };
+					if (last.stopReason === "aborted") return { kind: "cancelled" };
+					request.onUsage?.(sumChildUsage(agent));
+					const names = toolNamesOf(last);
+					const acceptance = acceptSubmission(
+						request.assignment,
+						request.snapshot,
+						names.map((name) => ({ name })),
+						staged,
+						correctionUsed,
+					);
+					if (acceptance.ok) return { kind: "reported", report: acceptance.report };
+					if (!acceptance.correctionAllowed || correctionUsed) return { kind: "failed", reason: "protocol" };
+					correctionUsed = true;
+					staged = undefined;
+					await agent.prompt(`Correct the report: ${acceptance.error}`);
+				}
+			} catch (error) {
+				if (request.signal.aborted) return { kind: "cancelled" };
+				if (error instanceof Error && "code" in error && error.code === "budget") {
+					return { kind: "failed", reason: "budget" };
+				}
+				return { kind: "failed", reason: "provider" };
+			} finally {
+				unsubscribe();
+				request.signal.removeEventListener("abort", abort);
+			}
+		},
+	);
 }
