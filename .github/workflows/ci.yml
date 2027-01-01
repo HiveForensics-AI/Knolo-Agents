@@ -58,6 +58,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { fetch-depth: 0 }
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with: { node-version: 26.15.1, package-manager-cache: false }
       - run: sudo apt-get update && sudo apt-get install -y fd-find ripgrep && sudo ln -sf "$(which fdfind)" /usr/local/bin/fd
@@ -68,6 +69,35 @@ jobs:
           # Harness checks type against generated model ids. Hydrate the published
           # catalog so a live models.dev drop cannot fail CI for ids the tests still use.
           # Catalog assets live on the publishing repository, including for fork CI.
+          # Catalog source changes must hydrate from the checkout so tests see the
+          # pull request's provider metadata before that catalog is published.
+          catalog_paths=(
+            packages/ai/catalog
+            packages/ai/src/models.generated.ts
+            'packages/ai/src/providers/*.models.ts'
+            packages/ai/scripts/model-data.ts
+            packages/ai/scripts/hydrate-model-catalog.ts
+            packages/ai/scripts/check-model-data.ts
+          )
+          base=""
+          if [[ "${GITHUB_EVENT_NAME}" == "pull_request" ]]; then
+            base="${PR_BASE_SHA}"
+          elif [[ -n "${PUSH_BEFORE}" && "${PUSH_BEFORE}" != "0000000000000000000000000000000000000000" ]]; then
+            base="${PUSH_BEFORE}"
+          fi
+          catalog_changed=0
+          if [[ -n "${base}" ]] && git cat-file -e "${base}^{commit}"; then
+            if ! git diff --quiet "${base}" HEAD -- "${catalog_paths[@]}"; then
+              catalog_changed=1
+            fi
+          fi
+          if [[ "${catalog_changed}" == "1" ]]; then
+            echo "Catalog sources changed against ${base}"
+            echo "Hydrating harness model data from the checkout"
+            pnpm run hydrate:model-data
+            node packages/ai/scripts/check-model-data.ts
+            exit 0
+          fi
           catalog_repo="HiveForensics-AI/Knolo-Agents"
           catalog_file="$(mktemp)"
           index_file="$(mktemp)"
@@ -109,6 +139,9 @@ jobs:
             echo "Hydrated harness model data from ${revision}"
           fi
           node packages/ai/scripts/check-model-data.ts
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
       - run: pnpm --filter @knolo/ai build:offline && pnpm --filter @knolo/agent-core build && pnpm --filter @knolo/agent build
       - run: pnpm --filter @knolo/spawn check && pnpm --filter @knolo/spawn test
       - run: node packages/coding-agent/dist/bundle/cli.js --help
