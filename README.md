@@ -38,7 +38,7 @@ workspace.
 | `@knolo/ai` | Model providers for the harness and Knolo Agent | npm (`1.11.1`); this tree `1.12.0` |
 | `@knolo/roam` | Knolo Roam server, command `knolo-roam` | npm (`1.11.1`); this tree `1.12.0` |
 | `@knolo/spawn` | Spawn envelope, receipt, and pack types | npm (`0.1.0`) |
-| `@knolo/agents` | Spawn TypeScript builders, engines, ICP client | npm (`0.4.0`) |
+| `@knolo/agents` | Spawn TypeScript builders, engines, ICP client | npm (`0.4.0`); this tree prepares `0.5.0` |
 | `knolo-agent-core` | Spawn portable contracts and validation | crates.io (`0.3.0`) |
 | `knolo-agent` | Native scheduler, policy, packs, host effects | crates.io (`0.3.0`) |
 | `knolo-agent-wasm` | Browser/JSON WASM protocol adapter | workspace-only |
@@ -118,8 +118,8 @@ Bump the lockstep harness packages together: `@knolo/ai`, `@knolo/agent-core`,
 `@knolo/agent`, and the other 1.11.1 libraries they already use. Managed
 sessions gain `getVerificationStatus()` and RPC `get_verification_status`.
 Existing single-agent programs keep the previous completion path. Session files
-stay version 3. `@knolo/agents` stays `0.4.0`, `@knolo/spawn` stays `0.1.0`,
-and the crates stay `0.3.0`.
+stay version 3. This tree prepares `@knolo/agents` `0.5.0`; npm still serves
+`0.4.0`. `@knolo/spawn` stays `0.1.0`, and the crates stay `0.3.0`.
 
 Until 1.12.0 is on npm, keep installing the current 1.11.1 packages. See
 [packages/coding-agent/docs/sdk.md](packages/coding-agent/docs/sdk.md) and
@@ -616,7 +616,7 @@ provide:
 
 This repository only defines **narrow injection interfaces**. It does not
 contain core source, storage, credentials, or release process. Consumers install
-a compatible `@knolo/core` (`^5.5.0` peer on the TypeScript package) themselves.
+a compatible `@knolo/core` (`^6.2.8` peer on the TypeScript package) themselves.
 
 See [docs/core-boundary.md](docs/core-boundary.md).
 
@@ -955,7 +955,7 @@ Report vulnerabilities per [SECURITY.md](SECURITY.md). Broader notes:
 - Version 1 readers reject unknown major versions.
 - Resume/replay require **exact** artifact hashes.
 - Rust: **1.78+**
-- TypeScript: **Node 22.19+**, optional `@knolo/core` **^5.5.0**
+- TypeScript: **Node 22.19+**, optional `@knolo/core` **^6.2.8**
 - Knolo Roam: **Node 26.15.1+**
 - TypeScript and WASM exchange only documented JSON contracts
 - Existing 1.10.0 harness programs upgrade by bumping the lockstep packages
@@ -994,8 +994,9 @@ See [docs/compatibility.md](docs/compatibility.md).
 ## Status and limitations
 
 This tree is `@knolo/agent` and `@knolo/agent-core` **1.12.0**. npm
-currently serves **1.11.1**. Spawn stays `@knolo/agents` **0.4.0** and crates
-`knolo-agent` / `knolo-agent-core` **0.3.0**. APIs may evolve before 1.0.
+currently serves **1.11.1**. This tree prepares `@knolo/agents` **0.5.0**; npm
+still serves **0.4.0**. Crates `knolo-agent` / `knolo-agent-core` stay **0.3.0**.
+APIs may evolve before 1.0.
 
 **Solid today**
 

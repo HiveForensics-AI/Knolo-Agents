@@ -40,7 +40,7 @@ test("Grok Build, Grok, and OpenClaw examples consume the same Task / Context / 
   }
   assert.equal(grokBuild.result.toolCalls.includes("knolo.retrieve"), true);
   assert.equal(grok.result.toolCalls.includes("knolo.retrieve"), true);
-  assert.equal(grokBuild.receipt.toolReceipts.includes("knolo.retrieve"), true);
+  assert.equal(grokBuild.receipt.toolReceipts.some(item => item.toolId === "knolo.retrieve"), true);
   assert.equal(grokBuild.receipt.agentDescriptorHash.startsWith("agent:"), true);
   assert.deepEqual(OPENCLAW_PLUGIN_API.hooks, ["before_prompt_build", "before_tool_call", "agent_end"]);
   assert.deepEqual((openclaw.result.events ?? []).map(item => item.hook), ["before_prompt_build", "agent_end"]);

@@ -1,7 +1,7 @@
 # The `@knolo/core` boundary
 
 Knolo Agents depends on, but is separate from, `@knolo/core`. The optional peer
-is `@knolo/core` `^5.5.0`. That peer may provide Cortex query/context, ClaimGraph
+is `@knolo/core` `^6.2.8`. That peer may provide Cortex query/context, ClaimGraph
 read/commit, Knowledge Image mount/query, and VQF-1 reconstruction. Agents accept
 those capabilities through narrow interfaces and read compressed images only by
 calling Core `mount` / `verify`; this repository does not encode VQF. It does not

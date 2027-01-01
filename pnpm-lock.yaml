@@ -289,8 +289,8 @@ importers:
   packages/agents:
     devDependencies:
       '@knolo/core':
-        specifier: ^5.5.0
-        version: 5.5.0
+        specifier: ^6.2.8
+        version: 6.2.8
       typescript:
         specifier: ^5.6.3
         version: 5.9.3
@@ -1443,8 +1443,8 @@ packages:
   '@jridgewell/trace-mapping@0.3.9':
     resolution: {integrity: sha512-3Belt6tdc8bPgAtbcmdtNJlirVoTmEb5e2gC94PnkwEW9jI6CAHUeoG85tjWP5WquqfavoMtMwiG4P926ZKKuQ==}
 
-  '@knolo/core@5.5.0':
-    resolution: {integrity: sha512-9Ee4ov0AxR0rynrpnEfHhs08BZuzkotXSOa3UAT4dn4QXzIIB30o+mgvDVbyc0bu3dwulXHPea73/Kys4Sfk8g==}
+  '@knolo/core@6.2.8':
+    resolution: {integrity: sha512-iY2pAl4AMYSP0Cqw9qjB0KQsx89S44PPWK/YjRUPOQlSgIQgnI5sO80BbPbZeHOvUKdkDqoj6pcLBJ8iIMRhHA==}
 
   '@lezer/common@1.5.7':
     resolution: {integrity: sha512-3+3PN+M/3xSjrlQz8/wBPOl+JYGJ+G37ZszHfnhphFwj41qPUPxsz4WEic3ZyVpL23rX1qefaGqz0lA7jGUqwg==}
@@ -3904,7 +3904,7 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@knolo/core@5.5.0': {}
+  '@knolo/core@6.2.8': {}
 
   '@lezer/common@1.5.7': {}
 

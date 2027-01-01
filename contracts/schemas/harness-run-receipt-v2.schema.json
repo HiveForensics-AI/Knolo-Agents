@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://knolo.dev/schemas/harness-run-receipt-v2.schema.json",
+  "title": "HarnessRunReceiptV2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "runId",
+    "agentDescriptorHash",
+    "taskRoot",
+    "inputRoot",
+    "knowledgeStateRoots",
+    "harnessDependencyRoot",
+    "authorityRoot",
+    "skillSelectionReceipt",
+    "evidenceReceipts",
+    "toolReceipts",
+    "evaluationReceipt",
+    "recoveryEvents",
+    "finalStatus",
+    "output"
+  ],
+  "properties": {
+    "version": { "const": 2 },
+    "runId": { "type": "string" },
+    "agentDescriptorHash": { "type": "string" },
+    "taskRoot": { "type": "string" },
+    "inputRoot": { "type": "string" },
+    "knowledgeStateRoots": { "type": "array", "items": { "type": "string" } },
+    "harnessDependencyRoot": { "type": "string" },
+    "authorityRoot": { "type": "string" },
+    "skillSelectionReceipt": { "type": ["string", "null"] },
+    "evidenceReceipts": { "type": "array", "items": { "type": "string" } },
+    "toolReceipts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "callId",
+          "toolId",
+          "sequence",
+          "inputDigest",
+          "outputDigest",
+          "status",
+          "digestAlgorithm",
+          "digestDomain"
+        ],
+        "properties": {
+          "callId": { "type": "string" },
+          "toolId": { "type": "string" },
+          "sequence": { "type": "integer", "minimum": 1 },
+          "inputDigest": { "type": "string", "pattern": "^sha256-[0-9a-f]{64}$" },
+          "outputDigest": { "type": ["string", "null"], "pattern": "^sha256-[0-9a-f]{64}$" },
+          "status": { "enum": ["ok", "error", "blocked"] },
+          "digestAlgorithm": { "const": "knolo-digest-domain-v1" },
+          "digestDomain": { "const": "run-tool-value" }
+        }
+      }
+    },
+    "evaluationReceipt": {
+      "type": "object",
+      "required": ["status", "successCriteriaMatched", "prohibitedViolations"],
+      "properties": {
+        "status": { "enum": ["succeeded", "partial", "failed", "suspended"] },
+        "successCriteriaMatched": { "type": "array", "items": { "type": "string" } },
+        "prohibitedViolations": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "recoveryEvents": { "type": "array" },
+    "finalStatus": { "enum": ["succeeded", "partial", "failed", "suspended"] },
+    "output": true,
+    "runLog": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["runId", "runRoot"],
+      "properties": {
+        "runId": { "type": "string" },
+        "runRoot": { "type": "string" }
+      }
+    }
+  }
+}

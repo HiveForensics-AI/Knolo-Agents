@@ -3,9 +3,27 @@
 Contracts are versioned independently from packages. Version 1 readers reject
 unknown major versions and resume/replay require exact artifact hashes. Rust crates
 support Rust 1.78+; the TypeScript packages support Node 22.19+ and `@knolo/core`
-`^5.5.0`. Knolo Roam needs Node 26.15.1+. TypeScript and WASM exchange only
+`^6.2.8`. Knolo Roam needs Node 26.15.1+. TypeScript and WASM exchange only
 documented JSON contracts. The release matrix records each independently
 versioned artifact and compatible contract.
+
+## `@knolo/agents` 0.4.0 to 0.5.0
+
+This tree prepares `@knolo/agents` 0.5.0. The optional `@knolo/core` peer is
+`^6.2.8`. New harness runs emit `HarnessRunReceiptV2` with structured tool
+receipts. Existing `HarnessRunReceiptV1` receipts and Spawn JSON roots stay
+readable. Recovery keeps tool receipts from every attempt, with sequence
+numbers across the run. Concurrent tool rejection waits for in-flight
+handlers before those receipts are closed. Bigint tool results are digested
+as decimal strings. Tool timeouts still return when a handler never
+settles, including returned timeout results. Non-finite tool results are
+digested as strings. Cyclic tool results are digested with circular
+markers. Callable tool result properties are digested as function
+markers. Ordinary concurrent tool rejection still returns when a sibling
+handler never settles. Sparse array tool results are digested with holes
+normalized to null. Successful race-based invocations still return when a
+losing handler never settles. In-flight drain removes abort listeners
+after tools settle.
 
 ## Harness 1.11.1 to 1.12.0
 
@@ -15,7 +33,8 @@ npm currently serves the harness lockstep set at 1.11.1. This tree is
 Managed verification rebinds trusted checks on reopen and does not execute
 persisted command strings. Incremental reuse stays behind
 `subagents.verification: "incremental"`. Session files stay version 3. Spawn
-and crates stay unchanged.
+and crates stay unchanged. The `moonshotai` default is `kimi-k3.1-pro`
+because the published catalog no longer lists international Kimi K2 models.
 
 ## Harness 1.11.0 to 1.11.1
 

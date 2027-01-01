@@ -1,6 +1,6 @@
-/** Optional `@knolo/core` ^5.5.0 loader. Harness code fails closed when Core is absent. */
+/** Optional `@knolo/core` ^6.2.8 loader. Harness code fails closed when Core is absent. */
 
-export const CORE_V5_PEER = "^5.5.0";
+export const CORE_V5_PEER = "^6.2.8";
 export const CORE_ABSENT_MESSAGE = `Core V5 is required for this adapter; install @knolo/core@${CORE_V5_PEER}`;
 
 /** Structural subset of `@knolo/core` used by Agents adapters. */
@@ -25,10 +25,15 @@ export interface CoreV5Module {
   readonly failKnowledgeRunV1: (...args: never[]) => unknown;
   readonly canonicalCbor: (...args: never[]) => unknown;
   readonly digestBytes: (...args: never[]) => unknown;
+  readonly digestDomain: (...args: never[]) => unknown;
   readonly queryWithReceipt: (...args: never[]) => unknown;
   readonly verifyReceipt: (...args: never[]) => unknown;
   readonly verifyKnowledgeAuthorityEnvelopeV5: (...args: never[]) => unknown;
   readonly inspectKnowledgeRuntimeV5: (...args: never[]) => unknown;
+  /** Present on knolo-core staging; absent from published Core 6.2.8. */
+  readonly knowledgeRunToolValueDigestV1?: (...args: never[]) => unknown;
+  readonly recordKnowledgeRunToolCallV1?: (...args: never[]) => unknown;
+  readonly recordKnowledgeRunToolResultV1?: (...args: never[]) => unknown;
 }
 
 export function requireCoreV5<T>(core: T | null | undefined, message = CORE_ABSENT_MESSAGE): T {
@@ -42,4 +47,10 @@ export async function loadCoreV5(): Promise<CoreV5Module> {
   } catch {
     throw new Error(CORE_ABSENT_MESSAGE);
   }
+}
+
+export function coreHasKnowledgeRunToolRecording(core: CoreV5Module): boolean {
+  return typeof core.knowledgeRunToolValueDigestV1 === "function"
+    && typeof core.recordKnowledgeRunToolCallV1 === "function"
+    && typeof core.recordKnowledgeRunToolResultV1 === "function";
 }

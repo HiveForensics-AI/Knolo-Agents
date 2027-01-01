@@ -1,0 +1,39 @@
+{
+  "version": 2,
+  "runId": "dummy-run",
+  "agentDescriptorHash": "agent:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "taskRoot": "task:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "inputRoot": "input:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "knowledgeStateRoots": [],
+  "harnessDependencyRoot": "knolo.harness.dependencies.v1:cfa7929fb4638643fa0139cecb485d6f05c24b04a74b2787eeb5ddcebe39d2c9",
+  "authorityRoot": "authority:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+  "skillSelectionReceipt": null,
+  "evidenceReceipts": ["context:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"],
+  "toolReceipts": [
+    {
+      "callId": "dummy-run:search_ledger:1",
+      "toolId": "search_ledger",
+      "sequence": 1,
+      "inputDigest": "sha256-7c8eb8be35d08cd61fdc4d1b4f63805806e88417ddd59f105ed338f0bf93ac6a",
+      "outputDigest": "sha256-b03214e0e7154686ab8e722b4b4bba6d6afe84d402f3c1513e6c39100202d2e3",
+      "status": "ok",
+      "digestAlgorithm": "knolo-digest-domain-v1",
+      "digestDomain": "run-tool-value"
+    }
+  ],
+  "evaluationReceipt": {
+    "status": "succeeded",
+    "successCriteriaMatched": ["identify suspicious transactions"],
+    "prohibitedViolations": [],
+    "passed": true,
+    "checks": [
+      { "phase": "contract", "id": "task-contract", "passed": true },
+      { "phase": "artifact", "id": "dependency-root", "passed": true },
+      { "phase": "task", "id": "success-criteria", "passed": true }
+    ],
+    "judge": null
+  },
+  "recoveryEvents": [],
+  "finalStatus": "succeeded",
+  "output": "identify suspicious transactions"
+}
