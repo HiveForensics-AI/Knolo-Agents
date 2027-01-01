@@ -56,9 +56,9 @@ jobs:
         run: |
           set -euo pipefail
 
-          # Release binaries and checks must use the catalog published for this
-          # commit. Live models.dev can drop ids the tagged tests still require.
-          release_commit="$(git rev-parse HEAD)"
+          # Release binaries and checks must use a published catalog revision.
+          # Live models.dev can drop ids the tagged tests still require, and the
+          # rolling catalog index keeps only the latest publication.
           catalog_file="$(mktemp)"
           index_file="$(mktemp)"
           trap 'rm -f "${catalog_file}" "${index_file}"' EXIT
@@ -70,15 +70,12 @@ jobs:
           else
             curl -fsSL "https://github.com/${GITHUB_REPOSITORY}/releases/download/model-catalog/index.json" -o "${index_file}"
             revision="$(
-              RELEASE_COMMIT="${release_commit}" INDEX_FILE="${index_file}" node --input-type=module -e '
+              INDEX_FILE="${index_file}" node --input-type=module -e '
                 import { readFileSync } from "node:fs";
                 const index = JSON.parse(readFileSync(process.env.INDEX_FILE, "utf8"));
-                const commit = process.env.RELEASE_COMMIT;
-                const catalogs = Array.isArray(index.catalogs) ? index.catalogs : [];
-                const match = catalogs.find((entry) => entry && entry.sourceCommit === commit);
-                const revision = typeof match?.revision === "string" ? match.revision : "";
+                const revision = typeof index.defaultRevision === "string" ? index.defaultRevision : "";
                 if (!/^sha256-[0-9a-f]{64}$/.test(revision)) {
-                  throw new Error(`No published model catalog for release commit ${commit}`);
+                  throw new Error("Published model catalog index is missing a default revision");
                 }
                 process.stdout.write(revision);
               '
@@ -403,7 +400,7 @@ jobs:
           # publish-npm checks out the tag, whose `npm run build` regenerates
           # model data from live APIs. Hydrate the published catalog and build
           # offline so a later models.dev change cannot fail the tagged tests.
-          release_commit="$(git rev-parse HEAD)"
+          # The rolling catalog index keeps only the latest publication.
           catalog_file="$(mktemp)"
           index_file="$(mktemp)"
           trap 'rm -f "${catalog_file}" "${index_file}"' EXIT
@@ -415,15 +412,12 @@ jobs:
           else
             curl -fsSL "https://github.com/${GITHUB_REPOSITORY}/releases/download/model-catalog/index.json" -o "${index_file}"
             revision="$(
-              RELEASE_COMMIT="${release_commit}" INDEX_FILE="${index_file}" node --input-type=module -e '
+              INDEX_FILE="${index_file}" node --input-type=module -e '
                 import { readFileSync } from "node:fs";
                 const index = JSON.parse(readFileSync(process.env.INDEX_FILE, "utf8"));
-                const commit = process.env.RELEASE_COMMIT;
-                const catalogs = Array.isArray(index.catalogs) ? index.catalogs : [];
-                const match = catalogs.find((entry) => entry && entry.sourceCommit === commit);
-                const revision = typeof match?.revision === "string" ? match.revision : "";
+                const revision = typeof index.defaultRevision === "string" ? index.defaultRevision : "";
                 if (!/^sha256-[0-9a-f]{64}$/.test(revision)) {
-                  throw new Error(`No published model catalog for release commit ${commit}`);
+                  throw new Error("Published model catalog index is missing a default revision");
                 }
                 process.stdout.write(revision);
               '

@@ -63,7 +63,34 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y fd-find ripgrep && sudo ln -sf "$(which fdfind)" /usr/local/bin/fd
       - run: corepack enable && pnpm install --frozen-lockfile
       - run: pnpm --filter @knolo/schema build && pnpm --filter @knolo/telemetry build && pnpm --filter @knolo/chord build && pnpm --filter @knolo/tui build && pnpm --filter @knolo/codemode build && pnpm --filter @knolo/mcp-client build
-      - run: pnpm run hydrate:model-data
+      - run: |
+          set -euo pipefail
+          # Harness checks type against generated model ids. Hydrate the published
+          # catalog so a live models.dev drop cannot fail CI for ids the tests still use.
+          catalog_file="$(mktemp)"
+          index_file="$(mktemp)"
+          trap 'rm -f "${catalog_file}" "${index_file}"' EXIT
+          curl -fsSL "https://github.com/${GITHUB_REPOSITORY}/releases/download/model-catalog/index.json" -o "${index_file}"
+          revision="$(
+            INDEX_FILE="${index_file}" node --input-type=module -e '
+              import { readFileSync } from "node:fs";
+              const index = JSON.parse(readFileSync(process.env.INDEX_FILE, "utf8"));
+              const revision = typeof index.defaultRevision === "string" ? index.defaultRevision : "";
+              if (!/^sha256-[0-9a-f]{64}$/.test(revision)) {
+                throw new Error("Published model catalog index is missing a default revision");
+              }
+              process.stdout.write(revision);
+            '
+          )"
+          curl -fsSL "https://github.com/${GITHUB_REPOSITORY}/releases/download/model-catalog/${revision}.json" -o "${catalog_file}"
+          actual="sha256-$(sha256sum "${catalog_file}" | awk '{print $1}')"
+          if [[ "${actual}" != "${revision}" ]]; then
+            echo "Downloaded catalog ${actual} does not match ${revision}" >&2
+            exit 1
+          fi
+          node packages/ai/scripts/hydrate-model-catalog.ts "${catalog_file}"
+          node packages/ai/scripts/check-model-data.ts
+          echo "Hydrated harness model data from ${revision}"
       - run: pnpm --filter @knolo/ai build:offline && pnpm --filter @knolo/agent-core build && pnpm --filter @knolo/agent build
       - run: pnpm --filter @knolo/spawn check && pnpm --filter @knolo/spawn test
       - run: node packages/coding-agent/dist/bundle/cli.js --help
