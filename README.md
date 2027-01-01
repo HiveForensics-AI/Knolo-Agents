@@ -1026,7 +1026,8 @@ Details: [FUTURE.md](FUTURE.md).
 ## License
 
 Knolo-owned crates, packages, apps, and documentation are Apache License 2.0.
-See [LICENSE](LICENSE).
+See [LICENSE](LICENSE) and [NOTICE](NOTICE). Contributions are accepted under
+the [Contributor License Agreement](CLA.md).
 
 `@knolo/fonts` ships font files under the SIL Open Font License 1.1. See
 [packages/fonts/LICENSE](packages/fonts/LICENSE).

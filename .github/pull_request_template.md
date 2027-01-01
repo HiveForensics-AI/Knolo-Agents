@@ -1,3 +1,5 @@
+**By submitting this pull request, I agree to the [Contributor License Agreement](https://github.com/HiveForensics-AI/Knolo-Agents/blob/main/CLA.md).**
+
 ## Summary
 
 ## Validation

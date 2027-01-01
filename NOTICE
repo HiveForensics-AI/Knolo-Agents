@@ -1,0 +1,90 @@
+Knolo Agents
+Copyright (c) 2025-2027 Sam Paniagua and Knolo contributors
+
+This product is licensed under the Apache License, Version 2.0. See LICENSE.
+
+This NOTICE file is for attribution. It does not modify the License.
+
+Third-party software
+--------------------
+
+This product includes or is distributed with the following third-party
+software. Full licence texts and package-level notices remain in the paths
+named below.
+
+Ghostty / libghostty-vt
+  MIT License
+  Copyright (c) 2024 Mitchell Hashimoto, Ghostty contributors
+  apps/roam/plugins/terminals/vendor/ghostty/LICENSE
+  apps/p2/plugins/terminals/vendor/ghostty/LICENSE
+
+JSON Schema Test Suite
+  MIT License
+  Copyright (c) 2012 Julian Berman
+  packages/schema/test/fixtures/json-schema-test-suite/LICENSE
+
+TypeBox format checks
+  MIT License
+  Copyright (c) 2017-2026 Haydn Paterson
+  packages/schema/THIRD_PARTY_NOTICES/typebox-LICENSE
+
+Model Context Protocol TypeScript SDK (OAuth adaptation)
+  MIT License
+  Copyright (c) 2024 Anthropic, PBC
+  packages/mcp/THIRD_PARTY_NOTICES/modelcontextprotocol-typescript-sdk.txt
+
+vercel-labs/ui (derived editor and trigger-menu matching)
+  Apache License, Version 2.0
+  Copyright 2026 Vercel, Inc.
+  packages/ui/THIRD-PARTY-NOTICES
+
+Marked
+  MIT License
+  Copyright (c) 2018-2026 MarkedJS
+  Copyright (c) 2011-2018 Christopher Jeffrey
+  packages/coding-agent/src/core/export-html/vendor/marked.min.js
+
+marked-cjk-friendly
+  MIT License
+  Copyright (c) 2024 Tatsunori Uchino, and authors and contributors of
+  original packages
+  packages/coding-agent/src/core/export-html/vendor/marked-cjk-friendly.min.js
+
+Highlight.js
+  BSD 3-Clause License
+  Copyright (c) 2006-2023 Highlight.js contributors
+  packages/coding-agent/src/core/export-html/vendor/highlight.min.js
+
+Node.js VFS (vendored from nodejs/node pull request 61478)
+  MIT License
+  Copyright Node.js contributors
+  packages/sandbox/dist/src/vfs/node/vendored-node-vfs/
+
+Microsoft Windows Console ConPTY
+  MIT License
+  Copyright (c) Microsoft Corporation
+  packages/env/THIRD_PARTY_NOTICES.md
+
+libkrun (sandbox runner libraries)
+  Apache License, Version 2.0
+  packages/sandbox-krun-linux-x64/
+  packages/sandbox-krun-darwin-arm64/
+
+Fonts
+  SIL Open Font License, Version 1.1
+  Niphra Sans is a Modified Version of Atkinson Hyperlegible Next.
+    Copyright 2020-2024 The Atkinson Hyperlegible Next Project Authors
+  Niphra Serif Arabic and Niphra Sans Arabic are Modified Versions of
+    Noto Naskh Arabic and Noto Sans Arabic.
+    Copyright 2022 The Noto Project Authors
+  Niphra Mono is a Modified Version of Commit Mono.
+    Copyright 2023 Commit Mono authors
+  Niphra Serif:
+    Copyright 2025 Steinberg Media Technologies GmbH, Daniel Benjamin Miller
+    Copyright 2026 The Niphra Project Authors
+  Niphra Serif Extended is a Modified Version of EB Garamond.
+    Copyright 2017 The EB Garamond Project Authors
+  Departure Mono:
+    Copyright 2022-2024 Helena Zhang
+  packages/fonts/LICENSE
+  packages/fonts/licenses/
