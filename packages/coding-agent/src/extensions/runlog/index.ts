@@ -1,5 +1,7 @@
 import { VERSION } from "../../config.ts";
-import type { ExtensionAPI, ExtensionFactory } from "../../core/extensions/types.ts";
+import type { ExtensionAPI, ExtensionContext, ExtensionFactory } from "../../core/extensions/types.ts";
+import type { SessionManager } from "../../core/session-manager.ts";
+import { lastSessionRunLogRunId } from "../../core/session-runlog.ts";
 import { bindSessionRunLogRecorder } from "./active.ts";
 import { RunLogRecorder } from "./recorder.ts";
 import { readRunLogSettings } from "./settings.ts";
@@ -30,11 +32,28 @@ export function createRunLogRecorder(): ExtensionFactory {
 			boundSessionId = undefined;
 			recorder = undefined;
 		};
+		const sessionOf = (ctx: ExtensionContext): SessionManager | undefined => {
+			const manager = ctx.sessionManager as SessionManager;
+			return typeof manager.enableSessionRunLog === "function" ? manager : undefined;
+		};
+
+		knolo.on("session_start", async (_event, ctx) => {
+			const settings = settingsOf();
+			const session = sessionOf(ctx);
+			if (!session) return;
+			if (!settings.enabled) {
+				session.disableSessionRunLog();
+				return;
+			}
+			const runId = lastSessionRunLogRunId(session.getEntries());
+			if (runId) session.enableSessionRunLog(runId);
+		});
 
 		knolo.on("agent_start", async (_event, ctx) => {
 			const sessionId = ctx.sessionManager.getSessionId();
 			const settings = settingsOf();
 			if (!settings.enabled) {
+				sessionOf(ctx)?.disableSessionRunLog();
 				unbind();
 				return;
 			}
@@ -52,6 +71,7 @@ export function createRunLogRecorder(): ExtensionFactory {
 				input: { cwd: ctx.cwd, model: ctx.model ? `${ctx.model.provider}/${ctx.model.id}` : null },
 			});
 			await recorder.start();
+			if (recorder.runId) sessionOf(ctx)?.enableSessionRunLog(recorder.runId);
 			bind(sessionId, recorder);
 		});
 
@@ -116,19 +136,21 @@ export function createRunLogRecorder(): ExtensionFactory {
 			lastAnswer = lastAssistant && lastAssistant.role === "assistant" ? textOf(lastAssistant.content) : lastAnswer;
 		});
 
-		knolo.on("agent_settled", async (event) => {
+		knolo.on("agent_settled", async (event, ctx) => {
 			if (!recorder) return;
 			try {
-				await recorder.complete({
+				const seal = await recorder.complete({
 					answer: lastAnswer,
 					status: event.aborted || lastFailed ? "error" : "ok",
 				});
+				if (seal?.runRoot) sessionOf(ctx)?.sealSessionRunLog(seal.runRoot);
 			} finally {
 				unbind();
 			}
 		});
 
-		knolo.on("session_shutdown", async () => {
+		knolo.on("session_shutdown", async (_event, ctx) => {
+			sessionOf(ctx)?.disableSessionRunLog();
 			unbind();
 		});
 	};

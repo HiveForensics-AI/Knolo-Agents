@@ -16,6 +16,7 @@ knolo-agent auth login <provider> [--api-key] [--no-browser]
 knolo-agent auth logout <provider>
 knolo-agent auth <check|print-api-key|print-bearer-token> [options]
 knolo-agent mcp <add|remove|list|login|logout> [options]
+knolo-agent session verify <session> [--run-log <dir>]
 ```
 
 <a id="modes"></a>
@@ -353,6 +354,10 @@ The other authentication commands require `--provider <provider>` or `--model <m
 | `--min-expiry <duration>` | `print-bearer-token` | Require remaining token lifetime using `ms`, `s`, `m`, or `h`, such as `30m` |
 
 Credential-printing commands write secrets to stdout.
+
+## Session commands
+
+`knolo-agent session verify <session> [--run-log <dir>]` checks a recorded session offline. It recomputes the session hash chain, then checks each sealed `runId` and `runRoot` against the linked run log. Pass `--run-log` when the run logs are not under the session workspace `.knolo-agent/runlogs` directory. The command prints JSON with `status` `verified`, `failed`, or `unverified`. A failed check exits with `1`. Sessions created before run-log links still load and report `unverified`. If a run log was redacted, verification follows the run-log redaction records and lists session content that cannot be checked.
 
 ## MCP commands
 

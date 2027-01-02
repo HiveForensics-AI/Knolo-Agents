@@ -175,6 +175,8 @@ Knolo Agent stores [virtual model](virtual-models.md) router state as custom ent
 
 Managed subagent sessions also write `knolo.goal.v1`, `knolo.subagent.v1`, and `knolo.criterion.v1` custom entries. Those records stay out of model context. Delivery receipts use `custom_message` entries with `customType` `knolo.subagent.delivery.v1`, which older readers include in context if a managed session is opened after a downgrade. Session files stay version 3.
 
+When `runLog.enabled` is true, Knolo Agent also writes `knolo.runlog.v1` custom entries. A start link stores `{ runId }`. Each later non-link entry gets a hash-chain record `{ runId, entryId, digest, prev }` using the Core domain digest `knolo-agent-session-entry`. A seal stores `{ runId, runRoot }`. Forked or branched sessions add `{ runId, parentSession, parentEntryId }`. These link entries stay out of model context. Staging `@knolo/runlog` kinds cannot store per-session-entry commitments, so the chain lives in the session file. Verify a recorded session offline with `knolo-agent session verify <session>`. Sessions without these links still load and report `unverified`.
+
 ### CustomMessageEntry
 
 Extension-injected messages that DO participate in LLM context.
