@@ -38,6 +38,17 @@ import {
 	createCompactionSummaryMessage,
 	createCustomMessage,
 } from "./messages.ts";
+import {
+	carrySessionRunLogLink,
+	chainedSessionEntryIds,
+	digestSessionEntry,
+	isSessionRunLogLink,
+	lastSessionRunLogDigest,
+	lastSessionRunLogRunId,
+	readSessionRunLogLink,
+	SESSION_RUNLOG_TYPE,
+	sessionRunLogLinkKind,
+} from "./session-runlog.ts";
 export const CURRENT_SESSION_VERSION = 3;
 
 export interface SessionHeader {
@@ -1037,6 +1048,8 @@ export class SessionManager {
 	private labelsById: Map<string, string> = new Map();
 	private labelTimestampsById: Map<string, string> = new Map();
 	private leafId: string | null = null;
+	private runLogChain: { runId: string; prev: string | null } | undefined;
+	private writingRunLogLink = false;
 
 	/**
 	 * @param customSessionDir Custom session directory, or undefined for the cwd's default directory.
@@ -1121,6 +1134,8 @@ export class SessionManager {
 		this.labelsById.clear();
 		this.labelTimestampsById.clear();
 		this.leafId = null;
+		this.runLogChain = undefined;
+		this.writingRunLogLink = false;
 		this.flushed = false;
 
 		if (this.persist) {
@@ -1145,6 +1160,7 @@ export class SessionManager {
 			this.fileEntries = this.fileEntries.concat(entries);
 		}
 
+		this.runLogChain = undefined;
 		this._buildIndex();
 	}
 
@@ -1166,6 +1182,16 @@ export class SessionManager {
 					this.labelTimestampsById.delete(entry.targetId);
 				}
 			}
+		}
+		this._restoreConversationLeaf();
+	}
+
+	private _restoreConversationLeaf(): void {
+		for (let index = this.fileEntries.length - 1; index >= 0; index--) {
+			const entry = this.fileEntries[index]!;
+			if (entry.type === "session" || isSessionRunLogLink(entry)) continue;
+			this.leafId = entry.id;
+			return;
 		}
 	}
 
@@ -1262,6 +1288,82 @@ export class SessionManager {
 			this.leafId = previousLeafId;
 			throw error;
 		}
+		if (!this.writingRunLogLink && this.runLogChain && !isSessionRunLogLink(entry)) {
+			this._appendSessionRunLogChain(entry);
+		}
+	}
+
+	/** Start or continue the session hash chain for a recorded run. */
+	enableSessionRunLog(runId: string): void {
+		const entries = this.getEntries();
+		this.runLogChain = { runId, prev: lastSessionRunLogDigest(entries) };
+		const hasStart = entries.some((entry) => {
+			const link = readSessionRunLogLink(entry);
+			return link?.runId === runId && sessionRunLogLinkKind(link) === "start";
+		});
+		if (!hasStart) {
+			this._appendSessionRunLogLink({ runId });
+		}
+		const chained = chainedSessionEntryIds(this.getEntries());
+		for (const entry of this.getEntries()) {
+			if (isSessionRunLogLink(entry) || chained.has(entry.id)) continue;
+			this._appendSessionRunLogChain(entry);
+		}
+	}
+
+	/** Write the run-root seal after a recorded run completes. */
+	sealSessionRunLog(runRoot: string): void {
+		if (!this.runLogChain) return;
+		this._appendSessionRunLogLink({ runId: this.runLogChain.runId, runRoot });
+	}
+
+	/** Stop hashing later appends. Existing link entries stay in the session. */
+	disableSessionRunLog(): void {
+		this.runLogChain = undefined;
+	}
+
+	private _appendSessionRunLogChain(entry: SessionEntry): void {
+		if (!this.runLogChain) return;
+		const digest = digestSessionEntry(this.runLogChain.prev, entry);
+		this._appendSessionRunLogLink({
+			runId: this.runLogChain.runId,
+			entryId: entry.id,
+			digest,
+			prev: this.runLogChain.prev,
+		});
+		this.runLogChain.prev = digest;
+	}
+
+	private _appendSessionRunLogLink(data: Record<string, unknown>): void {
+		const previousLeafId = this.leafId;
+		this.writingRunLogLink = true;
+		try {
+			this.appendCustomEntry(SESSION_RUNLOG_TYPE, data);
+		} finally {
+			this.writingRunLogLink = false;
+			this.leafId = previousLeafId;
+		}
+	}
+
+	private _relinkRecordedSession(
+		sourceEntries: readonly SessionEntry[],
+		parentSession: string,
+		parentEntryId: string | null,
+	): void {
+		const sourceLinks = sourceEntries.map(readSessionRunLogLink).filter((link) => link !== undefined);
+		if (sourceLinks.length === 0) return;
+		for (const link of sourceLinks) {
+			const kind = sessionRunLogLinkKind(link);
+			if (kind === "start" || kind === "seal") {
+				this._appendSessionRunLogLink(
+					kind === "seal" ? { runId: link.runId, runRoot: link.runRoot } : { runId: link.runId },
+				);
+			}
+		}
+		const runId = lastSessionRunLogRunId(sourceEntries);
+		if (runId) this.enableSessionRunLog(runId);
+		carrySessionRunLogLink(this, parentSession, parentEntryId);
+		this._restoreConversationLeaf();
 	}
 
 	/** Append a message as child of current leaf, then advance leaf. Returns entry id.
@@ -1707,7 +1809,8 @@ export class SessionManager {
 	 */
 	createBranchedSession(leafId: string): string | undefined {
 		const previousSessionFile = this.sessionFile;
-		const path = this.getBranch(leafId);
+		const sourceEntries = this.getEntries();
+		const path = this.getBranch(leafId).filter((entry) => !isSessionRunLogLink(entry));
 		if (path.length === 0) {
 			throw new Error(`Entry ${leafId} not found`);
 		}
@@ -1799,6 +1902,7 @@ export class SessionManager {
 				this.flushed = false;
 			}
 
+			this._relinkRecordedSession(sourceEntries, previousSessionFile ?? "", leafId);
 			return newSessionFile;
 		}
 
@@ -1820,6 +1924,7 @@ export class SessionManager {
 		this.fileEntries = [header, ...pathWithoutLabels, ...labelEntries];
 		this.sessionId = newSessionId;
 		this._buildIndex();
+		this._relinkRecordedSession(sourceEntries, previousSessionFile ?? "", leafId);
 		return undefined;
 	}
 
@@ -1941,7 +2046,19 @@ export class SessionManager {
 			closeSync(fd);
 		}
 
-		return new SessionManager(resolvedTargetCwd, sessionDir, newSessionFile, true);
+		const forked = new SessionManager(resolvedTargetCwd, sessionDir, newSessionFile, true);
+		const sourceSessionEntries = sourceEntries.filter((entry): entry is SessionEntry => entry.type !== "session");
+		if (sourceSessionEntries.some((entry) => isSessionRunLogLink(entry))) {
+			const parentEntryId =
+				[...sourceSessionEntries].reverse().find((entry) => !isSessionRunLogLink(entry))?.id ?? null;
+			forked._appendSessionRunLogLink({
+				runId: lastSessionRunLogRunId(sourceSessionEntries) ?? "",
+				parentSession: resolvedSourcePath,
+				parentEntryId,
+			});
+			forked._restoreConversationLeaf();
+		}
+		return forked;
 	}
 
 	/**

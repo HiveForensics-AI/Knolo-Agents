@@ -65,6 +65,7 @@ export type SubagentJournalRecord = {
 	workspaceGeneration?: string;
 	reviewInputDigest?: string;
 	reviewCoverage?: "declared" | "workspace" | "incomplete";
+	runLog?: { runId: string; runRoot?: string };
 };
 
 const JournalValidator = compile(
@@ -132,6 +133,17 @@ export function parseJournalRecord(value: unknown): SubagentJournalRecord | unde
 			raw.reviewCoverage === "declared" || raw.reviewCoverage === "workspace" || raw.reviewCoverage === "incomplete"
 				? raw.reviewCoverage
 				: undefined,
+		runLog: readJournalRunLog(raw.runLog),
+	};
+}
+
+function readJournalRunLog(value: unknown): SubagentJournalRecord["runLog"] {
+	if (!value || typeof value !== "object") return undefined;
+	const record = value as Record<string, unknown>;
+	if (typeof record.runId !== "string" || record.runId.length === 0) return undefined;
+	return {
+		runId: record.runId,
+		...(typeof record.runRoot === "string" && record.runRoot.length > 0 ? { runRoot: record.runRoot } : {}),
 	};
 }
 
@@ -254,6 +266,7 @@ export function journalPayload(
 		workspaceGeneration: record.workspaceGeneration,
 		reviewInputDigest: record.reviewInputDigest,
 		reviewCoverage: record.reviewCoverage,
+		runLog: record.runLog,
 	};
 }
 

@@ -62,6 +62,7 @@ import {
 	streamSimple,
 } from "@knolo/ai/compat";
 import lockfile from "proper-lockfile";
+import { getActiveRunLogRecorder } from "../extensions/runlog/active.ts";
 import { createManagedSubagentTools, MANAGED_SUBAGENT_TOOL_NAMES } from "../extensions/subagents/index.ts";
 import { getThemeByName, theme } from "../modes/interactive/theme/theme.ts";
 import { stripFrontmatter } from "../utils/frontmatter.ts";
@@ -147,6 +148,7 @@ import {
 	type SessionProjection,
 } from "./session-manager.ts";
 import { SessionRun } from "./session-run.ts";
+import { isSessionRunLogLink } from "./session-runlog.ts";
 import {
 	applyToolModifiers,
 	type CacheWarmingMode,
@@ -1351,6 +1353,7 @@ export class AgentSession {
 								startedAt: Date.now(),
 								controller: new AbortController(),
 								reviewCoverage,
+								runLog: this._journalRunLog(),
 							},
 							"attempt",
 							this.sessionId,
@@ -1370,7 +1373,12 @@ export class AgentSession {
 					this._journalRevision += 1;
 					this.sessionManager.appendCustomEntry(
 						SUBAGENT_ENTRY_TYPE,
-						journalPayload(record, "result", this.sessionId, this._journalRevision),
+						journalPayload(
+							{ ...record, runLog: record.runLog ?? this._journalRunLog() },
+							"result",
+							this.sessionId,
+							this._journalRevision,
+						),
 					);
 					this._recordChildUsage(record);
 					this._emitSubagentTelemetry({
@@ -1389,6 +1397,15 @@ export class AgentSession {
 			},
 			this._subagentHost,
 		);
+	}
+
+	private _journalRunLog(): { runId: string; runRoot?: string } | undefined {
+		const recorder = getActiveRunLogRecorder(this.sessionId);
+		if (!recorder?.runId) return undefined;
+		return {
+			runId: recorder.runId,
+			...(recorder.seal?.runRoot ? { runRoot: recorder.seal.runRoot } : {}),
+		};
 	}
 
 	private _restoreManagedState(): void {
@@ -2632,7 +2649,9 @@ export class AgentSession {
 		}
 		const sessionFile = this.sessionManager.getSessionFile();
 		if (!this.sessionManager.isPersisted() || !sessionFile) return;
-		const entries = loadEntriesFromFile(sessionFile).filter((entry) => entry.type !== "session");
+		const entries = loadEntriesFromFile(sessionFile).filter(
+			(entry): entry is SessionEntry => entry.type !== "session" && !isSessionRunLogLink(entry),
+		);
 		const diskLeaf = entries.length > 0 ? entries[entries.length - 1]!.id : null;
 		if (diskLeaf !== expectedLeafId && diskLeaf !== this.sessionManager.getLeafId()) {
 			throw new InterruptedTurnError("stale", "On-disk session leaf changed");

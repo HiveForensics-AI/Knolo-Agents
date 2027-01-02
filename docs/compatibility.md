@@ -19,7 +19,10 @@ Harness receipts may carry `runLog: { runId, runRoot }`. Recording is off unless
 still sealed as a failed run. Recorded model calls name the routed physical
 model. Retrieval receipts nested in MCP `structuredContent` are linked. Child
 run logs use the session workspace when `runLog.dir` is unset. Overlapping SDK
-sessions keep separate run-log recorders.
+sessions keep separate run-log recorders. Recorded sessions also write
+`knolo.runlog.v1` custom entries with a session-side hash chain. Verify a
+session offline with `knolo-agent session verify <session>`. Sessions without
+those links still load and report `unverified`.
 
 ## `@knolo/agents` 0.4.0 to 0.5.0
 

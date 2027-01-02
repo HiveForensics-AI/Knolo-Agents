@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AssistantMessage } from "@knolo/ai";
+import { type AssistantMessage, fauxAssistantMessage } from "@knolo/ai";
 import lockfile from "proper-lockfile";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -11,6 +11,8 @@ import {
 } from "../src/core/interrupted-turn.ts";
 import type { SessionEntry, SessionMessageEntry } from "../src/core/session-manager.ts";
 import { SessionManager } from "../src/core/session-manager.ts";
+import { isSessionRunLogLink } from "../src/core/session-runlog.ts";
+import { builtInExtensions } from "../src/extensions/index.ts";
 import { createHarness, type Harness } from "./suite/harness.ts";
 
 function messageEntry(
@@ -224,5 +226,60 @@ describe("AgentSession interrupted-turn recovery", () => {
 
 		const reopened = SessionManager.open(sessionFile, dir, dir);
 		expect(inspectInterruptedTurn(reopened.getBranch(), reopened.getLeafId()).status).toBe("clean");
+	});
+
+	it("recovers a recorded file-backed session whose disk tail is a run-log link", async () => {
+		const dir = mkdtempSync(join(tmpdir(), "knolo-interrupted-runlog-"));
+		tempDirs.push(dir);
+		mkdirSync(dir, { recursive: true });
+		const runLogs = join(dir, "runlogs");
+		const sessionDir = join(dir, "sessions");
+		mkdirSync(runLogs, { recursive: true });
+		mkdirSync(sessionDir, { recursive: true });
+		const sessionManager = SessionManager.create(dir, sessionDir);
+		const harness = await createHarness({
+			cwd: dir,
+			sessionManager,
+			interruptedTurnRecovery: true,
+			settings: { runLog: { enabled: true, dir: runLogs } },
+			extensionFactories: builtInExtensions.filter((item) => typeof item !== "function" && item.name === "runlog"),
+		});
+		harnesses.push(harness);
+		await harness.session.bindExtensions({});
+		harness.setResponses([fauxAssistantMessage("ready")]);
+		await harness.session.prompt("hello");
+
+		sessionManager.appendMessage({ role: "user", content: "go", timestamp: 1 });
+		const assistantId = sessionManager.appendMessage(assistantToolCall("c1"));
+		const sessionFile = sessionManager.getSessionFile();
+		if (!sessionFile) throw new Error("session file missing");
+		expect(sessionManager.getEntries().some((entry) => isSessionRunLogLink(entry))).toBe(true);
+		expect(sessionManager.getLeafId()).toBe(assistantId);
+
+		const reopened = SessionManager.open(sessionFile, dir, sessionDir);
+		expect(reopened.getLeafId()).toBe(assistantId);
+		const recovered = await createHarness({
+			cwd: dir,
+			sessionManager: reopened,
+			interruptedTurnRecovery: true,
+			settings: { runLog: { enabled: true, dir: runLogs } },
+			extensionFactories: builtInExtensions.filter((item) => typeof item !== "function" && item.name === "runlog"),
+		});
+		harnesses.push(recovered);
+		await recovered.session.bindExtensions({});
+
+		const inspection = recovered.session.inspectInterruptedTurn();
+		expect(inspection).toMatchObject({
+			status: "incomplete_tail",
+			leafId: assistantId,
+			assistantEntryId: assistantId,
+		});
+		const resolved = await recovered.session.resolveInterruptedTurn({
+			expectedLeafId: inspection.leafId,
+			assistantEntryId: inspection.assistantEntryId!,
+			action: "mark_interrupted",
+		});
+		expect(resolved.status).toBe("clean");
+		expect(reopened.getEntries().some((entry) => isSessionRunLogLink(entry))).toBe(true);
 	});
 });

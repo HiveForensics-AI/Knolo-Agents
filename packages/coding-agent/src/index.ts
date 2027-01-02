@@ -324,6 +324,10 @@ export {
 	type ThinkingLevelChangeEntry,
 } from "./core/session-manager.ts";
 export {
+	type SessionRunLogVerifyResult,
+	verifySessionRunLog,
+} from "./core/session-runlog.ts";
+export {
 	type CacheWarmingMode,
 	type CompactionModelOverride,
 	type CompactionSettings,

@@ -70,6 +70,7 @@ export type AttemptRecord = {
 	reviewCoverage?: "declared" | "workspace" | "incomplete";
 	usage?: ChildUsage;
 	deliveryId?: string;
+	runLog?: { runId: string; runRoot?: string };
 };
 
 export type CoordinatorDeps = {
