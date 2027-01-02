@@ -66,14 +66,14 @@ let
     ];
     buildPhase = ''
       runHook preBuild
-      mkdir -p node_modules/@types
-      tar -xzf ${knoloNodeTypes} -C node_modules/@types
-      mv node_modules/@types/package node_modules/@types/node
-      tar -xzf ${knoloUndiciTypes} -C node_modules
-      mv node_modules/package node_modules/undici-types
+      # npm tarballs do not share one root directory: @types/node extracts to
+      # "node v22.19", while undici-types extracts to "package".
+      mkdir -p node_modules/@types/node node_modules/undici-types
+      tar -xzf ${knoloNodeTypes} --strip-components=1 -C node_modules/@types/node
+      tar -xzf ${knoloUndiciTypes} --strip-components=1 -C node_modules/undici-types
       (cd packages/core && tsc -p tsconfig.json && node scripts/copy-kar-schemas.mjs && node scripts/copy-composition-schemas.mjs && node scripts/copy-cortex-schemas.mjs)
       mkdir -p packages/runlog/node_modules/@knolo
-      ln -sfn ../../core packages/runlog/node_modules/@knolo/core
+      ln -sfn ../../../core packages/runlog/node_modules/@knolo/core
       (cd packages/runlog && tsc -p tsconfig.json --skipLibCheck)
       runHook postBuild
     '';
