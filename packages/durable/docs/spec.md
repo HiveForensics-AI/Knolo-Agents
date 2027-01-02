@@ -5822,7 +5822,7 @@ The run's inputs live in `knolo.live.run`, not in the task input.
   Before streaming, the `beforeRequest` chain may
   replace the messages for this request only. Once knolo-ai has built the provider
   request body, the `beforeProviderRequest` chain may replace it, again for this
-  request only; it runs each time knolo-ai builds a body. After a close, recovery resends
+  request only; it runs each time knolo-ai builds a body, including a deferred poll. After a close, recovery resends
   the same committed messages with the same pinned model, thinking level, and
   stream options, and reruns `beforeRequest`; after a crash the attempt is
   charged instead, as above.

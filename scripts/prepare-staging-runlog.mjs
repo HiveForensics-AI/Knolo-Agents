@@ -33,10 +33,14 @@ function run(command, args, cwd) {
 	}
 }
 
+function isNpmCliPath(candidate) {
+	return typeof candidate === "string" && /(?:^|[/\\])npm-cli\.js$/.test(candidate);
+}
+
 function npmCliCandidates(name) {
 	const execDir = dirname(process.execPath);
 	return [
-		process.env.npm_execpath && name === "npm" ? process.env.npm_execpath : undefined,
+		name === "npm" && isNpmCliPath(process.env.npm_execpath) ? process.env.npm_execpath : undefined,
 		join(execDir, "node_modules", "npm", "bin", `${name}-cli.js`),
 		join(execDir, "..", "lib", "node_modules", "npm", "bin", `${name}-cli.js`),
 	].filter(Boolean);

@@ -811,6 +811,35 @@ describe("fauxProvider", () => {
 		expect(faux.state).toMatchObject({ callCount: 1, deferredFetchCount: 2 });
 	});
 
+	it("uses the deferred fetch onPayload instead of the original stream callback", async () => {
+		const faux = fauxProvider({ deferred: { pendingFetches: 0, pollAfterMs: 1 } });
+		const models = createModels();
+		models.setProvider(faux.provider);
+		faux.setResponses([fauxAssistantMessage("ready")]);
+		const model = faux.getModel();
+		const streamPayloads: unknown[] = [];
+		const fetchPayloads: unknown[] = [];
+
+		const deferred = await models.completeSimple(model, context, {
+			deferred: true,
+			onPayload: (payload) => {
+				streamPayloads.push(payload);
+			},
+		});
+		if (!deferred.deferred) throw new Error("Faux response did not include a deferred handle");
+		expect(streamPayloads).toHaveLength(1);
+
+		const ready = await models.fetchDeferred(model, deferred.deferred, {
+			onPayload: (payload) => {
+				fetchPayloads.push(payload);
+			},
+		});
+		expect(ready.stopReason).toBe("stop");
+		expect(streamPayloads).toHaveLength(1);
+		expect(fetchPayloads).toHaveLength(1);
+		expect(fetchPayloads[0]).toMatchObject({ model: model.id });
+	});
+
 	it("records cancellation and returns deferred fetch failures in-band", async () => {
 		const faux = fauxProvider();
 		const models = createModels();

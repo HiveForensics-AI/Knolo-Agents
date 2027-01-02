@@ -11,3 +11,14 @@ test("resolves npm and npx through their JavaScript CLI entry points", () => {
 	assert.match(npmCli, /npm-cli\.js$/);
 	assert.match(npxCli, /npx-cli\.js$/);
 });
+
+test("ignores npm_execpath when it points at pnpm", () => {
+	const previous = process.env.npm_execpath;
+	process.env.npm_execpath = "/tmp/pnpm.cjs";
+	try {
+		assert.match(resolveNpmCli("npm"), /npm-cli\.js$/);
+	} finally {
+		if (previous === undefined) delete process.env.npm_execpath;
+		else process.env.npm_execpath = previous;
+	}
+});

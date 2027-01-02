@@ -361,6 +361,7 @@ export const GenerationTask = defineTask<GenerationInput, GenerationCheckpoint, 
 			const message = await runtime.models.fetchDeferred(model, handle, {
 				signal: runtime.signal,
 				telemetry: context.telemetry,
+				onPayload: (payload) => providerPayload(runtime, model, payload, context),
 			});
 			const request = { attempt, compacted, model: ref, thinkingLevel, cutoff, pollAt };
 			await classify(runtime, request, message, context);

@@ -43,6 +43,16 @@ let
     url = "https://github.com/HiveForensics-AI/knolo-core/archive/e8eefcfacabadbc831226b7ed7f9139a5d1486f9.tar.gz";
     sha256 = "b83365a10a9ff8e0a6e97932bab87d68f2c3a51d98b29faea18a2bcbea7403c8";
   };
+  knoloNodeTypes = fetchurl {
+    name = "types-node-22.19.19.tgz";
+    url = "https://registry.npmjs.org/@types/node/-/node-22.19.19.tgz";
+    sha256 = "c32937b40ab720ef6242de0bf4c8b8e48f1e4a29fbb4cb9d9f596471ee58d5c4";
+  };
+  knoloUndiciTypes = fetchurl {
+    name = "undici-types-6.21.0.tgz";
+    url = "https://registry.npmjs.org/undici-types/-/undici-types-6.21.0.tgz";
+    sha256 = "cfa1a9a5e18988850e548f4f6b629c58da32dc32bebb116e58ea301e516fd16d";
+  };
 
   # Built from the pinned staging tarball so importNpmLock never has to resolve
   # the gitignored .knolo-staging/runlog path from the flake source.
@@ -56,6 +66,11 @@ let
     ];
     buildPhase = ''
       runHook preBuild
+      mkdir -p node_modules/@types
+      tar -xzf ${knoloNodeTypes} -C node_modules/@types
+      mv node_modules/@types/package node_modules/@types/node
+      tar -xzf ${knoloUndiciTypes} -C node_modules
+      mv node_modules/package node_modules/undici-types
       (cd packages/core && tsc -p tsconfig.json && node scripts/copy-kar-schemas.mjs && node scripts/copy-composition-schemas.mjs && node scripts/copy-cortex-schemas.mjs)
       mkdir -p packages/runlog/node_modules/@knolo
       ln -sfn ../../core packages/runlog/node_modules/@knolo/core

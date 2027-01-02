@@ -352,7 +352,7 @@ function createAbortedMessage(partial: AssistantMessage): AssistantMessage {
 async function invokeFauxPayloadHook(
 	model: Model<string>,
 	context: TranscriptContext,
-	options: SimpleStreamOptions | undefined,
+	options: Pick<SimpleStreamOptions, "onPayload" | "temperature" | "maxTokens"> | undefined,
 ): Promise<void> {
 	if (!options?.onPayload) return;
 	const payload: Record<string, unknown> = {
@@ -620,9 +620,12 @@ export function createFauxCore(options: RegisterFauxProviderOptions) {
 			try {
 				const entry = deferredResponses.get(handle.id);
 				if (entry) {
+					// A poll is its own provider request. Do not reuse the original
+					// stream's onPayload; that callback belongs to the finished submission.
 					await invokeFauxPayloadHook(requestModel, entry.context, {
-						...entry.options,
-						...fetchOptions,
+						temperature: entry.options?.temperature,
+						maxTokens: entry.options?.maxTokens,
+						onPayload: fetchOptions?.onPayload,
 					});
 				}
 				await fetchOptions?.onResponse?.({ status: 200, headers: {} }, requestModel);
