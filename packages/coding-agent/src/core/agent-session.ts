@@ -148,6 +148,7 @@ import {
 	type SessionProjection,
 } from "./session-manager.ts";
 import { SessionRun } from "./session-run.ts";
+import { isSessionRunLogLink } from "./session-runlog.ts";
 import {
 	applyToolModifiers,
 	type CacheWarmingMode,
@@ -2648,7 +2649,9 @@ export class AgentSession {
 		}
 		const sessionFile = this.sessionManager.getSessionFile();
 		if (!this.sessionManager.isPersisted() || !sessionFile) return;
-		const entries = loadEntriesFromFile(sessionFile).filter((entry) => entry.type !== "session");
+		const entries = loadEntriesFromFile(sessionFile).filter(
+			(entry): entry is SessionEntry => entry.type !== "session" && !isSessionRunLogLink(entry),
+		);
 		const diskLeaf = entries.length > 0 ? entries[entries.length - 1]!.id : null;
 		if (diskLeaf !== expectedLeafId && diskLeaf !== this.sessionManager.getLeafId()) {
 			throw new InterruptedTurnError("stale", "On-disk session leaf changed");
