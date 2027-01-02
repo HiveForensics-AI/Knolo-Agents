@@ -323,7 +323,7 @@ jobs:
 
       - name: Install dependencies
         working-directory: ${{ steps.workdir.outputs.name }}
-        run: corepack enable && pnpm install --frozen-lockfile
+        run: node scripts/prepare-staging-runlog.mjs && corepack enable && pnpm install --frozen-lockfile
 
       - name: Build
         working-directory: ${{ steps.workdir.outputs.name }}

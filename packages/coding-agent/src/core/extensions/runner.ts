@@ -269,7 +269,10 @@ export async function emitSessionShutdownEvent(
 }
 
 function snapshotEventHandlers(extensions: Extension[], event: ExtensionEvent["type"]) {
-	return extensions.map((ext) => ({ ext, handlers: ext.handlers.get(event)?.slice() ?? [] }));
+	const ordered = [...extensions].sort(
+		(left, right) => Number(Boolean(left.recordLast)) - Number(Boolean(right.recordLast)),
+	);
+	return ordered.map((ext) => ({ ext, handlers: ext.handlers.get(event)?.slice() ?? [] }));
 }
 
 function sameMessages(left: AgentMessage[], right: AgentMessage[]): boolean {
@@ -1116,6 +1119,7 @@ export class ExtensionRunner {
 						}
 					}
 				} catch (err) {
+					if (ext.recordLast) throw err;
 					const message = err instanceof Error ? err.message : String(err);
 					const stack = err instanceof Error ? err.stack : undefined;
 					this.emitError({
@@ -1179,6 +1183,7 @@ export class ExtensionRunner {
 					currentMessage = handlerResult.message;
 					modified = true;
 				} catch (err) {
+					if (ext.recordLast) throw err;
 					const message = err instanceof Error ? err.message : String(err);
 					const stack = err instanceof Error ? err.stack : undefined;
 					this.emitError({
@@ -1228,6 +1233,7 @@ export class ExtensionRunner {
 						modified = true;
 					}
 				} catch (err) {
+					if (ext.recordLast) throw err;
 					const message = err instanceof Error ? err.message : String(err);
 					const stack = err instanceof Error ? err.stack : undefined;
 					this.emitError({
@@ -1256,21 +1262,54 @@ export class ExtensionRunner {
 	async emitToolCall(event: ToolCallEvent): Promise<ToolCallEventResult | undefined> {
 		const ctx = this.createContext();
 		let result: ToolCallEventResult | undefined;
+		const snapshots = snapshotEventHandlers(this.extensions, "tool_call");
+		const recordLast = snapshots.filter(({ ext }) => ext.recordLast);
+		const earlier = snapshots.filter(({ ext }) => !ext.recordLast);
 
-		for (const { handlers } of snapshotEventHandlers(this.extensions, "tool_call")) {
+		for (const { handlers } of earlier) {
 			for (const handler of handlers) {
 				const handlerResult = await handler(event, ctx);
 
 				if (handlerResult) {
 					result = handlerResult as ToolCallEventResult;
 					if (result.block) {
+						event.approvalDecision = "deny";
+						event.approvalReason = result.reason;
+						await this.#emitRecordLastToolCall(event, ctx, recordLast);
+						await this.emit({
+							type: "tool_approval",
+							toolCallId: event.toolCallId,
+							decision: "deny",
+							approver: "knolo-agent",
+							...(result.reason ? { reason: result.reason } : {}),
+						});
 						return result;
 					}
 				}
 			}
 		}
 
+		event.approvalDecision = "allow";
+		await this.#emitRecordLastToolCall(event, ctx, recordLast);
+		await this.emit({
+			type: "tool_approval",
+			toolCallId: event.toolCallId,
+			decision: "allow",
+			approver: "knolo-agent",
+		});
 		return result;
+	}
+
+	async #emitRecordLastToolCall(
+		event: ToolCallEvent,
+		ctx: ExtensionContext,
+		recordLast: Array<{ ext: Extension; handlers: Array<(event: ToolCallEvent, ctx: ExtensionContext) => unknown> }>,
+	): Promise<void> {
+		for (const { handlers } of recordLast) {
+			for (const handler of handlers) {
+				await handler(event, ctx);
+			}
+		}
 	}
 
 	async emitUserBash(event: UserBashEvent): Promise<UserBashEventResult | undefined> {
@@ -1372,7 +1411,7 @@ export class ExtensionRunner {
 		return currentMessages;
 	}
 
-	async emitBeforeProviderRequest(payload: unknown): Promise<unknown> {
+	async emitBeforeProviderRequest(payload: unknown, model?: Model<any>, cacheWarming = false): Promise<unknown> {
 		const ctx = this.createContext();
 		let currentPayload = payload;
 
@@ -1382,12 +1421,15 @@ export class ExtensionRunner {
 					const event: BeforeProviderRequestEvent = {
 						type: "before_provider_request",
 						payload: currentPayload,
+						...(model ? { model } : {}),
+						...(cacheWarming ? { cacheWarming: true } : {}),
 					};
 					const handlerResult = await handler(event, ctx);
 					if (handlerResult !== undefined) {
 						currentPayload = handlerResult;
 					}
 				} catch (err) {
+					if (ext.recordLast) throw err;
 					const message = err instanceof Error ? err.message : String(err);
 					const stack = err instanceof Error ? err.stack : undefined;
 					this.emitError({

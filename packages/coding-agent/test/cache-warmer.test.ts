@@ -21,6 +21,7 @@ import {
 	type CacheWarmRequest,
 	formatCacheWarmingStatus,
 	formatCacheWarmingUsage,
+	isCacheWarmingRequest,
 } from "../src/core/cache-warmer.ts";
 import { createEventBus } from "../src/core/event-bus.ts";
 import { createExtensionRuntime, loadExtensionFromFactory } from "../src/core/extensions/loader.ts";
@@ -183,6 +184,39 @@ describe("cache warming", () => {
 
 		await vi.advanceTimersByTimeAsync(270_000);
 		expect(calls).toHaveLength(2);
+		warmer.cancel();
+	});
+
+	it("marks refresh payloads as cache-warming requests", async () => {
+		vi.useFakeTimers();
+		const seen: boolean[] = [];
+		const usageManager = SessionManager.inMemory();
+		const warmer = new CacheWarmer(
+			{
+				streamSimple: (model, _context, streamOptions) => {
+					const pending = streamOptions?.onPayload?.({ maxTokens: streamOptions.maxTokens }, model);
+					return {
+						result: async () => {
+							await pending;
+							return response(model);
+						},
+					} as unknown as AssistantMessageEventStream;
+				},
+			},
+			{ appendUsage: usageManager.appendUsage.bind(usageManager), getBranch: () => branchWithPrompt(100_000) },
+			() => "idle",
+		);
+		warmer.start(
+			request(adaptiveModel, {
+				onPayload: async () => {
+					seen.push(isCacheWarmingRequest());
+				},
+			}),
+			current,
+		);
+		await vi.advanceTimersByTimeAsync(270_000);
+		expect(seen).toEqual([true]);
+		expect(isCacheWarmingRequest()).toBe(false);
 		warmer.cancel();
 	});
 

@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import {
 	type Api,
 	CACHE_WARMING_MAX_AGE_MS,
@@ -17,6 +18,17 @@ import {
 import type { ModelRuntime } from "./model-runtime.ts";
 import type { SessionEntry, SessionManager, UsageEntry } from "./session-manager.ts";
 import type { CacheWarmingMode } from "./settings-manager.ts";
+
+const cacheWarmingRequests = new AsyncLocalStorage<true>();
+
+/** True while a background cache-warming refresh is in flight. */
+export function isCacheWarmingRequest(): boolean {
+	return cacheWarmingRequests.getStore() === true;
+}
+
+function runWithCacheWarmingRequest<T>(run: () => Promise<T>): Promise<T> {
+	return cacheWarmingRequests.run(true, run);
+}
 
 export type { CacheWarmingAction, CacheWarmingDecision };
 
@@ -257,9 +269,11 @@ export class CacheWarmer {
 
 		run.extensionOverride = extensionOverride;
 		try {
-			const message = await this.models
-				.streamSimple(run.model, run.context, getCacheWarmingRequestOptions(run.options, run.controller.signal))
-				.result();
+			const message = await runWithCacheWarmingRequest(() =>
+				this.models
+					.streamSimple(run.model, run.context, getCacheWarmingRequestOptions(run.options, run.controller.signal))
+					.result(),
+			);
 			if (!this.validateRun(run)) return;
 			if (message.stopReason !== "error" && message.stopReason !== "aborted") {
 				const entry = this.sessionManager.appendUsage(

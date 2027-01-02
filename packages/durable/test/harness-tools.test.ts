@@ -786,7 +786,10 @@ describe("generation hooks", () => {
 			{ body: 1, first: true, last: true },
 			{ body: 2, first: true, last: true },
 		]);
+		const fauxPayload = { model: "faux-1", messages: expect.any(Array) };
 		expect(seen).toEqual([
+			{ hook: "first", model: "faux/faux-1", payload: fauxPayload },
+			{ hook: "keep", model: "faux/faux-1", payload: { ...fauxPayload, first: true } },
 			{ hook: "first", model: "faux/faux-1", payload: { body: 1 } },
 			{ hook: "keep", model: "faux/faux-1", payload: { body: 1, first: true } },
 			{ hook: "first", model: "faux/faux-1", payload: { body: 2 } },
@@ -819,6 +822,7 @@ describe("generation hooks", () => {
 		expect(status).toBe("done");
 		expect(sent).toEqual({ body: 1, after: true });
 		expect(setup.infos.filter((info) => info.kind === "extension_error")).toEqual([
+			expect.objectContaining({ extension: "broken" }),
 			expect.objectContaining({ extension: "broken" }),
 		]);
 		await harness.close(context);

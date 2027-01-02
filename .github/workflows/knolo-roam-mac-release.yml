@@ -259,7 +259,7 @@ jobs:
       - name: Install and build the checkout
         working-directory: .
         run: |
-          corepack enable && pnpm install --frozen-lockfile
+          node scripts/prepare-staging-runlog.mjs && corepack enable && pnpm install --frozen-lockfile
           npm run build:offline
 
       # `swift test` alone can exit 0 with tests left unrun; the script fails unless Swift Testing reported a passed
@@ -357,7 +357,7 @@ jobs:
           package-manager-cache: false
 
       - name: Install the checkout
-        run: corepack enable && pnpm install --frozen-lockfile
+        run: node scripts/prepare-staging-runlog.mjs && corepack enable && pnpm install --frozen-lockfile
 
       # The run's model data, which the build of knolo-ai (`build:offline`) and the release test need (model-data).
       - name: Download the model data
@@ -622,7 +622,7 @@ jobs:
       # workspace imports need the install, not a build.
       - name: Install the checkout
         working-directory: .
-        run: corepack enable && pnpm install --frozen-lockfile
+        run: node scripts/prepare-staging-runlog.mjs && corepack enable && pnpm install --frozen-lockfile
 
       - name: Run the app's Knolo
         run: ./scripts/smoke-app.sh "$RUNNER_TEMP/app/Knolo Roam.app"
@@ -687,7 +687,7 @@ jobs:
       # As in verify: the checkout's socket client needs the install.
       - name: Install the checkout
         working-directory: .
-        run: corepack enable && pnpm install --frozen-lockfile
+        run: node scripts/prepare-staging-runlog.mjs && corepack enable && pnpm install --frozen-lockfile
 
       - name: Run the app's Knolo
         run: ./scripts/smoke-app.sh "$RUNNER_TEMP/app/Knolo Roam.app"

@@ -78,6 +78,7 @@ Clone the repository, install its dependencies, and run Knolo Agent from source:
 ```bash
 git clone https://github.com/HiveForensics-AI/Knolo-Agents
 cd Knolo-Agents
+node scripts/prepare-staging-runlog.mjs
 pnpm install --frozen-lockfile
 ```
 

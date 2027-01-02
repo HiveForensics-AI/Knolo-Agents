@@ -61,7 +61,7 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: corepack enable && pnpm install --frozen-lockfile
+        run: node scripts/prepare-staging-runlog.mjs && corepack enable && pnpm install --frozen-lockfile
 
       - name: Generate model catalog JSON
         run: npm run generate:model-catalog

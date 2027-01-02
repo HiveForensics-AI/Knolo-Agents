@@ -32,6 +32,7 @@ Use the committed pnpm lockfile and the package manager declared in the root
 cargo fmt --all --check
 cargo check --workspace
 cargo test --workspace
+node scripts/prepare-staging-runlog.mjs
 pnpm install --frozen-lockfile
 pnpm run check
 pnpm test

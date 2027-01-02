@@ -14,6 +14,7 @@ import { basename, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { execNpmSync } from "./npm-command.mjs";
 import { getPublicWorkspacePackages } from "./release-packages.mjs";
+import { stripPackedRunlogDependency } from "./strip-packed-runlog-dep.mjs";
 
 const BASE_URL = "https://pkg.knolo.example";
 const FULL_SHA = /^[0-9a-f]{40}$/;
@@ -64,6 +65,7 @@ async function pack(argv) {
 			// npm 10/11 print an array, npm 12 prints an object keyed by package name.
 			const parsed = JSON.parse(output);
 			const info = Array.isArray(parsed) ? parsed[0] : Object.values(parsed)[0];
+			stripPackedRunlogDependency(join(outDir, info.filename));
 			packed.push({ name: info.name, file: info.filename });
 			console.error(`packed ${info.name}@${info.version} -> ${info.filename}`);
 		} finally {

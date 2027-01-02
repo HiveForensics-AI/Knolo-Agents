@@ -5,6 +5,7 @@
 ### Changed
 
 - Lockstep with harness 1.12.0.
+- Deferred generation polls now run the `beforeProviderRequest` chain on the poll request.
 
 ## [1.11.0] - 2026-12-23
 

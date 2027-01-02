@@ -22,7 +22,7 @@ jobs:
           cache: npm
 
       - name: Install dependencies without lifecycle scripts
-        run: corepack enable && pnpm install --frozen-lockfile
+        run: node scripts/prepare-staging-runlog.mjs && corepack enable && pnpm install --frozen-lockfile
 
       - name: Audit production vulnerabilities
         run: node scripts/npm-audit.mjs

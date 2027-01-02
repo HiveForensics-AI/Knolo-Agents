@@ -163,6 +163,7 @@ knolo-agent --version
 From a checkout of this repository:
 
 ```bash
+node scripts/prepare-staging-runlog.mjs
 pnpm install --frozen-lockfile
 pnpm run check
 pnpm test
@@ -911,6 +912,7 @@ cargo check --workspace
 cargo test --workspace
 
 # TypeScript
+node scripts/prepare-staging-runlog.mjs
 pnpm install --frozen-lockfile
 pnpm run check
 pnpm test

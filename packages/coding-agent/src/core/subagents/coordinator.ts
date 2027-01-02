@@ -575,6 +575,7 @@ export class SubagentCoordinator {
 				streamFn: this.deps.streamFn!,
 				signal: record.controller.signal,
 				sessionId: `${record.assignment.parentSessionId}:${record.assignment.taskId}:${record.assignment.attempt}`,
+				cwd: this.deps.cwd,
 				reserveModelRequest: () => this.childMayReserve(),
 				onUsage: (usage) => {
 					record.usage = usage;

@@ -4,7 +4,7 @@ import { basename, dirname, resolve } from "node:path";
 const REPO = "https://github.com/HiveForensics-AI/Knolo-Agents";
 const REPO_HOST_PATH = "github.com/HiveForensics-AI/Knolo-Agents";
 const root = resolve(".");
-const skipDirs = new Set([".git", ".knolo", ".knolo-agent", "node_modules", "target", "dist"]);
+const skipDirs = new Set([".git", ".knolo", ".knolo-agent", ".knolo-staging", "node_modules", "target", "dist"]);
 const githubSitePaths = new Set([
   "issues",
   "pull",

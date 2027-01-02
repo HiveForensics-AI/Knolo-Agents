@@ -213,6 +213,25 @@ const RunLimitsSettingsSchema = Type.Object({
 	),
 });
 
+const RunLogSettingsSchema = Type.Object({
+	enabled: Type.Optional(
+		Type.Boolean({
+			description: "Record this agent run into a Knolo run log. Default off.",
+			default: false,
+		}),
+	),
+	dir: Type.Optional(Type.String({ description: "Directory that holds recorded run logs." })),
+	redactFields: Type.Optional(
+		Type.Array(Type.String(), { description: "Extra field names to omit from the run log." }),
+	),
+	strictRetrieval: Type.Optional(
+		Type.Boolean({
+			description: "Fail strict verification when a Knolo retrieval result has no receipt.",
+			default: true,
+		}),
+	),
+});
+
 const CodemodeSettingsSchema = Type.Object({
 	mode: Type.Optional(
 		codemodeMode({
@@ -452,6 +471,7 @@ export const SettingsSchema = Type.Object(
 		warnings: Type.Optional(WarningSettingsSchema),
 		notices: Type.Optional(NoticeSettingsSchema),
 		codemode: Type.Optional(CodemodeSettingsSchema),
+		runLog: Type.Optional(RunLogSettingsSchema),
 		runLimits: Type.Optional(RunLimitsSettingsSchema),
 		interruptedTurnRecovery: Type.Optional(
 			Type.Boolean({
@@ -572,6 +592,7 @@ export interface WarningSettings extends Static<typeof WarningSettingsSchema> {}
 export interface NoticeSettings extends Static<typeof NoticeSettingsSchema> {}
 export type CodemodeMode = Static<typeof CodemodeModeSchema>;
 export interface CodemodeSettings extends Static<typeof CodemodeSettingsSchema> {}
+export interface RunLogSettings extends Static<typeof RunLogSettingsSchema> {}
 export interface RunLimitsSettings extends Static<typeof RunLimitsSettingsSchema> {}
 export type DefaultProjectTrust = NonNullable<SettingsInput["defaultProjectTrust"]>;
 export type QuietStartup = NonNullable<SettingsInput["quietStartup"]>;

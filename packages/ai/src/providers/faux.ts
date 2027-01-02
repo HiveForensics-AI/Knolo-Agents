@@ -349,6 +349,21 @@ function createAbortedMessage(partial: AssistantMessage): AssistantMessage {
 	};
 }
 
+async function invokeFauxPayloadHook(
+	model: Model<string>,
+	context: TranscriptContext,
+	options: Pick<SimpleStreamOptions, "onPayload" | "temperature" | "maxTokens"> | undefined,
+): Promise<void> {
+	if (!options?.onPayload) return;
+	const payload: Record<string, unknown> = {
+		model: model.id,
+		messages: context.messages,
+	};
+	if (options.temperature !== undefined) payload.temperature = options.temperature;
+	if (options.maxTokens !== undefined) payload.maxTokens = options.maxTokens;
+	await options.onPayload(payload, model);
+}
+
 function scheduleChunk(chunk: string, tokensPerSecond: number | undefined): Promise<void> {
 	if (!tokensPerSecond || tokensPerSecond <= 0) {
 		return new Promise((resolve) => queueMicrotask(resolve));
@@ -535,6 +550,7 @@ export function createFauxCore(options: RegisterFauxProviderOptions) {
 
 		queueMicrotask(async () => {
 			try {
+				await invokeFauxPayloadHook(requestModel, context, streamOptions);
 				await streamOptions?.onResponse?.({ status: 200, headers: {} }, requestModel);
 				if (!step) {
 					let message = createErrorMessage(
@@ -602,8 +618,17 @@ export function createFauxCore(options: RegisterFauxProviderOptions) {
 
 		queueMicrotask(async () => {
 			try {
-				await fetchOptions?.onResponse?.({ status: 200, headers: {} }, requestModel);
 				const entry = deferredResponses.get(handle.id);
+				if (entry) {
+					// A poll is its own provider request. Do not reuse the original
+					// stream's onPayload; that callback belongs to the finished submission.
+					await invokeFauxPayloadHook(requestModel, entry.context, {
+						temperature: entry.options?.temperature,
+						maxTokens: entry.options?.maxTokens,
+						onPayload: fetchOptions?.onPayload,
+					});
+				}
+				await fetchOptions?.onResponse?.({ status: 200, headers: {} }, requestModel);
 				if (
 					!entry ||
 					entry.handle.provider !== handle.provider ||

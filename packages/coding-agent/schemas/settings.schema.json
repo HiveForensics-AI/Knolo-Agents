@@ -671,6 +671,32 @@
         }
       }
     },
+    "runLog": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Record this agent run into a Knolo run log. Default off.",
+          "default": false
+        },
+        "dir": {
+          "type": "string",
+          "description": "Directory that holds recorded run logs."
+        },
+        "redactFields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Extra field names to omit from the run log."
+        },
+        "strictRetrieval": {
+          "type": "boolean",
+          "description": "Fail strict verification when a Knolo retrieval result has no receipt.",
+          "default": true
+        }
+      }
+    },
     "runLimits": {
       "type": "object",
       "properties": {

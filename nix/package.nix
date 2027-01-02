@@ -10,6 +10,7 @@
   ripgrep,
   source,
   stdenv,
+  typescript,
   wl-clipboard,
   xclip,
 }:
@@ -37,17 +38,73 @@ let
         url = "https://github.com/HiveForensics-AI/Knolo-Agents/releases/download/model-catalog/${modelCatalogPin.revision}.json";
         sha256 = lib.removePrefix "sha256-" modelCatalogPin.revision;
       };
+  knoloCoreStaging = fetchurl {
+    name = "knolo-core-e8eefcfa.tar.gz";
+    url = "https://github.com/HiveForensics-AI/knolo-core/archive/e8eefcfacabadbc831226b7ed7f9139a5d1486f9.tar.gz";
+    sha256 = "b83365a10a9ff8e0a6e97932bab87d68f2c3a51d98b29faea18a2bcbea7403c8";
+  };
+  knoloNodeTypes = fetchurl {
+    name = "types-node-22.19.19.tgz";
+    url = "https://registry.npmjs.org/@types/node/-/node-22.19.19.tgz";
+    sha256 = "c32937b40ab720ef6242de0bf4c8b8e48f1e4a29fbb4cb9d9f596471ee58d5c4";
+  };
+  knoloUndiciTypes = fetchurl {
+    name = "undici-types-6.21.0.tgz";
+    url = "https://registry.npmjs.org/undici-types/-/undici-types-6.21.0.tgz";
+    sha256 = "cfa1a9a5e18988850e548f4f6b629c58da32dc32bebb116e58ea301e516fd16d";
+  };
+
+  # Built from the pinned staging tarball so importNpmLock never has to resolve
+  # the gitignored .knolo-staging/runlog path from the flake source.
+  knoloStagingRunlog = stdenv.mkDerivation {
+    pname = "knolo-staging-runlog";
+    version = "0.1.0";
+    src = knoloCoreStaging;
+    nativeBuildInputs = [
+      nodejs
+      typescript
+    ];
+    buildPhase = ''
+      runHook preBuild
+      # npm tarballs do not share one root directory: @types/node extracts to
+      # "node v22.19", while undici-types extracts to "package".
+      mkdir -p node_modules/@types/node node_modules/undici-types
+      tar -xzf ${knoloNodeTypes} --strip-components=1 -C node_modules/@types/node
+      tar -xzf ${knoloUndiciTypes} --strip-components=1 -C node_modules/undici-types
+      (cd packages/core && tsc -p tsconfig.json && node scripts/copy-kar-schemas.mjs && node scripts/copy-composition-schemas.mjs && node scripts/copy-cortex-schemas.mjs)
+      mkdir -p packages/runlog/node_modules/@knolo
+      ln -sfn ../../../core packages/runlog/node_modules/@knolo/core
+      (cd packages/runlog && tsc -p tsconfig.json --skipLibCheck)
+      runHook postBuild
+    '';
+    installPhase = ''
+      runHook preInstall
+      mkdir -p "$out"
+      node -e 'const fs=require("fs"); const manifest=JSON.parse(fs.readFileSync("packages/runlog/package.json","utf8")); delete manifest.devDependencies; delete manifest.scripts; fs.writeFileSync(process.argv[1], JSON.stringify(manifest,null,2)+"\n");' "$out/package.json"
+      cp -R packages/runlog/dist "$out/dist"
+      if [ -f packages/runlog/README.md ]; then
+        cp packages/runlog/README.md "$out/README.md"
+      fi
+      runHook postInstall
+    '';
+  };
 
   workspacePackages = stdenv.mkDerivation {
     pname = "knolo-workspace-packages";
     inherit (packageJson) version;
     src = source;
 
-    npmDeps = importNpmLock { npmRoot = source; };
+    npmDeps = importNpmLock {
+      npmRoot = source;
+      packageSourceOverrides = {
+        "node_modules/@knolo/runlog" = knoloStagingRunlog;
+      };
+    };
     npmRebuildFlags = [ "--ignore-scripts" ];
 
     nativeBuildInputs = [
       nodejs
+      typescript
       importNpmLock.npmConfigHook
     ];
 
@@ -55,6 +112,8 @@ let
     # os/cpu fields do not match this host. Drop those runners before npm ci.
     postPatch = ''
       node nix/skip-incompatible-krun.mjs
+      mkdir -p .knolo-staging/runlog
+      cp -R ${knoloStagingRunlog}/. .knolo-staging/runlog/
     '';
 
     buildPhase = ''
@@ -85,6 +144,13 @@ let
       pack_package packages/codemode codemode
       pack_package packages/mcp mcp
       pack_package packages/coding-agent coding-agent
+
+      # The workspace package still points at the unpublished staging tree.
+      # The installer lock omits that package, so the packed CLI tarball must too.
+      mkdir -p "$TMPDIR/coding-agent-pack"
+      tar -xzf "$out/coding-agent.tgz" -C "$TMPDIR/coding-agent-pack"
+      node -e 'const fs=require("fs"); const path=process.argv[1]; const manifest=JSON.parse(fs.readFileSync(path,"utf8")); if (manifest.dependencies) delete manifest.dependencies["@knolo/runlog"]; if (manifest.optionalDependencies) delete manifest.optionalDependencies["@knolo/runlog"]; fs.writeFileSync(path, JSON.stringify(manifest,null,2)+"\n");' "$TMPDIR/coding-agent-pack/package/package.json"
+      tar -czf "$out/coding-agent.tgz" -C "$TMPDIR/coding-agent-pack" package
 
       runHook postInstall
     '';

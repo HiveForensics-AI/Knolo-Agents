@@ -46,6 +46,26 @@ describe("faux provider", () => {
 		expect(registration.state.callCount).toBe(1);
 	});
 
+	it("invokes onPayload before producing a response", async () => {
+		const registration = registerFauxProvider();
+		registrations.push(registration);
+		registration.setResponses([fauxAssistantMessage("hello world")]);
+		const payloads: unknown[] = [];
+		const context: Context = {
+			systemPrompt: "Be concise.",
+			messages: [{ role: "user", content: "hi there", timestamp: Date.now() }],
+		};
+
+		const response = await complete(registration.getModel(), context, {
+			onPayload: (payload) => {
+				payloads.push(payload);
+			},
+		});
+		expect(response.content).toEqual([{ type: "text", text: "hello world" }]);
+		expect(payloads).toHaveLength(1);
+		expect(payloads[0]).toMatchObject({ model: registration.getModel().id });
+	});
+
 	it("supports helper blocks for text, thinking, and tool calls", async () => {
 		const registration = registerFauxProvider();
 		registrations.push(registration);

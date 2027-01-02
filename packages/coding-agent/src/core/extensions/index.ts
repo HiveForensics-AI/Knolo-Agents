@@ -181,6 +181,7 @@ export type {
 	ThinkingLevelSelectEvent,
 	ToolAnnotations,
 	// Events - Tool
+	ToolApprovalEvent,
 	ToolCallEvent,
 	ToolCallEventResult,
 	// Tools

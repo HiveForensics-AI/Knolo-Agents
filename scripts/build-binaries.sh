@@ -88,6 +88,7 @@ if [[ "$SKIP_INSTALL" == "false" ]]; then
     if [[ -f nix/skip-incompatible-krun.mjs && -f packages/sandbox/package.json ]]; then
         node nix/skip-incompatible-krun.mjs
     fi
+    node scripts/prepare-staging-runlog.mjs
     npm ci --ignore-scripts
 else
     echo "==> Skipping npm ci (--skip-install)"

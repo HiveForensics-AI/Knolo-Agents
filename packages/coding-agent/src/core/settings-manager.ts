@@ -46,6 +46,7 @@ export type {
 	QuietStartup,
 	RetrySettings,
 	RunLimitsSettings,
+	RunLogSettings,
 	SessionShareDestination,
 	Settings,
 	TerminalSettings,

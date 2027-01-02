@@ -24,6 +24,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with: { node-version: 24, package-manager-cache: false }
+      - run: node scripts/prepare-staging-runlog.mjs
       - run: corepack enable && pnpm install --frozen-lockfile
       - run: |
           case '${{ matrix.task }}' in
@@ -62,6 +63,7 @@ jobs:
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with: { node-version: 26.15.1, package-manager-cache: false }
       - run: sudo apt-get update && sudo apt-get install -y fd-find ripgrep && sudo ln -sf "$(which fdfind)" /usr/local/bin/fd
+      - run: node scripts/prepare-staging-runlog.mjs
       - run: corepack enable && pnpm install --frozen-lockfile
       - run: pnpm --filter @knolo/schema build && pnpm --filter @knolo/telemetry build && pnpm --filter @knolo/chord build && pnpm --filter @knolo/tui build && pnpm --filter @knolo/codemode build && pnpm --filter @knolo/mcp-client build
       - run: |
